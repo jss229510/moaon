@@ -6,6 +6,7 @@ import {
   noPreference, priceText, pyeong, step, totalSteps,
 } from "../data/maruRecommendation";
 import { recordRecentRegion } from "../utils/recentRegionsStore";
+import { criteriaFromAnswers } from "../features/journey/recommendListings";
 import { apiRequest } from "../utils/apiClient";
 import "./AiRecommendationPage.css";
 
@@ -397,7 +398,6 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
   const [input, setInput] = useState("");
   const [error, setError] = useState("");
   const question = getQuestion(answers);
-  const guidedChoice = demoScenario?.answers[answers.length];
   const [city, , mode, , type] = answers;
   const [rows, setRows] = useState([]);
   const [usingFallback, setUsingFallback] = useState(false);
@@ -429,7 +429,7 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
   const selectedRow = rows.find(row => row.name === selected);
   const winner = rows.find(row => row.rank === 1);
   const runnerUp = rows.find(row => row.rank === 2);
-  const canSave = selectedRow && (!demoScenario || selectedRow.name === demoScenario.neighborhood);
+  const canSave = Boolean(selectedRow);
   const previousIndex = answers.findLastIndex(answer => answer !== null);
   useEffect(() => {
     if (conversationRef.current) conversationRef.current.scrollTop = 0;
@@ -442,15 +442,6 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
     if (!next) {
       setError("지금 질문에 맞게 예시처럼 한 번 더 알려주세요.");
       return;
-    }
-    // Retain the answer slot expected by the shared recommendation module.
-    if (guidedChoice) {
-      const index = answers.length;
-      const expected = addAnswer(answers, guidedChoice);
-      if (!expected || answerLabel(index, next[index]) !== answerLabel(index, expected[index])) {
-        setError(`이 발표 예시는 ‘${guidedChoice}’로 이어져요. 해당 답을 선택하거나 입력해 주세요.`);
-        return;
-      }
     }
     if (next.length === step.arrival) next.push(null);
     onFlowChange({ savedAnswers: next, reviewIndex: null, selected: null, focus: false });
@@ -508,11 +499,13 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
               city: city.name,
               name: selectedRow.name,
               conditions: [answerLabel(step.range, answers[step.range]), mode, type].join(" · "),
+              // 집 비교하기에 조건에 맞는 매물을 담을 때 쓴다.
+              at: selectedRow.at,
+              criteria: criteriaFromAnswers(answers, step),
             })}>
               {selectedRow.name}을 이사계획에 저장
             </button>
           )}
-          {demoScenario && selectedRow && !canSave && <p className="maru-reason">이 동네의 상세 정보도 볼 수 있어요. 집 비교와 계약서 시연은 우동에서 이어져요.</p>}
         </> : question && <>
           <div className="maru-question" key={answers.length} aria-live="polite">
             <small>마루</small><h2>{question.title}</h2><p>{question.description}</p>

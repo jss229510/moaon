@@ -3,6 +3,8 @@ import contractA from "../assets/journey-contract-a.png";
 import contractB from "../assets/journey-contract-b.png";
 import records from "../data/journeyDemoOcr.json";
 import { step } from "../data/maruRecommendation";
+import CompareHomeCard from "../features/journey/CompareHomeCard";
+import MaruCompareSummary from "../features/journey/MaruCompareSummary";
 
 const rentPolicy = "https://young.busan.go.kr/index.nm?menuCd=37";
 const movePolicy = "https://young.busan.go.kr/index.nm?menuCd=271";
@@ -50,8 +52,8 @@ export function createDemoPlan() {
     regions: {
       [demoScenario.city + " " + demoScenario.neighborhood]: {
         homes: [
-          { id: "a", title: "역세권 오피스텔 A", source: "부동산 앱에서 링크를 보고 직접 저장한 예시", deposit: 1000, rent: 55, maintenance: 14, transport: 5, oneTime: 128, area: 23, commute: 12, available: "2026-12-12", question: "관리비 14만 원 중 고정 항목과 별도 공과금은 무엇인가요?", contract: "a" },
-          { id: "b", title: "주택가 오피스텔 B", source: "현장 방문 뒤 중개사 안내를 메모한 예시", deposit: 700, rent: 58, maintenance: 6, transport: 4, oneTime: 125, area: 26, commute: 18, available: "2026-12-12", question: "관리비 6만 원에 수도와 인터넷이 들어가나요?", contract: "b" },
+          { id: "a", title: "역세권 오피스텔 A", source: "부동산 앱에서 링크를 보고 직접 저장한 예시", deposit: 1000, rent: 55, maintenance: 14, brokerFee: 26, movingCost: 102, stationName: "센텀시티역", stationMinutes: 4, area: 23.1, available: "2026-12-12", question: "관리비 14만 원 중 고정 항목과 별도 공과금은 무엇인가요?", contract: "a" },
+          { id: "b", title: "주택가 오피스텔 B", source: "현장 방문 뒤 중개사 안내를 메모한 예시", deposit: 700, rent: 58, maintenance: 6, brokerFee: 26, movingCost: 99, stationName: "중동역", stationMinutes: 11, area: 26.4, available: "2026-12-12", question: "관리비 6만 원에 수도와 인터넷이 들어가나요?", contract: "b" },
         ],
         progress: {},
       },
@@ -77,36 +79,27 @@ function PolicySources({ moving = false }) {
   );
 }
 
-export function DemoCompare({ homes, selected, onSelect }) {
+/** 시연용 집 비교. 비교·추천은 compareHomes() 결과(comparison)를 그대로 쓰고, 지원금은 ② 아래 참고 금액으로만 보여준다. */
+export function DemoCompare({ comparison, pickedId, onPick }) {
   const [applyGrant, setApplyGrant] = useState(true);
   return (
     <section className="journey-demo-section" aria-labelledby="demo-compare-title">
-      <h2 id="demo-compare-title">내가 찾은 집, 매달 드는 돈으로 비교</h2>
+      <h2 id="demo-compare-title">내가 찾은 집, 4가지 기준으로 비교</h2>
       <div className="journey-support-strip">
         <div><strong>청년월세 지원</strong><p>선정 가정 · 월 최대 20만 원</p></div>
-        <label><input type="checkbox" checked={applyGrant} onChange={event => setApplyGrant(event.target.checked)} /> 비교에 반영</label>
+        <label><input type="checkbox" checked={applyGrant} onChange={event => setApplyGrant(event.target.checked)} /> 월 부담에 함께 표시</label>
       </div>
+      <MaruCompareSummary comparison={comparison} />
       <div className="journey-demo-grid">
-        {homes.map(home => {
-          const total = (home.rent ?? 0) + (home.maintenance ?? 0) + (home.transport ?? 0);
-          const grant = Math.min(home.rent ?? 0, monthlyGrant);
-          const incomplete = home.maintenance == null || home.transport == null;
-          return <article key={home.id} className="journey-home" data-selected={selected?.id === home.id}>
-            <h3>{home.title}</h3>
-            <p className="journey-meta">{home.area == null ? "면적 미확인" : "전용 " + home.area + "㎡"} · {home.commute == null ? "통근 미확인" : "편도 " + home.commute + "분"}</p>
-            <p className="journey-demo-total">{applyGrant ? "지원기간 월 부담" : "지원 전 월 지출"}<strong>{cost(applyGrant ? total - grant : total)}{incomplete ? " 이상" : ""}</strong>
-              {applyGrant && <small>지원 전 {cost(total)} · 가정 지원금 월 −{cost(grant)}</small>}
-            </p>
-            <dl>
-              <div><dt>보증금</dt><dd>{cost(home.deposit ?? 0)}</dd></div>
-              <div><dt>중개·이사비 등 추정</dt><dd>{home.oneTime == null ? "미확인" : cost(home.oneTime)}</dd></div>
-              <div><dt>월세</dt><dd>{cost(home.rent ?? 0)}</dd></div>
-              <div><dt>관리비</dt><dd>{home.maintenance == null ? "미확인" : cost(home.maintenance)}</dd></div>
-              <div><dt>월 교통비</dt><dd>{home.transport == null ? "미확인" : cost(home.transport)}</dd></div>
-            </dl>
+        {comparison.perHome.map(entry => {
+          const { home, metrics } = entry;
+          const grant = home.rent == null ? null : Math.min(home.rent, monthlyGrant);
+          const monthlyNote = applyGrant && grant != null && metrics.monthly.total != null
+            ? `지원 가정 시 월 ${cost(metrics.monthly.total - grant)} (지원금 월 −${cost(grant)})`
+            : null;
+          return <CompareHomeCard key={home.id} entry={entry} picked={pickedId === home.id} onPick={() => onPick(home)} monthlyNote={monthlyNote}>
             {home.question && <details><summary>중개사에게 물어볼 질문</summary><p>{home.question}</p></details>}
-            <button className="journey-primary" type="button" onClick={() => onSelect(home)}>{selected?.id === home.id ? "계약 검토 이어가기" : "이 집으로 계약 검토"}</button>
-          </article>;
+          </CompareHomeCard>;
         })}
       </div>
       <details className="journey-compact"><summary>월세 지원 가정과 공식 공고</summary>

@@ -13,6 +13,10 @@ import MyPage from "./pages/MyPage";
 import NotificationsPage from "./pages/NotificationsPage";
 import MovingJourneyPage from "./pages/MovingJourneyPage";
 import { createDemoPlan, demoScenario } from "./pages/MovingJourneyDemo";
+import { listingToHome } from "./features/journey/listingToHome";
+import { areaLocation, pickRecommendedListings } from "./features/journey/recommendListings";
+import { loadListings } from "./utils/loadListings";
+import { FACILITY_TYPES, fetchNearbyFacilities } from "./utils/nearbyFacilities";
 import PropertyDetailPage from "./pages/PropertyDetailPage";
 import PropertyMapSearchPage from "./pages/PropertyMapSearchPage";
 import SupportPage from "./pages/SupportPage";
@@ -69,7 +73,8 @@ const navigationKey = "passNavigation";
 
 function getNavigationEntry(state) {
   const entry = state?.[navigationKey];
-  return entry && availableSteps.has(entry.step) ? entry : null;
+  // 발표 예시 모드는 없앴으므로, 예전 탭에 남은 예시 상태(demoMode)는 복원하지 않는다.
+  return entry && availableSteps.has(entry.step) ? { ...entry, demoMode: false } : null;
 }
 
 function createInitialNavigation() {
@@ -96,6 +101,7 @@ function App() {
   const [demoPlan, setDemoPlan] = useState(getStoredDemoPlan);
   const [authUser, setAuthUser] = useState(getCurrentUser);
   const [toast, setToast] = useState("");
+  const [recommendingRegion, setRecommendingRegion] = useState(null);
 
   useEffect(() => {
     if (authUser) {
@@ -138,7 +144,7 @@ function App() {
     const current = navigationRef.current;
     const next = {
       ...current,
-      ...(nextStep !== current.step && { maruFlow: null, section: null, demoMode: false }),
+      ...(nextStep !== current.step && { maruFlow: null, section: null, demoMode: false, journeyImport: null }),
       ...changes,
       step: nextStep,
     };
@@ -196,24 +202,72 @@ function App() {
     window.scrollTo(0, 0);
   };
 
-  const openDemo = () => {
-    setDemoPlan(createDemoPlan());
-    navigate("journey-analysis", { demoMode: true, maruFlow: null });
-    window.scrollTo(0, 0);
-  };
-
   const startJourneyAnalysis = (useDemo = false) => {
     navigate("journey-analysis", { demoMode: useDemo === true });
     window.scrollTo(0, 0);
   };
 
   const saveJourneyArea = (area) => {
-    if (navigationRef.current.demoMode) {
-      if (area.city !== demoScenario.city || area.name !== demoScenario.neighborhood) return;
-      setDemoPlan(plan => ({ ...plan, area }));
-    } else {
+    if (navigationRef.current.demoMode) setDemoPlan(plan => ({ ...plan, area }));
+    else {
       setJourneyPlan(plan => ({ ...plan, area }));
+      const region = area.city + " " + area.name;
+      if (!journeyPlan.regions[region]?.homes?.length) recommendHomes(area);
     }
+    openJourney(2);
+  };
+
+  // 마루 동네 찾기 → 집 비교하기: 저장한 동네 매물 중 마루 조건에 맞는 곳을 골라 집 비교에 담는다.
+  // 매물 검색 지도와 같은 매물 데이터를 쓰고, 가까운 지하철역도 함께 찾아 넣는다.
+  const recommendHomes = async (area) => {
+    const location = areaLocation(area);
+    if (!location) return;
+    const region = area.city + " " + area.name;
+    setRecommendingRegion(region);
+    try {
+      const picks = pickRecommendedListings(await loadListings(location), area.criteria);
+      const subwayOnly = FACILITY_TYPES.filter(type => type.key === "subway");
+      const withTimeout = promise => Promise.race([promise, new Promise(resolve => window.setTimeout(() => resolve([]), 8000))]);
+      const homes = await Promise.all(picks.map(async ({ listing, note }) => {
+        const facilities = await withTimeout(fetchNearbyFacilities(listing, subwayOnly).catch(() => []));
+        return { ...listingToHome(listing, facilities), source: note };
+      }));
+      // 기다리는 사이 사용자가 직접 담았다면 덮어쓰지 않는다.
+      setJourneyPlan(plan => {
+        const group = plan.regions[region] ?? { homes: [], progress: {} };
+        if (group.homes.length || !homes.length) return plan;
+        return { ...plan, regions: { ...plan.regions, [region]: { ...group, homes } } };
+      });
+    } catch {
+      notify("마루 추천 매물을 불러오지 못했어요. 매물 추가로 직접 담아 주세요.");
+    } finally {
+      setRecommendingRegion(null);
+    }
+  };
+
+  // 집 비교하기 → 매물 검색: 이사계획 동네로 검색해 두고, 고른 매물을 집 비교에 담아 돌아온다.
+  const MAX_JOURNEY_HOMES = 3;
+  const openJourneyImport = () => {
+    const area = journeyPlan.area;
+    if (!area) return;
+    const region = area.city + " " + area.name;
+    const homes = journeyPlan.regions[region]?.homes ?? [];
+    navigate("property-map-search", {
+      mapSearchRegion: region, mapCompareRegions: [],
+      journeyImport: { region, regionLabel: region, slots: MAX_JOURNEY_HOMES - homes.length },
+    });
+    window.scrollTo(0, 0);
+  };
+
+  const importToJourney = (newHomes) => {
+    const { region } = navigationRef.current.journeyImport ?? {};
+    if (!region) return;
+    setJourneyPlan(plan => {
+      const group = plan.regions[region] ?? { homes: [], progress: {} };
+      const fresh = newHomes.filter(home => !group.homes.some(existing => existing.id === home.id));
+      const homes = [...group.homes, ...fresh].slice(0, MAX_JOURNEY_HOMES);
+      return { ...plan, regions: { ...plan.regions, [region]: { ...group, homes } } };
+    });
     openJourney(2);
   };
 
@@ -286,13 +340,15 @@ function App() {
             onViewChange={openJourney}
             onBack={() => goBack(() => openJourney(journeyView - 1))}
             demo={Boolean(demoMode)}
-            onOpenDemo={openDemo}
+            onStart={() => startJourneyAnalysis(false)}
+            onImportListings={openJourneyImport}
+            recommendingRegion={demoMode ? null : recommendingRegion}
+            onRecommendHomes={demoMode ? undefined : () => journeyPlan.area && recommendHomes(journeyPlan.area)}
             onExitDemo={() => openJourney(-1)}
             plan={demoMode ? demoPlan : journeyPlan}
             onUpdate={demoMode ? setDemoPlan : setJourneyPlan}
             onMaru={() => startJourneyAnalysis(Boolean(demoMode))}
             onSupport={() => setStep("journey-support")}
-            onDocuments={() => setStep("journey-documents")}
           />
         )}
         {step === "journey-analysis" && (
@@ -315,7 +371,8 @@ function App() {
             <DocumentsPage onNotify={notify} onContracts={() => setStep("contracts")} />
           </>
         )}
-        {["property-map-search", "property-recommendations", "property-compare"].includes(step) && <PropertyMapSearchPage initialSearchRegion={navigation.mapSearchRegion ?? ""} initialCompareRegions={navigation.mapCompareRegions ?? []} />}
+        {["property-map-search", "property-recommendations", "property-compare"].includes(step) && <PropertyMapSearchPage initialSearchRegion={navigation.mapSearchRegion ?? ""} initialCompareRegions={navigation.mapCompareRegions ?? []}
+          journeyImport={navigation.journeyImport ?? null} onImportToJourney={importToJourney} onCancelJourneyImport={() => openJourney(2)} />}
         {step === "property-detail" && <PropertyDetailPage property={selectedProperty} activeCategoryId={navigation.section ?? "overview"} onCategoryChange={section => navigate(step, { section })} onBack={() => goBack(() => setStep("property-map-search"))} onNext={() => setStep("support")} />}
         {step === "support" && <SupportPage onDocuments={() => setStep("documents")} />}
         {step === "documents" && <DocumentsPage onNotify={notify} onContracts={() => setStep("contracts")} />}

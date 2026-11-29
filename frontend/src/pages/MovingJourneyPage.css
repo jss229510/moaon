@@ -250,3 +250,72 @@
   .journey-moving-fields { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) { .journey-ocr-loading span { animation: none; } }
+
+/* 집 비교하기 · 마루의 비교 요약 */
+.journey-tag[data-tone="pick"] { background: #1d4ed8; color: #fff; }
+.journey-badges { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+.journey-maru-summary { display: grid; gap: 14px; padding: 16px; border: 1px solid #bfdbfe; border-radius: 13px; background: #f5f9ff; }
+.journey-maru-summary > header { display: flex; align-items: flex-start; gap: 12px; }
+.journey-maru-summary > header img { width: 56px; height: 56px; flex: none; object-fit: contain; border-radius: 50%; background: #fff; border: 1px solid #d9e5f8; }
+.journey-maru-summary h2 { font-size: 1.05rem; margin-bottom: 4px; }
+.journey-maru-summary > header p { color: var(--journey-ink); line-height: 1.55; }
+.journey-maru-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 10px; }
+.journey-maru-columns article { padding: 12px 13px; border: 1px solid #d9e5f8; border-radius: 10px; background: #fff; }
+.journey-maru-columns h3 { font-size: .95rem; }
+.journey-maru-columns ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; color: var(--journey-ink); font-size: .9rem; }
+.journey-maru-columns article > p { margin-top: 6px; font-size: .86rem; }
+
+/* 집 비교하기 · 비교 카드 4개 지표와 선택 상태 */
+.journey-compare-card { cursor: pointer; position: relative; }
+.journey-stage .journey-compare-card { display: grid; align-content: start; gap: 6px; }
+.journey-stage .journey-compare-card[data-selected="true"] { border-color: var(--journey-green); box-shadow: 0 0 0 1px var(--journey-green); }
+.journey-pick { display: inline-flex; align-items: center; gap: 6px; justify-self: start; font-size: .82rem; font-weight: 700; color: var(--journey-muted); cursor: pointer; }
+.journey-compare-card[data-selected="true"] .journey-pick { color: var(--journey-green); }
+.journey-pick input { width: 16px; height: 16px; margin: 0; accent-color: var(--journey-green); cursor: pointer; }
+.journey-stage .journey-home dl.journey-metrics { grid-template-columns: minmax(0, 1fr); gap: 0; margin: 4px 0; }
+.journey-metrics > div { display: grid; gap: 1px; padding: 9px 0; border-top: 1px solid #e6eefb; }
+.journey-metrics > div:first-child { border-top: 0; padding-top: 2px; }
+.journey-metrics dd { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.journey-metrics dd strong { font-size: 1.05rem; }
+.journey-metrics > div:first-child dd strong { font-size: clamp(1.3rem, 2.4vw, 1.6rem); line-height: 1.3; color: #1e40af; }
+.journey-metrics dd small { font-size: .8rem; font-weight: 500; color: var(--journey-muted); }
+
+/* 집 비교하기 · 하단 버튼: 좁은 화면에서도 한 줄 유지, 높이는 고정하고 글자 크기만 줄인다 */
+.journey-compare-footer { display: grid; gap: 6px; container-type: inline-size; }
+.journey-compare-buttons { display: flex; flex-wrap: nowrap; gap: 8px; }
+.journey-compare-buttons button {
+  flex: 1 1 auto; min-width: 0; height: 48px; padding: 0 10px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-size: .9rem; font-size: clamp(.625rem, calc((100cqi - 48px) / 21.5), 1rem);
+}
+.journey-compare-buttons button.journey-primary { flex-grow: 2; }
+.journey-compare-footer > p { text-align: right; }
+.journey-compare-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 10px; min-height: 26px; }
+.journey-compare-top .journey-badges { margin: 0; }
+.journey-import { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 14px; margin: 8px 0; padding: 12px 14px; border: 1px solid #bfdbfe; border-radius: 10px; background: #eff6ff; }
+.journey-import > div { flex: 1 1 240px; }
+.journey-import p { font-size: .86rem; }
+.journey-loading-note { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 10px; background: #eff6ff; color: #1e40af; font-weight: 700; }
+.journey-stage .journey-loading-note { color: #1e40af; }
+.journey-loading-note span { width: 18px; height: 18px; flex: 0 0 18px; border: 2px solid #bfdbfe; border-top-color: #1d4ed8; border-radius: 50%; animation: journey-spinner .7s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .journey-loading-note span { animation: none; } }
+
+/* 계약·보증 확인 · 화면에서 바로 서류 올리기 */
+.journey-contract-upload[data-has-files="true"] { align-content: start; }
+.journey-upload-hint { color: var(--journey-muted); font-size: .78rem; }
+.journey-stage .journey-upload-message { color: #1e40af; font-size: .86rem; font-weight: 700; }
+.journey-upload-files { display: grid; gap: 14px; width: 100%; margin: 4px 0 0; padding: 0; list-style: none; text-align: left; }
+.journey-upload-files li { display: grid; gap: 6px; min-width: 0; }
+.journey-upload-files li > span { color: var(--journey-muted); font-size: .8rem; overflow-wrap: anywhere; }
+.journey-upload-files li > span b { color: var(--journey-ink); }
+.journey-upload-thumb { position: relative; border: 1px solid var(--journey-border); border-radius: 10px; background: #fff; overflow: hidden; }
+.journey-upload-thumb img { display: block; width: 100%; max-height: 420px; object-fit: contain; }
+.journey-upload-thumb iframe { display: block; width: 100%; height: 420px; border: 0; }
+.journey .journey-upload-remove { position: absolute; top: 0; right: 0; min-height: 0; width: 34px; height: 32px; padding: 0; border: 0; border-radius: 0 10px 0 6px; background: rgb(20 35 59 / .8); color: #fff; font-size: 1.1rem; line-height: 1; }
+.journey .journey-upload-remove:hover { background: rgb(20 35 59 / .95); }
+.journey-lease-check { display: grid; gap: 8px; width: 100%; padding: 14px; border: 1px solid #bfdbfe; border-radius: 12px; background: #fff; text-align: left; }
+.journey-lease-check h3 { font-size: 1rem; }
+.journey-lease-check > p { font-size: .85rem; }
+.journey-lease-check label { display: flex; align-items: start; gap: 9px; padding: 10px; border: 1px solid var(--journey-border); border-radius: 8px; background: #f7faff; cursor: pointer; font-size: .9rem; }
+.journey-lease-check label input { margin-top: 3px; }
+.journey-lease-check label small { display: block; color: var(--journey-muted); }

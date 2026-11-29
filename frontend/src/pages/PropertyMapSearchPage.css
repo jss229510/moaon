@@ -1267,3 +1267,20 @@
   .map-compare { padding: 18px; }
   .map-compare-head { flex-direction: column; }
 }
+
+/* 이사 여정 · 집 비교에 매물 담기 */
+.map-search-journey-bar {
+  position: sticky; top: 8px; z-index: 30;
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px;
+  margin-top: 18px; padding: 12px 16px;
+  border: 1px solid #bfdbfe; border-radius: 12px; background: var(--ms-green-soft);
+  box-shadow: 0 6px 18px rgba(23, 43, 77, .08);
+}
+.map-search-journey-bar b { color: var(--ms-text); font-size: 15px; }
+.map-search-journey-bar p { margin: 2px 0 0; color: var(--ms-muted); font-size: 13px; }
+.map-search-journey-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.map-search-journey-actions button { height: 40px; padding: 0 14px; border-radius: 9px; font-size: 14px; font-weight: 800; }
+.map-search-journey-actions .ghost { border: 1px solid var(--ms-line); background: #fff; color: var(--ms-green); }
+.map-search-journey-actions .primary { border: 0; background: var(--ms-green); color: #fff; }
+.map-search-journey-actions .primary:hover:not(:disabled) { background: var(--ms-green-dark); }
+.map-search-journey-actions .primary:disabled { opacity: .55; cursor: default; }

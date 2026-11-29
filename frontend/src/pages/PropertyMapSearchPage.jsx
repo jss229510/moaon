@@ -2,13 +2,13 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { FiCrosshair, FiMapPin, FiSearch, FiX } from "react-icons/fi";
 import { MdAccountBalance, MdDirectionsCar, MdDirectionsWalk, MdExpandMore, MdFitnessCenter, MdLocalGroceryStore, MdLocalHospital, MdLocalLaundryService, MdPark, MdSchool, MdShoppingBag, MdStore, MdSubway } from "react-icons/md";
 import PropertyPinMap from "../components/PropertyPinMap";
-import { MAX_COMPARE, formatManwon, generateListings, getFallbackLocation } from "../data/mapListingData";
+import { MAX_COMPARE, formatManwon, getFallbackLocation } from "../data/mapListingData";
 import { findRegionLabel } from "../utils/kakaoRegion";
 import { loadKakaoMaps } from "../utils/loadKakaoMaps";
 import { FACILITY_TYPES, LIFESTYLE_FACILITY_TYPES, SEARCH_RADIUS, fetchNearbyFacilities, formatDistance } from "../utils/nearbyFacilities";
 import { recordRecentRegion, recordRegionComparison } from "../utils/recentRegionsStore";
-import { snapListingsToBuildings } from "../utils/snapListingsToBuildings";
-import { apiRequest } from "../utils/apiClient";
+import { loadListings } from "../utils/loadListings";
+import { listingToHome } from "../features/journey/listingToHome";
 import "./PropertyMapSearchPage.css";
 
 const facilityIcons = {
@@ -100,23 +100,38 @@ function getBestValue(row, items) {
   return row.better === "low" ? Math.min(...values) : Math.max(...values);
 }
 
-// 매물을 불러온 뒤 핀을 주변 실제 주거용 건물 위치로 옮깁니다.
-// 백엔드에 연결할 수 없으면 목업 매물을, 건물 검색에 실패하면 원래 좌표를 그대로 씁니다.
-function loadListings(location) {
-  const parameters = new URLSearchParams({
-    query: location.query,
-    lat: String(location.lat),
-    lng: String(location.lng),
-    address: location.address || "",
-    placeName: location.placeName || "",
-  });
-  return apiRequest(`/api/listings?${parameters}`)
-    .then((value) => (Array.isArray(value) ? value : []))
-    .catch(() => generateListings(location))
-    .then((items) => snapListingsToBuildings(items, location).catch(() => items));
+
+/**
+ * 이사 여정 "집 비교하기"에서 매물을 가져오러 왔을 때 보여 주는 상단 바.
+ * journeyImport: { regionLabel, slots } · slots = 집 비교에 더 담을 수 있는 매물 수
+ */
+function JourneyImportBar({ journeyImport, selected, facilitiesById, onImport, onCancel }) {
+  const { regionLabel, slots } = journeyImport;
+  const checking = selected.some((item) => facilitiesById[item.id]?.status === "loading");
+  const tooMany = selected.length > slots;
+  const disabled = !selected.length || tooMany || checking;
+  const hint = slots <= 0 ? "집 비교에는 최대 3곳까지 담을 수 있어요. 집 비교에서 매물을 먼저 빼 주세요."
+    : tooMany ? `집 비교에는 ${slots}곳만 더 담을 수 있어요. 선택을 ${selected.length - slots}개 해제해 주세요.`
+      : checking ? "선택한 매물의 가까운 지하철역을 확인하고 있어요."
+        : selected.length ? `가격·관리비·면적과 가까운 지하철역 도보 시간을 함께 가져와요.`
+          : `지도에서 매물 핀을 눌러 ${slots}곳까지 골라 주세요.`;
+  return (
+    <div className="map-search-journey-bar" role="region" aria-label="집 비교에 매물 담기">
+      <div>
+        <b>이사 여정 · {regionLabel} 집 비교에 담을 매물 고르기</b>
+        <p role="status">{hint}</p>
+      </div>
+      <div className="map-search-journey-actions">
+        <button type="button" className="ghost" onClick={onCancel}>집 비교로 돌아가기</button>
+        <button type="button" className="primary" disabled={disabled} onClick={() => onImport(selected.map((item) => listingToHome(item, facilitiesById[item.id]?.items)))}>
+          {checking ? "역 정보 확인 중…" : `선택한 매물 ${selected.length}개 집 비교에 담기`}
+        </button>
+      </div>
+    </div>
+  );
 }
 
-function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions = [] }) {
+function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions = [], journeyImport = null, onImportToJourney, onCancelJourneyImport }) {
   const [searchText, setSearchText] = useState("");
   const [query, setQuery] = useState(DEFAULT_QUERY);
   // 지도에 키워드 검색을 맡길 검색어. 지도 클릭으로 위치를 정하면 비워 둡니다.
@@ -432,6 +447,8 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
           <button type="submit">검색</button>
         </form>
       </header>
+      {journeyImport && <JourneyImportBar journeyImport={journeyImport} selected={selected} facilitiesById={facilitiesById}
+        onImport={onImportToJourney} onCancel={onCancelJourneyImport} />}
 
       <div className="map-search-chips" aria-label="생활권 시설 선택">
         {LIFESTYLE_FACILITY_TYPES.map((type) => {

@@ -1,6 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { FaCheckCircle, FaClipboardCheck, FaFileAlt, FaHome, FaIdCard, FaMoneyCheck, FaRegAddressCard } from "react-icons/fa";
 import maruImage from "../assets/maru-guide-v2.png";
+import { compareHomes } from "../features/journey/compareHomes";
+import CompareHomeCard, { CompareFooter } from "../features/journey/CompareHomeCard";
+import JourneyDocumentUpload from "../features/journey/JourneyDocumentUpload";
+import MaruCompareSummary from "../features/journey/MaruCompareSummary";
 import { DemoCompare, DemoContract, DemoMoving, DemoMoveIn, demoScenario, demoStageTasks } from "./MovingJourneyDemo";
 import "./MovingJourneyPage.css";
 
@@ -60,21 +64,14 @@ const protectionByStage = {
     url: "https://www.khug.or.kr/hug/web/ig/dr/igdr000002.jsp",
   },
 };
+// [key, label, required, type] · 집 비교하기의 4개 지표를 계산하는 데 쓰는 입력값
 const listingFields = [
   ["deposit", "보증금 (만원)", true], ["rent", "월세 (만원)", true],
-  ["maintenance", "관리비 (만원)"], ["transport", "교통비 (만원)"],
-  ["oneTime", "중개·이사비 등 (만원)"], ["area", "전용면적 (㎡)"], ["commute", "편도 통근 (분)"],
+  ["maintenance", "관리비 (만원)"], ["brokerFee", "중개수수료 (만원)"], ["movingCost", "이사비 (만원)"],
+  ["stationName", "가까운 지하철역", false, "text"], ["stationMinutes", "역까지 도보 (분)"], ["area", "전용면적 (㎡)"],
 ];
+const MAX_COMPARE_HOMES = 3;
 const dateFormatter = new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric", timeZone: "UTC" });
-const numberFormatter = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 1 });
-
-function formatCost(value) {
-  return value == null ? "미확인" : numberFormatter.format(value) + "만 원";
-}
-
-function formatDate(date) {
-  return date ? dateFormatter.format(new Date(date)) : "미정";
-}
 
 function daysUntil(date) {
   const today = new Date();
@@ -119,8 +116,11 @@ function ContractChecklist({ selected, checked, onToggle }) {
   </section>;
 }
 
-function HomeForm({ onSave, onCancel, homes }) {
+/** 관심 매물 추가·수정 폼. initial이 있으면 그 매물을 고친다. */
+function HomeForm({ onSave, onCancel, homes, initial, onImport }) {
   const [error, setError] = useState("");
+  // 예전 형식으로 저장한 매물은 중개·이사비가 합계 한 칸(oneTime)이었다.
+  const legacyOneTime = initial && initial.brokerFee == null && initial.movingCost == null ? initial.oneTime : null;
   function submit(event) {
     event.preventDefault();
     const fields = Object.fromEntries(new FormData(event.currentTarget));
@@ -130,74 +130,74 @@ function HomeForm({ onSave, onCancel, homes }) {
       setError("매물 이름을 입력하고, 링크는 http 또는 https 주소로 넣어주세요.");
       return;
     }
-    if (homes.some(home => url ? home.url === url : !home.url && home.title === title)) {
+    if (homes.some(home => home.id !== initial?.id && (url ? home.url === url : !home.url && home.title === title))) {
       setError("이미 비교에 추가한 매물이에요.");
       return;
     }
-    const amounts = Object.fromEntries(listingFields.map(([key]) => [
-      key, fields[key] === "" ? null : Number(fields[key]),
+    const amounts = Object.fromEntries(listingFields.map(([key, , , type]) => [
+      key, fields[key].trim() === "" ? null : type === "text" ? fields[key].trim() : Number(fields[key]),
     ]));
+    const splitEntered = amounts.brokerFee != null || amounts.movingCost != null;
     onSave({
-      ...amounts, id: crypto.randomUUID?.() ?? String(Date.now()),
+      ...initial, ...amounts, id: initial?.id ?? crypto.randomUUID?.() ?? String(Date.now()),
+      oneTime: splitEntered ? null : initial?.oneTime ?? null,
       title, url, available: fields.available, question: fields.question.trim(),
     });
   }
   return (
     <form className="journey-form" onSubmit={submit}>
-      <h3>관심 매물 추가</h3>
+      <h3>{initial ? initial.title + " 정보 수정" : "관심 매물 추가"}</h3>
+      {!initial && onImport && <div className="journey-import">
+        <div>
+          <strong>매물 검색 지도에서 가져오기</strong>
+          <p>지도에서 매물을 고르면 가격·관리비·면적과 가까운 지하철역 도보 시간을 함께 가져와요.</p>
+        </div>
+        <button className="journey-primary" type="button" onClick={onImport}>매물 검색에서 가져오기</button>
+      </div>}
+      {!initial && onImport && <p className="journey-meta">또는 아래에 직접 입력하세요.</p>}
+      {legacyOneTime != null && <p className="journey-meta">예전에 입력한 중개·이사비 합계는 {legacyOneTime}만 원이에요. 중개수수료와 이사비로 나눠 입력해 주세요.</p>}
       <div className="journey-fields">
-        <label>매물 이름<input name="title" required maxLength={60} /></label>
-        <label>매물 링크<input name="url" type="url" placeholder="https://" maxLength={1000} /></label>
-        {listingFields.map(([key, label, required]) => (
+        <label>매물 이름<input name="title" required maxLength={60} defaultValue={initial?.title} autoFocus={Boolean(initial)} /></label>
+        <label>매물 링크<input name="url" type="url" placeholder="https://" maxLength={1000} defaultValue={initial?.url} /></label>
+        {listingFields.map(([key, label, required, type]) => (
           <label key={key}>{label}
-            <input name={key} type="number" min="0" max="100000" step={key === "commute" ? "1" : "0.1"} required={required} placeholder={required ? undefined : "미확인"} />
+            {type === "text"
+              ? <input name={key} maxLength={30} placeholder="예: 센텀시티역" defaultValue={initial?.[key] ?? ""} />
+              : <input name={key} type="number" min="0" max="100000" step={key === "stationMinutes" ? "1" : "0.1"} required={required} placeholder={required ? undefined : "정보 없음"} defaultValue={initial?.[key] ?? ""} />}
           </label>
         ))}
-        <label>입주 가능일<input name="available" type="date" /></label>
-        <label>중개사에게 물어볼 질문<input name="question" maxLength={140} /></label>
+        <label>입주 가능일<input name="available" type="date" defaultValue={initial?.available} /></label>
+        <label>중개사에게 물어볼 질문<input name="question" maxLength={140} defaultValue={initial?.question} /></label>
       </div>
       {error && <p role="alert">{error}</p>}
       <div className="journey-actions">
-        <button className="journey-primary" type="submit">매물 저장</button>
+        <button className="journey-primary" type="submit">{initial ? "수정 내용 저장" : "매물 저장"}</button>
         <button type="button" onClick={onCancel}>취소</button>
       </div>
     </form>
   );
 }
 
-function HomeCard({ home, selected, onSelect, onRemove }) {
-  const monthlyParts = [home.rent, home.maintenance, home.transport];
-  const monthlyTotal = monthlyParts.reduce((sum, part) => sum + (part ?? 0), 0);
-  const incomplete = monthlyParts.some(part => part == null);
+function HomeCard({ entry, picked, onPick, onEdit, onRemove }) {
+  const { home } = entry;
   return (
-    <article className="journey-home" data-selected={selected}>
-      <h3>{home.title}</h3>
-      <p><strong>월 지출 {formatCost(monthlyTotal)}{incomplete && " 이상 · 일부 미확인"}</strong></p>
-      <dl>
-        <div><dt>보증금</dt><dd>{formatCost(home.deposit)}</dd></div>
-        <div><dt>중개·이사비 등</dt><dd>{formatCost(home.oneTime)}</dd></div>
-        <div><dt>월세</dt><dd>{formatCost(home.rent)}</dd></div>
-        <div><dt>관리비</dt><dd>{formatCost(home.maintenance)}</dd></div>
-        <div><dt>교통비</dt><dd>{formatCost(home.transport)}</dd></div>
-        <div><dt>편도 통근</dt><dd>{home.commute == null ? "미확인" : home.commute + "분"}</dd></div>
-        <div><dt>전용면적</dt><dd>{home.area == null ? "미확인" : home.area + "㎡"}</dd></div>
-        <div><dt>입주 가능일</dt><dd>{formatDate(home.available)}</dd></div>
-      </dl>
+    <CompareHomeCard entry={entry} picked={picked} onPick={onPick} note={home.source}>
       {home.question && <p>확인 질문 · {home.question}</p>}
       <div className="journey-actions">
         {home.url && <a href={home.url} target="_blank" rel="noreferrer">매물 원문</a>}
-        <button className="journey-primary" type="button" onClick={onSelect}>{selected ? "계약 검토 이어가기" : "이 집으로 계약 검토"}</button>
+        <button type="button" onClick={onEdit} aria-label={home.title + " 정보 수정"}>정보 수정</button>
         <button type="button" onClick={onRemove} aria-label={home.title + " 비교에서 빼기"}>비교에서 빼기</button>
       </div>
-    </article>
+    </CompareHomeCard>
   );
 }
 
 export default function MovingJourneyPage({
-  view, onViewChange, onBack, plan, onUpdate, onMaru, onSupport, onDocuments,
-  demo, onOpenDemo, onExitDemo,
+  view, onViewChange, onBack, plan, onUpdate, onMaru, onSupport,
+  demo, onStart, onExitDemo, onImportListings, recommendingRegion, onRecommendHomes,
 }) {
   const stageTasks = demo ? demoStageTasks : tasks;
+  // 매물 폼: false(닫힘) · "new"(추가) · 매물 id(수정)
   const [adding, setAdding] = useState(false);
   const area = plan.area;
   const region = area ? area.city + " " + area.name : "";
@@ -205,6 +205,12 @@ export default function MovingJourneyPage({
   const homes = group?.homes ?? [];
   const selected = homes.find(home => home.id === group?.selectedId);
   const checked = (selected && group?.progress?.[selected.id]) || [];
+  const comparison = compareHomes(homes);
+  // 집 비교하기에서 카드로 고른 매물. 이동 버튼을 누르기 전까지는 계약 대상(selectedId)을 바꾸지 않는다.
+  const [pickId, setPickId] = useState(null);
+  const picked = homes.find(home => home.id === (pickId ?? group?.selectedId));
+  const editingHome = homes.find(home => home.id === adding);
+  const canAddHome = !adding && homes.length < MAX_COMPARE_HOMES;
   const dates = plan.dates;
   const complete = [Boolean(area), Boolean(selected), ...[3, 4, 5].map(stage => (
     Boolean(selected) && stageTasks[stage].every(task => checked.includes(task))
@@ -225,6 +231,7 @@ export default function MovingJourneyPage({
 
   useEffect(() => {
     setAdding(false);
+    setPickId(null);
   }, [view]);
 
   function goTo(next) {
@@ -249,6 +256,13 @@ export default function MovingJourneyPage({
       };
     });
   }
+  // 서류를 올리면 체크만 켠다. (이미 체크돼 있으면 그대로 둔다)
+  function checkTask(task) {
+    updateGroup(current => {
+      const saved = current.progress[selected.id] ?? [];
+      return saved.includes(task) ? current : { ...current, progress: { ...current.progress, [selected.id]: [...saved, task] } };
+    });
+  }
   function toggleTask(task) {
     updateGroup(current => {
       const saved = current.progress[selected.id] ?? [];
@@ -267,8 +281,7 @@ export default function MovingJourneyPage({
           <p>새 직장 근처에서 살 동네를 찾고 계신가요? 이음에서 마루와 함께 통근과 예산에 맞는 동네를 찾아봐요.</p>
           <p>관심 있는 집을 비교하고, 계약과 보증 확인부터 이사 예약과 입주 후 할 일까지 한 곳에서 챙길 수 있어요. 지역의 청년 월세·이사비 지원과 LH 공공임대 공고도 필요한 때에 살펴봐요.</p>
           <div className="journey-actions">
-            <button className="journey-primary" type="button" onClick={() => goTo(0)}>자, 그럼 시작해볼까요?</button>
-            <button type="button" onClick={onOpenDemo}>발표 예시 열기</button>
+            <button className="journey-primary" type="button" onClick={onStart}>자, 그럼 시작해볼까요?</button>
           </div>
         </div>
       </section>
@@ -302,7 +315,6 @@ export default function MovingJourneyPage({
             </div>
             <img src={maruImage} alt="" />
           </header>
-          {!demo && <div className="journey-actions"><button type="button" onClick={onOpenDemo}>발표 예시 열기</button></div>}
           <div className="journey-cards">
             <section className="journey-card">
               <h2>내가 고른 동네·집</h2>
@@ -356,27 +368,44 @@ export default function MovingJourneyPage({
           </>}
           {view === 2 && <>
             {area ? <>
-              <p>{demo ? demoScenario.destination : region} · 월세와 관리비, 교통비를 비교해요.</p>
-              {!homes.length && <p>부동산 앱이나 직접 방문해서 찾은 집을 추가해보세요.</p>}
-              {demo ? <DemoCompare homes={homes} selected={selected} onSelect={selectHome} /> :
-                <div className="journey-homes">
-                  {homes.map(home => <HomeCard key={home.id} home={home} selected={selected?.id === home.id} onSelect={() => selectHome(home)} onRemove={() => removeHome(home)} />)}
+              <p>{demo ? demoScenario.destination : region} · 초기 필요 자금, 월 고정 주거비, 통근 거리, 전용 면적을 비교해요.</p>
+              {recommendingRegion === region
+                ? <p className="journey-loading-note" role="status"><span aria-hidden="true" />마루가 {region}에서 조건에 맞는 매물과 가까운 지하철역을 찾고 있어요…</p>
+                : !homes.length && <div className="journey-import">
+                  <div>
+                    <strong>마루 추천 매물 불러오기</strong>
+                    <p>동네 찾기에서 답한 예산·방 구조에 맞는 {region} 매물을 골라 담아요. "매물 추가"로 지도에서 고르거나 직접 입력할 수도 있어요.</p>
+                  </div>
+                  {onRecommendHomes && <button className="journey-primary" type="button" onClick={onRecommendHomes}>마루 추천 매물 불러오기</button>}
                 </div>}
-              {adding ? <HomeForm homes={homes} onCancel={() => setAdding(false)} onSave={home => {
-                updateGroup(current => current.homes.length < 3 ? { ...current, homes: [...current.homes, home] } : current);
+              {demo ? <DemoCompare comparison={comparison} pickedId={picked?.id} onPick={home => setPickId(home.id)} /> : <>
+                <MaruCompareSummary comparison={comparison} />
+                <div className="journey-homes">
+                  {comparison.perHome.map(entry => <HomeCard key={entry.home.id} entry={entry} picked={picked?.id === entry.home.id}
+                    onPick={() => setPickId(entry.home.id)} onEdit={() => setAdding(entry.home.id)} onRemove={() => removeHome(entry.home)} />)}
+                </div>
+              </>}
+              {adding && <HomeForm key={String(adding)} homes={homes} initial={editingHome} onImport={demo ? undefined : onImportListings} onCancel={() => setAdding(false)} onSave={home => {
+                updateGroup(current => editingHome
+                  ? { ...current, homes: current.homes.map(item => item.id === home.id ? home : item) }
+                  : current.homes.length < MAX_COMPARE_HOMES ? { ...current, homes: [...current.homes, home] } : current);
                 setAdding(false);
-              }} /> : homes.length < 3 && <button className="journey-primary" type="button" onClick={() => setAdding(true)}>관심 매물 추가</button>}
-            </> : <><p>동네를 먼저 고르면 그 지역의 관심 매물을 모아 비교할 수 있어요.</p><button type="button" onClick={() => goTo(1)}>동네 찾기로 이동</button></>}
-            {!demo && <PolicyCard kind="rent" region={area?.city} />}
+              }} />}
+              {!demo && <PolicyCard kind="rent" region={area?.city} />}
+              <CompareFooter hasHomes={homes.length > 0} canAdd={canAddHome} picked={picked}
+                addHint={homes.length >= MAX_COMPARE_HOMES ? `최대 ${MAX_COMPARE_HOMES}곳까지 비교할 수 있어요` : ""}
+                onAdd={() => setAdding("new")} onConfirm={() => picked && selectHome(picked)} />
+            </> : <>
+              <p>동네를 먼저 고르면 그 지역의 관심 매물을 모아 비교할 수 있어요.</p>
+              <button type="button" onClick={() => goTo(1)}>동네 찾기로 이동</button>
+              {!demo && <PolicyCard kind="rent" region={area?.city} />}
+            </>}
           </>}
           {view >= 3 && <>
             {view === 3 && <div className="journey-contract-grid">
               {demo ? <DemoContract key={selected?.id ?? "empty"} home={selected} /> :
-                <section className="journey-contract-upload">
-                  <span className="journey-upload-icon" aria-hidden="true">↑</span>
-                  <h2>계약서와 서류 검토</h2>
-                  <button className="journey-primary" type="button" onClick={onDocuments}>서류 검토 열기</button>
-                </section>}
+                <JourneyDocumentUpload key={selected?.id ?? "none"} home={selected}
+                  documentNames={contractDocuments.map(([name]) => name)} onUploaded={checkTask} />}
               <ContractChecklist selected={selected} checked={checked} onToggle={toggleTask} />
             </div>}
             {selected ? <>
@@ -400,10 +429,11 @@ export default function MovingJourneyPage({
             {!demo && view >= 4 && <PolicyCard kind="moving" region={area?.city} />}
             {!demo && view === 5 && <PolicyCard kind="rent" region={area?.city} />}
           </>}
-          <footer className="journey-actions">
+          {/* 집 비교하기는 하단 버튼 두 개(CompareFooter)만 두고, 단계 이동은 왼쪽 단계 목록으로 한다. */}
+          {view !== 2 && <footer className="journey-actions">
             <button type="button" onClick={onBack}>이전 화면</button>
             {view < 5 && <button type="button" onClick={() => goTo(view + 1)}>다음 단계 보기</button>}
-          </footer>
+          </footer>}
         </section>}
       </div>
     </section>
