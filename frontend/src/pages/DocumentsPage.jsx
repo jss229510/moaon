@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { UPLOAD_ACCEPT, UPLOAD_NOTICE, UPLOAD_TYPES_LABEL, fileExtension, guessDocument, rejectionMessage, splitUploads, uploadKind } from "../utils/uploadFiles";
 import { loadUserState, saveUserState } from "../utils/userStateSync";
 
 function DocumentIcon({ type }) {
@@ -28,6 +29,7 @@ const demoPolicies = [
 ];
 
 const leaseDocumentIndex = 2;
+const documentNames = documents.map(([name]) => name);
 const leaseReviewExample = [
   ["계약서 주소", "대전광역시 유성구 예시로 12, 302호"],
   ["임대인 일치 여부", "일치 · 계약서의 임대인과 등기부등본의 소유자 비교 예시"],
@@ -46,7 +48,6 @@ function readSavedValue(key) {
 function DocumentsPage({ onNotify }) {
   const [draft] = useState(() => readSavedValue("housingRecommendationDraft"));
   const [checked, setChecked] = useState(() => readSavedValue("housingDocumentChecklist") ?? {});
-  const [documentType, setDocumentType] = useState("");
   const [files, setFiles] = useState([]);
   const [policyId, setPolicyId] = useState(null);
   const [isPolicyOpen, setIsPolicyOpen] = useState(true);
@@ -99,30 +100,38 @@ function DocumentsPage({ onNotify }) {
   const addFiles = (event) => {
     const selectedFiles = Array.from(event.target.files);
     event.target.value = "";
-    if (!selectedFiles.length || documentType === "") return;
-    const acceptedFiles = selectedFiles.filter((file) =>
-      /\.(pdf|jpe?g|png)$/i.test(file.name) && file.size > 0 && file.size <= 20 * 1024 * 1024
-    );
-    if (acceptedFiles.length) {
-      setChecked((items) => ({ ...items, [documentType]: true }));
-      setFiles((previous) => [...previous, ...acceptedFiles.map((file) => ({
+    if (!selectedFiles.length) return;
+    const split = splitUploads(selectedFiles);
+    // 서류 종류는 파일 이름으로 알아본다. 모르면 documentIndex가 null이고 체크리스트는 사용자가 직접 체크한다.
+    const added = split.accepted.map((file) => {
+      const documentName = guessDocument(file.name, documentNames);
+      const index = documentNames.indexOf(documentName);
+      return {
         id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
         file,
         name: file.name,
-        documentIndex: Number(documentType),
-        documentName: documents[documentType][0],
+        documentIndex: index >= 0 ? index : null,
+        documentName,
         url: URL.createObjectURL(file),
-        isPdf: /\.pdf$/i.test(file.name),
-      }))]);
-      if (Number(documentType) === leaseDocumentIndex) {
-        setLeaseFile(acceptedFiles.at(-1));
+        kind: uploadKind(file.name),
+      };
+    });
+    const recognized = [...new Set(added.map((file) => file.documentIndex).filter((index) => index !== null))];
+    if (added.length) {
+      setFiles((previous) => [...previous, ...added]);
+      if (recognized.length) setChecked((items) => ({ ...items, ...Object.fromEntries(recognized.map((index) => [index, true])) }));
+      const lease = added.filter((file) => file.documentIndex === leaseDocumentIndex).at(-1);
+      if (lease) {
+        setLeaseFile(lease.file);
         setConfirmedLeaseFields({});
       }
     }
-    const rejectedCount = selectedFiles.length - acceptedFiles.length;
-    onNotify(rejectedCount
-      ? `${acceptedFiles.length}개 추가, ${rejectedCount}개 제외. 20MB 이하의 PDF, JPG, PNG를 선택해 주세요.`
-      : "파일을 추가하고 해당 서류를 체크했습니다.");
+    onNotify([
+      added.length ? `${added.length}개를 올렸어요.` : "",
+      recognized.length ? `${recognized.map((index) => documents[index][0]).join(", ")} 항목을 체크했어요.` : "",
+      added.some((file) => file.documentIndex === null) ? "종류를 알 수 없는 파일은 오른쪽 체크리스트에서 직접 체크해 주세요." : "",
+      rejectionMessage(split),
+    ].filter(Boolean).join(" "));
   };
 
   const removeFile = (target) => {
@@ -130,8 +139,8 @@ function DocumentsPage({ onNotify }) {
     const remaining = files.filter((file) => file.id !== target.id);
     setFiles(remaining);
 
-    // 같은 종류의 파일이 더 없으면 체크도 해제
-    if (!remaining.some((file) => file.documentIndex === target.documentIndex)) {
+    // 같은 종류의 파일이 더 없으면 체크도 해제 (종류를 모르는 파일은 체크를 건드리지 않음)
+    if (target.documentIndex !== null && !remaining.some((file) => file.documentIndex === target.documentIndex)) {
       setChecked((items) => ({ ...items, [target.documentIndex]: false }));
     }
 
@@ -149,7 +158,6 @@ function DocumentsPage({ onNotify }) {
 
   const selectPolicy = (id) => {
     setPolicyId(id);
-    setDocumentType("");
   };
 
   const saveChecklist = () => {
@@ -167,13 +175,14 @@ function DocumentsPage({ onNotify }) {
       <style>{`
         .document-review{width:100%;max-width:1540px;margin:0 auto;color:#14233b}.document-hero{display:grid;grid-template-columns:1.05fr .75fr;min-height:280px;align-items:center;gap:35px}.document-kicker{margin:0 0 12px;color:#1d4ed8;font-size:14px;font-weight:900;letter-spacing:.08em}.document-hero h1{margin:0;font-size:clamp(42px,4.1vw,65px);line-height:1.1;letter-spacing:-.07em}.document-hero h1 b{color:#1d4ed8}.document-hero p{margin:22px 0 0;color:#5d6c7c;font-size:17px;line-height:1.6}.document-visual{display:grid;place-items:center}.document-visual svg{width:min(100%,420px);height:245px}.document-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:24px}.upload-zone{display:grid;place-items:center;min-height:350px;padding:35px;border:2px dashed #bfdbfe;border-radius:17px;background:linear-gradient(145deg,#fbfdff,#f7faff);text-align:center}.upload-icon{display:grid;place-items:center;width:66px;height:66px;border-radius:50%;background:#eff6ff;color:#1d4ed8;font-size:35px}.upload-zone h2{margin:18px 0 8px;font-size:24px}.upload-zone p{margin:0;color:#687d78;font-size:14px;line-height:1.6}.upload-zone button,.save-checklist{margin-top:20px;padding:12px 17px;border:0;border-radius:8px;background:#1d4ed8;color:#fff;font-weight:900}.upload-hint{display:flex;gap:13px;flex-wrap:wrap;justify-content:center;margin-top:22px;color:#596b85;font-size:11px}.document-benefits{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:15px}.document-benefit{padding:17px;border:1px solid #d9e5f8;border-radius:13px;background:#fff}.document-benefit i{color:#1d4ed8;font-size:21px;font-style:normal}.document-benefit b,.document-benefit p{display:block}.document-benefit b{margin-top:9px;font-size:13px}.document-benefit p{margin:5px 0 0;color:#596b85;font-size:11px;line-height:1.45}.document-checklist{padding:26px;border:1px solid #d9e5f8;border-radius:17px;background:#fff}.document-checklist-head{display:flex;justify-content:space-between;gap:15px;align-items:start}.document-checklist h2{margin:0;font-size:22px}.document-checklist-head button{border:0;background:transparent;color:#1d4ed8;font-size:12px;font-weight:900}.document-item{display:flex;gap:13px;align-items:center;padding:15px 0;border-bottom:1px solid #d9e5f8}.document-item input{accent-color:#1d4ed8}.document-item i{display:grid;place-items:center;width:33px;height:33px;border-radius:9px;background:#eff6ff;color:#1d4ed8;font-style:normal}.document-item span span{display:block;margin-top:4px;color:#596b85;font-size:11px}.review-history{display:flex;gap:16px;align-items:center;margin-top:24px;padding:19px 22px;border-radius:14px;background:#f7faff}.review-history h3{margin:0;font-size:14px}.review-file{display:grid;gap:4px;flex:1;font-size:12px}.review-file span{color:#596b85}.review-status{padding:6px 9px;border-radius:999px;background:#dbeafe;color:#1d4ed8;font-size:11px;font-weight:900}.review-history button{border:0;background:transparent;color:#1d4ed8;font-weight:900}@media(max-width:900px){.document-hero,.document-grid{grid-template-columns:1fr}.document-visual{display:none}}@media(max-width:700px){.document-hero{min-height:auto;padding:15px 0 35px}.document-hero h1{font-size:42px}.document-benefits{grid-template-columns:1fr}.document-checklist{padding:20px}.review-history{display:block}.review-history>*{margin:7px 0}}
         .document-review{container-type:inline-size}
-        .document-grid{align-items:start}
+        .document-grid{align-items:stretch}
         .document-checklist{position:relative}
         .document-review .upload-zone{min-height:240px;padding:16px}
         .upload-zone h2{margin:10px 0 5px;font-size:22px}
         .upload-zone button,.upload-hint{margin-top:10px}
         .document-checklist-head{display:block}
-        .document-upload-column{min-width:0}
+        .document-upload-column{min-width:0;display:flex;flex-direction:column}
+        .document-upload-column>.upload-zone{flex:1}
         .document-upload-column .review-history{margin-top:16px;flex-wrap:wrap}
         .document-policy-panel{position:absolute;z-index:2;top:26px;right:calc((100cqw - 100vw) / 2 + 24px);display:flex;flex-direction:row-reverse;align-items:center;width:min(234px,calc(100vw - 48px));margin:0}
         .document-checklist-head .document-policy-toggle{z-index:1;flex:0 0 36px;height:56px;margin-left:-1px;border:1px solid #d9e5f8;border-radius:8px;background:#fff;font-size:18px}
@@ -183,8 +192,6 @@ function DocumentsPage({ onNotify }) {
         .document-policy-list p{margin:7px 0;color:#5d6c7c;font-size:12px}
         .document-checklist-head .document-policy-list button{display:block;width:100%;margin-top:6px;padding:11px 9px;border:1px solid #d9e5f8;border-radius:8px;text-align:left}
         .document-policy-list button:hover,.document-policy-list button[aria-pressed="true"]{background:#eff6ff}
-        .document-type{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;margin-top:10px}
-        .document-type select{max-width:100%;padding:8px;border:1px solid #bfdbfe;border-radius:8px;background:#fff}
         .upload-zone .upload-icon{width:42px;height:42px;margin:0 auto;font-size:25px}
         .review-file{min-width:0;overflow-wrap:anywhere}
         .document-review .upload-zone.has-files{display:flex;flex-direction:column;align-items:stretch;min-height:480px;padding:20px}
@@ -203,6 +210,11 @@ function DocumentsPage({ onNotify }) {
         .review-thumb:hover{border-color:#93c5fd}
         .review-thumbs img{display:block;width:100%;height:auto}
         .review-thumb-pdf{display:block;width:100%;aspect-ratio:1/1.414;border:0}
+        .upload-zone .upload-notice{margin-top:6px;color:#b45309;font-size:12px;font-weight:700}
+        .review-thumbs .review-file-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:160px;padding:16px;text-decoration:none}
+        .review-file-card b{padding:6px 12px;border-radius:8px;background:#eff6ff;color:#1d4ed8;font-size:16px}
+        .review-file-card span{color:#596b85;font-size:12px;text-align:center}
+        .lease-preview>p{padding:16px;text-align:center}
         .review-thumb-caption{display:grid;gap:2px;color:#596b85;font-size:12px;overflow-wrap:anywhere}
         .review-thumb-caption b{color:#14233b;font-size:13px}
         .lease-review{width:min(1120px,calc(100% - 32px));max-height:calc(100dvh - 32px);padding:22px;border:1px solid #d9e5f8;border-radius:16px;background:#fff;color:#14233b;overflow-wrap:anywhere}
@@ -229,25 +241,11 @@ function DocumentsPage({ onNotify }) {
             <div className="upload-head">
               <span className="upload-icon" aria-hidden="true">⇧</span>
               <h2>계약서 또는 서류 올리기</h2>
-              <p>서류 종류를 선택하고 파일을 추가하면 해당 항목이 체크돼요.</p>
-              <label className="document-type">
-                서류 종류
-                <select value={documentType} onChange={(event) => setDocumentType(event.target.value)}>
-                  <option value="">선택해 주세요</option>
-                  {visibleDocuments.map((index) => (
-                    <option key={index} value={index}>{documents[index][0]}</option>
-                  ))}
-                </select>
-              </label>
-              <input ref={fileInput} type="file" hidden multiple accept=".pdf,.jpg,.jpeg,.png" onChange={addFiles} />
-              <button type="button" onClick={() => {
-                if (documentType === "") {
-                  onNotify("먼저 서류 종류를 선택해 주세요.");
-                  return;
-                }
-                fileInput.current?.click();
-              }}>파일 선택</button>
-              <div className="upload-hint"><span>PDF, JPG, PNG · 파일당 최대 20MB</span></div>
+              <p>파일 이름으로 서류 종류를 알아보고 오른쪽 체크리스트에 체크해요.</p>
+              <input ref={fileInput} type="file" hidden multiple accept={UPLOAD_ACCEPT} aria-label="서류 파일 선택" aria-describedby="document-upload-notice" onChange={addFiles} />
+              <button type="button" onClick={() => fileInput.current?.click()}>파일 선택</button>
+              <div className="upload-hint"><span>{UPLOAD_TYPES_LABEL} · 파일당 최대 20MB</span></div>
+              <p className="upload-notice" id="document-upload-notice">{UPLOAD_NOTICE}</p>
             </div>
             {files.length > 0 && (
               <div className="upload-body">
@@ -255,18 +253,22 @@ function DocumentsPage({ onNotify }) {
                   {files.map((file) => (
                     <li key={file.id}>
                       <div className="review-thumb">
-                        {file.isPdf
-                          ? <iframe className="review-thumb-pdf" src={`${file.url}#toolbar=0&view=FitH`} title={`${file.documentName} PDF 미리보기`} />
-                          : (
+                        {file.kind === "pdf"
+                          ? <iframe className="review-thumb-pdf" src={`${file.url}#toolbar=0&view=FitH`} title={`${file.name} PDF 미리보기`} />
+                          : file.kind === "image" ? (
                             <a href={file.url} target="_blank" rel="noopener noreferrer" aria-label={`${file.name} 원본 새 탭에서 열기`}>
-                              <img src={file.url} alt={`${file.documentName} 첨부 이미지`} />
+                              <img src={file.url} alt={`${file.documentName ?? file.name} 첨부 이미지`} />
+                            </a>
+                          ) : (
+                            <a className="review-file-card" href={file.url} download={file.name} aria-label={`${file.name} 내려받아 열기`}>
+                              <b>{fileExtension(file.name).toUpperCase()}</b><span>미리보기를 지원하지 않는 형식이에요 · 눌러서 내려받기</span>
                             </a>
                           )}
                         <button type="button" className="review-thumb-remove" aria-label={`${file.name} 삭제`} onClick={() => removeFile(file)}>
                           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" /></svg>
                         </button>
                       </div>
-                      <span className="review-thumb-caption"><b>{file.documentName}</b>{file.name}</span>
+                      <span className="review-thumb-caption"><b>{file.documentName ?? "종류 미확인"}</b>{file.name}</span>
                     </li>
                   ))}
                 </ul>
@@ -331,12 +333,16 @@ function DocumentsPage({ onNotify }) {
                 <h3>첨부 원본</h3>
                 {leasePreviewUrl && (
                   <div className="lease-preview">
-                    {/\.pdf$/i.test(leaseFile.name)
+                    {uploadKind(leaseFile.name) === "pdf"
                       ? <iframe src={leasePreviewUrl} title="임대차계약서 PDF 미리보기" />
-                      : <img src={leasePreviewUrl} alt="첨부한 임대차계약서 원본" />}
+                      : uploadKind(leaseFile.name) === "image"
+                        ? <img src={leasePreviewUrl} alt="첨부한 임대차계약서 원본" />
+                        : <p>{fileExtension(leaseFile.name).toUpperCase()} 파일은 브라우저에서 미리 볼 수 없어요. 내려받아 원본을 확인해 주세요.</p>}
                   </div>
                 )}
-                {leasePreviewUrl && <p><a href={leasePreviewUrl} target="_blank" rel="noopener noreferrer">원본 새 탭에서 열기</a></p>}
+                {leasePreviewUrl && (uploadKind(leaseFile.name) === "document"
+                  ? <p><a href={leasePreviewUrl} download={leaseFile.name}>원본 내려받기</a></p>
+                  : <p><a href={leasePreviewUrl} target="_blank" rel="noopener noreferrer">원본 새 탭에서 열기</a></p>)}
               </section>
               <section>
                 <h3>작성 내용 확인</h3>

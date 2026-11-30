@@ -1,5 +1,5 @@
 import React from "react";
-import maruImage from "../../assets/maru-guide-v2.png";
+import maruImage from "../../assets/maru-beaver.png";
 
 /** 집 비교하기의 "마루의 비교 요약". comparison은 compareHomes()의 결과 */
 export default function MaruCompareSummary({ comparison }) {

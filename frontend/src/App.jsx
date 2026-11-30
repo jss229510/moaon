@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Header from "./components/Header";
 import { properties } from "./data/housingData";
 import AiRecommendationPage from "./pages/AiRecommendationPage";
+import MaruConditionFlow from "./features/maru/MaruConditionFlow";
 import AuthPage from "./pages/AuthPage";
 import CustomerCenterPage from "./pages/CustomerCenterPage";
 import DocumentsPage from "./pages/DocumentsPage";
@@ -97,6 +98,8 @@ function App() {
   const { step, journeyView, maruFlow, demoMode } = navigation;
   const selectedProperty = properties.find(property => property.id === navigation.propertyId) ?? properties[0];
   const [journeyPlan, setJourneyPlan] = useState(getStoredJourney);
+  const journeyPlanRef = useRef(journeyPlan);
+  journeyPlanRef.current = journeyPlan;
   const [isJourneyStateHydrated, setIsJourneyStateHydrated] = useState(false);
   const [demoPlan, setDemoPlan] = useState(getStoredDemoPlan);
   const [authUser, setAuthUser] = useState(getCurrentUser);
@@ -207,35 +210,49 @@ function App() {
     window.scrollTo(0, 0);
   };
 
-  const saveJourneyArea = (area) => {
+  // area.listings: 마루 생활권 화면에서 사용자가 고른 매물([{ listing, note }]). 있으면 그 매물을 집 비교에 담는다.
+  const saveJourneyArea = ({ listings: chosen, ...area }) => {
     if (navigationRef.current.demoMode) setDemoPlan(plan => ({ ...plan, area }));
     else {
       setJourneyPlan(plan => ({ ...plan, area }));
       const region = area.city + " " + area.name;
-      if (!journeyPlan.regions[region]?.homes?.length) recommendHomes(area);
+      if (chosen?.length) recommendHomes(area, chosen);
+      else if (!journeyPlan.regions[region]?.homes?.length) recommendHomes(area);
     }
     openJourney(2);
   };
 
   // 마루 동네 찾기 → 집 비교하기: 저장한 동네 매물 중 마루 조건에 맞는 곳을 골라 집 비교에 담는다.
   // 매물 검색 지도와 같은 매물 데이터를 쓰고, 가까운 지하철역도 함께 찾아 넣는다.
-  const recommendHomes = async (area) => {
+  // chosen이 있으면(사용자가 직접 고른 매물) 그 매물을 기존 비교 목록 뒤에 더한다.
+  const recommendHomes = async (area, chosen = null) => {
     const location = areaLocation(area);
-    if (!location) return;
+    if (!location && !chosen) return;
     const region = area.city + " " + area.name;
     setRecommendingRegion(region);
     try {
-      const picks = pickRecommendedListings(await loadListings(location), area.criteria);
+      const picks = chosen ?? pickRecommendedListings(await loadListings(location), area.criteria);
       const subwayOnly = FACILITY_TYPES.filter(type => type.key === "subway");
       const withTimeout = promise => Promise.race([promise, new Promise(resolve => window.setTimeout(() => resolve([]), 8000))]);
       const homes = await Promise.all(picks.map(async ({ listing, note }) => {
         const facilities = await withTimeout(fetchNearbyFacilities(listing, subwayOnly).catch(() => []));
         return { ...listingToHome(listing, facilities), source: note };
       }));
-      // 기다리는 사이 사용자가 직접 담았다면 덮어쓰지 않는다.
+      const freshOf = existing => homes.filter(home => !existing.some(item => item.id === home.id));
+      if (chosen) {
+        const existing = journeyPlanRef.current.regions[region]?.homes ?? [];
+        const skipped = existing.length + freshOf(existing).length - MAX_JOURNEY_HOMES;
+        if (skipped > 0) notify(`집 비교는 최대 ${MAX_JOURNEY_HOMES}곳이라 ${skipped}곳은 담지 못했어요.`);
+      }
       setJourneyPlan(plan => {
         const group = plan.regions[region] ?? { homes: [], progress: {} };
-        if (group.homes.length || !homes.length) return plan;
+        if (!homes.length) return plan;
+        if (chosen) {
+          const merged = [...group.homes, ...freshOf(group.homes)].slice(0, MAX_JOURNEY_HOMES);
+          return { ...plan, regions: { ...plan.regions, [region]: { ...group, homes: merged } } };
+        }
+        // 기다리는 사이 사용자가 직접 담았다면 덮어쓰지 않는다.
+        if (group.homes.length) return plan;
         return { ...plan, regions: { ...plan.regions, [region]: { ...group, homes } } };
       });
     } catch {
@@ -351,14 +368,17 @@ function App() {
             onSupport={() => setStep("journey-support")}
           />
         )}
-        {step === "journey-analysis" && (
+        {step === "journey-analysis" && (demoMode ? (
           <AiRecommendationPage
             flow={maruFlow} onFlowChange={updateMaru}
-            onBack={demoMode ? () => openJourney(-1) : () => openJourney(1)}
-            demoScenario={demoMode ? demoScenario : undefined}
+            onBack={() => openJourney(-1)}
+            demoScenario={demoScenario}
             onSaveNeighborhood={saveJourneyArea} startInConversation
           />
-        )}
+        ) : (
+          // 저장된 이사 조건으로 바로 추천: 조건 확인 → 추천 생활권 3곳 → 생활권 매물
+          <MaruConditionFlow flow={maruFlow} onFlowChange={updateMaru} onBack={() => openJourney(1)} onSaveNeighborhood={saveJourneyArea} />
+        ))}
         {step === "journey-support" && (
           <>
             <button className="back" type="button" onClick={() => openJourney(0)}>이사 여정 대시보드</button>

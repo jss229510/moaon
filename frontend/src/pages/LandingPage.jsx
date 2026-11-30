@@ -1,6 +1,6 @@
 import React from "react";
 import MarketPriceSection from "../components/MarketPriceSection";
-import maruImage from "../assets/maru-guide-v2.png";
+import maruImage from "../assets/maru-beaver.png";
 import { formatPrice } from "../utils/marketPrices";
 import { useRegionRecommendations } from "../utils/regionRecommendations";
 

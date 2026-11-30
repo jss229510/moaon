@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "test:policies": "node --test src/data/policyLibrary.test.js",
-    "test:journey": "node --test src/features/journey/compareHomes.test.js src/features/journey/listingToHome.test.js src/features/journey/recommendListings.test.js",
+    "test:journey": "node --test src/features/journey/compareHomes.test.js src/features/journey/listingToHome.test.js src/features/journey/recommendListings.test.js src/features/maru/livingAreas.test.js src/utils/uploadFiles.test.js",
     "preview": "vite preview"
   },
   "dependencies": {

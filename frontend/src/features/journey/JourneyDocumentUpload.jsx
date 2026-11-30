@@ -1,20 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { formatManwon } from "./compareHomes";
+import { UPLOAD_ACCEPT, UPLOAD_NOTICE, UPLOAD_TYPES_LABEL, fileExtension, guessDocument, rejectionMessage, splitUploads, uploadKind } from "../../utils/uploadFiles";
 
 const LEASE = "임대차계약서";
-const MAX_BYTES = 20 * 1024 * 1024;
-
-// 파일 이름으로 서류 종류를 짐작한다. 모르면 null (체크리스트는 사용자가 직접 체크)
-const documentPatterns = [
-  ["임대차계약서", /계약서|임대차|lease|contract/i],
-  ["주민등록등본", /등본|주민등록표/],
-  ["신분 확인 서류", /신분증|주민등록증|운전면허|여권|passport|\bid\b/i],
-  ["소득 증빙 서류", /소득|원천징수|급여|income/i],
-  ["통장 사본", /통장|계좌|bank/i],
-];
-export function guessDocument(fileName, documentNames) {
-  return documentPatterns.find(([name, pattern]) => documentNames.includes(name) && pattern.test(fileName))?.[0] ?? null;
-}
 
 /** 임대차계약서와 대조할 매물 정보. 매물에 값이 없는 항목은 빼고 보여 준다. */
 function leaseChecks(home) {
@@ -45,23 +33,22 @@ export default function JourneyDocumentUpload({ home, documentNames, onUploaded 
     const selected = Array.from(event.target.files ?? []);
     event.target.value = "";
     if (!selected.length) return;
-    const accepted = selected.filter(file => /\.(pdf|jpe?g|png)$/i.test(file.name) && file.size > 0 && file.size <= MAX_BYTES)
-      .map(file => ({
-        id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-        name: file.name,
-        documentName: guessDocument(file.name, documentNames),
-        url: URL.createObjectURL(file),
-        isPdf: /\.pdf$/i.test(file.name),
-      }));
+    const split = splitUploads(selected);
+    const accepted = split.accepted.map(file => ({
+      id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      name: file.name,
+      documentName: guessDocument(file.name, documentNames),
+      url: URL.createObjectURL(file),
+      kind: uploadKind(file.name),
+    }));
     setFiles(previous => [...previous, ...accepted]);
     const recognized = [...new Set(accepted.map(file => file.documentName).filter(Boolean))];
     recognized.forEach(onUploaded);
-    const rejected = selected.length - accepted.length;
     setMessage([
       accepted.length ? `${accepted.length}개를 올렸어요.` : "",
       recognized.length ? `${recognized.join(", ")} 항목을 준비 서류에 체크했어요.` : "",
       accepted.length > accepted.filter(file => file.documentName).length ? "종류를 알 수 없는 파일은 오른쪽 준비 서류에서 직접 체크해 주세요." : "",
-      rejected ? `${rejected}개는 제외했어요 · 20MB 이하의 PDF, JPG, PNG만 올릴 수 있어요.` : "",
+      rejectionMessage(split),
     ].filter(Boolean).join(" "));
   }
 
@@ -88,18 +75,23 @@ export default function JourneyDocumentUpload({ home, documentNames, onUploaded 
       <span className="journey-upload-icon" aria-hidden="true">↑</span>
       <h2 id="journey-upload-title">계약서와 서류 올리기</h2>
       <p>파일 이름으로 서류 종류를 알아보고 오른쪽 준비 서류에 체크해요.</p>
-      <input ref={fileInput} type="file" hidden multiple accept=".pdf,.jpg,.jpeg,.png" aria-label="서류 파일 선택" onChange={addFiles} />
+      <input ref={fileInput} type="file" hidden multiple accept={UPLOAD_ACCEPT} aria-label="서류 파일 선택" aria-describedby="journey-upload-notice" onChange={addFiles} />
       <button className="journey-primary" type="button" onClick={() => fileInput.current?.click()}>파일 선택</button>
-      <small className="journey-upload-hint">PDF, JPG, PNG · 파일당 최대 20MB · 파일은 이 화면에서만 미리 보고 서버로 보내지 않아요.</small>
+      <small className="journey-upload-hint">{UPLOAD_TYPES_LABEL} · 파일당 최대 20MB · 파일은 이 화면에서만 미리 보고 서버로 보내지 않아요.</small>
+      <small className="journey-upload-notice" id="journey-upload-notice">{UPLOAD_NOTICE}</small>
       {message && <p className="journey-upload-message" role="status">{message}</p>}
 
       {files.length > 0 && <ul className="journey-upload-files" aria-label="올린 파일">
         {files.map(file => (
           <li key={file.id}>
             <div className="journey-upload-thumb">
-              {file.isPdf
+              {file.kind === "pdf"
                 ? <iframe src={`${file.url}#toolbar=0&view=FitH`} title={`${file.name} PDF 미리보기`} />
-                : <a href={file.url} target="_blank" rel="noopener noreferrer" aria-label={`${file.name} 원본 새 탭에서 열기`}><img src={file.url} alt={`${file.name} 첨부 이미지`} /></a>}
+                : file.kind === "image"
+                  ? <a href={file.url} target="_blank" rel="noopener noreferrer" aria-label={`${file.name} 원본 새 탭에서 열기`}><img src={file.url} alt={`${file.name} 첨부 이미지`} /></a>
+                  : <a className="upload-file-card" href={file.url} download={file.name} aria-label={`${file.name} 내려받아 열기`}>
+                    <b>{fileExtension(file.name).toUpperCase()}</b><span>미리보기를 지원하지 않는 형식이에요 · 눌러서 내려받기</span>
+                  </a>}
               <button type="button" className="journey-upload-remove" aria-label={`${file.name} 빼기`} onClick={() => removeFile(file)}>×</button>
             </div>
             <span><b>{file.documentName ?? "종류 미확인"}</b> {file.name}</span>

@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { FaCheckCircle, FaClipboardCheck, FaFileAlt, FaHome, FaIdCard, FaMoneyCheck, FaRegAddressCard } from "react-icons/fa";
-import maruImage from "../assets/maru-guide-v2.png";
+import maruImage from "../assets/maru-beaver.png";
 import { compareHomes } from "../features/journey/compareHomes";
 import CompareHomeCard, { CompareFooter } from "../features/journey/CompareHomeCard";
 import JourneyDocumentUpload from "../features/journey/JourneyDocumentUpload";
@@ -237,6 +237,23 @@ export default function MovingJourneyPage({
   function goTo(next) {
     onViewChange(next);
   }
+  // 동네를 정한 뒤(1단계 완료) 2단계 이후에서 '동네 찾기'를 누르면 처음부터 다시 찾을지 묻는다.
+  const refindDialog = useRef(null);
+  function openStage(index) {
+    if (index === 1 && !demo && complete[0] && view >= 2) {
+      refindDialog.current?.showModal();
+      return;
+    }
+    goTo(index);
+  }
+  function closeRefind() {
+    refindDialog.current?.close();
+  }
+  // 예 → 마루 맞춤 분석의 조건 확인 화면("마루가 이 조건으로 추천할게요")으로 바로 이동
+  function confirmRefind() {
+    closeRefind();
+    onMaru();
+  }
   function updateGroup(change) {
     onUpdate(current => {
       const existing = current.regions[region] ?? { homes: [], progress: {} };
@@ -294,7 +311,7 @@ export default function MovingJourneyPage({
         <h2>이사 여정</h2>
         <p>{complete.filter(Boolean).length} / 5단계 완료</p>
         {stageNames.map((name, index) => (
-          <button key={name} type="button" aria-current={view === index ? "page" : undefined} onClick={() => goTo(index)}>
+          <button key={name} type="button" aria-current={view === index ? "page" : undefined} onClick={() => openStage(index)}>
             <span>{index === 0 ? "⌂" : complete[index - 1] ? "✓" : index}</span>
             {name}
             {index > 0 && <small>{complete[index - 1] ? "완료" : index === firstOpen ? "진행 중" : "예정"}</small>}
@@ -361,7 +378,8 @@ export default function MovingJourneyPage({
           {view === 3 ? <ContractHeading home={selected} /> : <h1>{stageNames[view]}</h1>}
           {view === 1 && <>
             <h2>마루의 맞춤 추천</h2>
-            <p>근무지와 통근 조건, 예산을 알려주면 살펴볼 동네를 추천해요. 최종 순위에서 동네를 고르고 저장해보세요.</p>
+            <p>{demo ? "근무지와 통근 조건, 예산을 알려주면 살펴볼 동네를 추천해요. 최종 순위에서 동네를 고르고 저장해보세요."
+              : "저장된 이사 조건으로 추천 생활권 3곳을 찾고, 생활권마다 조건에 가장 맞는 매물을 골라 드려요."}</p>
             {region && <p>저장한 동네 · {region}</p>}
             <button className="journey-primary" type="button" onClick={onMaru}>마루와 동네 찾기</button>
             <PolicyCard kind="lh" region={area?.city} />
@@ -436,6 +454,15 @@ export default function MovingJourneyPage({
           </footer>}
         </section>}
       </div>
+      <dialog ref={refindDialog} className="journey-confirm" aria-labelledby="journey-refind-title"
+        onClick={event => { if (event.target === event.currentTarget) closeRefind(); }}>
+        <h2 id="journey-refind-title">지역을 다시 찾겠습니까?</h2>
+        <p>마루와 함께 저장된 이사 조건으로 동네를 다시 찾아요. 지금 고른 동네{region ? ` (${region})` : ""}는 새 동네를 저장하기 전까지 그대로 남아 있어요.</p>
+        <div className="journey-actions">
+          <button type="button" onClick={closeRefind}>아니요</button>
+          <button className="journey-primary" type="button" onClick={confirmRefind} autoFocus>예</button>
+        </div>
+      </dialog>
     </section>
   );
 }

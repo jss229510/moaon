@@ -131,6 +131,10 @@
       } ],
       "favorites" : [ "우동", "부평구" ],
       "recentRegions" : [ {
+        "name" : "서울 종로구 청운효자동 생활권",
+        "source" : "maru",
+        "viewedAt" : 1796011792796
+      }, {
         "name" : "덕진동",
         "source" : "maru",
         "viewedAt" : 1795868124785
@@ -263,15 +267,15 @@
       },
       "journey" : {
         "area" : {
-          "city" : "부산",
-          "name" : "재송동",
-          "conditions" : "5km 이내 · 대중교통 · 월세",
-          "at" : [ 35.1851, 129.1241 ],
+          "city" : "서울 종로구",
+          "name" : "안국역권",
+          "conditions" : "근무지 서울 종로구 · 월세 60만 원 이하 · 통근 80분 이내 · 1.5룸",
+          "at" : [ 37.5768279, 126.9861709 ],
           "criteria" : {
             "lease" : "월세",
-            "building" : "오피스텔",
-            "room" : "원룸",
-            "budget" : 50,
+            "building" : null,
+            "room" : "1.5룸",
+            "budget" : 60,
             "deposit" : 1000
           }
         },
@@ -349,6 +353,172 @@
             } ],
             "progress" : { },
             "selectedId" : "listing-171cyvy"
+          },
+          "경기 수원시 세류역권" : {
+            "homes" : [ {
+              "id" : "listing-1c0ta6y",
+              "title" : "세류역 풀옵션 원룸",
+              "url" : "",
+              "source" : "마루 추천 · 월세가 한도보다 18만 원 낮아요 · 생활권 중심까지 도보 3분",
+              "address" : "경기 수원시 권선구 정조로384번길 7",
+              "deposit" : 1000,
+              "rent" : 42,
+              "maintenance" : 6,
+              "brokerFee" : null,
+              "movingCost" : null,
+              "stationName" : "세류역",
+              "stationMinutes" : 2,
+              "area" : 20,
+              "available" : "",
+              "question" : ""
+            }, {
+              "id" : "listing-1c0ta71",
+              "title" : "세류역 가성비 1.5룸",
+              "url" : "",
+              "source" : "마루 추천 · 월세가 한도보다 2만 원 낮아요 · 원하는 방 구조(1.5룸)예요",
+              "address" : "경기 수원시 권선구 경수대로225번길 5-6",
+              "deposit" : 1200,
+              "rent" : 58,
+              "maintenance" : 10,
+              "brokerFee" : null,
+              "movingCost" : null,
+              "stationName" : "세류역",
+              "stationMinutes" : 8,
+              "area" : 30,
+              "available" : "",
+              "question" : ""
+            } ],
+            "progress" : { },
+            "selectedId" : "listing-1c0ta6y"
+          },
+          "서울 종로구 혜화역권" : {
+            "homes" : [ {
+              "id" : "listing-1ws3u0",
+              "title" : "혜화역 조용한 원룸",
+              "url" : "",
+              "source" : "마루 추천 · 월세가 한도보다 7만 원 낮아요",
+              "address" : "서울 성북구 삼선교로8길 38",
+              "deposit" : 1000,
+              "rent" : 53,
+              "maintenance" : 6,
+              "brokerFee" : null,
+              "movingCost" : null,
+              "stationName" : "한성대입구역",
+              "stationMinutes" : 5,
+              "area" : 24,
+              "available" : "",
+              "question" : ""
+            }, {
+              "id" : "listing-1s7va1g",
+              "title" : "혜화역 풀옵션 원룸",
+              "url" : "",
+              "source" : "마루 추천 · 월세가 한도보다 7만 원 낮아요 · 생활권 중심까지 도보 5분",
+              "address" : "서울 종로구 동숭4가길 16",
+              "deposit" : 1300,
+              "rent" : 53,
+              "maintenance" : 8,
+              "brokerFee" : null,
+              "movingCost" : null,
+              "stationName" : "혜화역",
+              "stationMinutes" : 5,
+              "area" : 18,
+              "available" : "",
+              "question" : ""
+            }, {
+              "id" : "listing-4t942j",
+              "title" : "혜화역 햇살 좋은 원룸",
+              "url" : "",
+              "source" : "마루 추천 · 월세가 한도 안이에요 · 생활권 중심까지 도보 5분",
+              "address" : "서울 종로구 동숭4다길 5",
+              "deposit" : 700,
+              "rent" : 60,
+              "maintenance" : 6,
+              "brokerFee" : null,
+              "movingCost" : null,
+              "stationName" : "혜화역",
+              "stationMinutes" : 5,
+              "area" : 20,
+              "available" : "",
+              "question" : ""
+            } ],
+            "progress" : { },
+            "selectedId" : "listing-1ws3u0"
+          },
+          "서울 종로구 안국역권" : {
+            "homes" : [ {
+              "id" : "listing-1wnzwme",
+              "title" : "안국역 채광 좋은 1.5룸",
+              "url" : "",
+              "source" : "마루 추천 · 원하는 방 구조(1.5룸)예요 · 2023년 준공 신축급",
+              "address" : "서울 종로구 창덕궁3길 31",
+              "deposit" : 3000,
+              "rent" : 79,
+              "maintenance" : 10,
+              "brokerFee" : null,
+              "movingCost" : null,
+              "stationName" : "안국역",
+              "stationMinutes" : 12,
+              "area" : 27,
+              "available" : "",
+              "question" : ""
+            }, {
+              "id" : "listing-1wrnhyp",
+              "title" : "안국역 햇살 좋은 원룸",
+              "url" : "",
+              "source" : "마루 추천 · 월세가 한도보다 1만 원 낮아요",
+              "address" : "서울 종로구 북촌로 67-7",
+              "deposit" : 1000,
+              "rent" : 59,
+              "maintenance" : 7,
+              "brokerFee" : null,
+              "movingCost" : null,
+              "stationName" : "안국역",
+              "stationMinutes" : 12,
+              "area" : 26,
+              "available" : "",
+              "question" : ""
+            }, {
+              "id" : "listing-1wrnhyn",
+              "title" : "안국역 햇살 좋은 원룸",
+              "url" : "",
+              "source" : "마루 추천 · 월세가 한도보다 6만 원 낮아요 · 생활권 중심까지 도보 3분",
+              "address" : "서울 종로구 북촌로1길 30-5",
+              "deposit" : 1200,
+              "rent" : 54,
+              "maintenance" : 6,
+              "brokerFee" : null,
+              "movingCost" : null,
+              "stationName" : "안국역",
+              "stationMinutes" : 3,
+              "area" : 20,
+              "available" : "",
+              "question" : ""
+            } ],
+            "progress" : { },
+            "selectedId" : "listing-1wrnhyn"
+          },
+          "서울 종로구 동묘앞역권" : {
+            "homes" : [ {
+              "id" : "listing-7vjytc",
+              "title" : "동묘앞역 가성비 원룸",
+              "url" : "",
+              "source" : "마루 추천 · 월세가 한도보다 9만 원 낮아요 · 생활권 중심까지 도보 7분",
+              "address" : "서울 종로구 지봉로5길 47",
+              "deposit" : 1500,
+              "rent" : 51,
+              "maintenance" : 6,
+              "brokerFee" : null,
+              "movingCost" : null,
+              "stationName" : "동묘앞역",
+              "stationMinutes" : 6,
+              "area" : 24,
+              "available" : "",
+              "question" : ""
+            } ],
+            "progress" : {
+              "listing-7vjytc" : [ "신분 확인 서류", "주민등록등본", "임대차계약서", "소득 증빙 서류", "통장 사본", "중개사에게 확인할 질문 정리", "계약서·등기사항에서 주소와 임대인 확인", "관리비 항목과 입주일 확인", "보증금 반환보증 문의" ]
+            },
+            "selectedId" : "listing-7vjytc"
           }
         },
         "dates" : { }
@@ -396,31 +566,60 @@
         "optionalConsentAt" : "2026-11-24T17:34:25.207Z"
       },
       "recentRegions" : [ {
-        "name" : "재송동",
-        "source" : "maru",
-        "viewedAt" : 1795966261031
-      }, {
-        "name" : "연산동",
-        "source" : "maru",
-        "viewedAt" : 1795966260364
-      }, {
-        "name" : "오송읍",
-        "source" : "maru",
-        "viewedAt" : 1795966184014
-      }, {
-        "name" : "우동",
-        "source" : "maru",
-        "viewedAt" : 1795545421628
-      }, {
-        "name" : "동탄",
+        "name" : "경기 화성시 동탄구 동탄6동",
         "source" : "search",
-        "viewedAt" : 1795542724930
+        "viewedAt" : 1796027780622
       }, {
-        "name" : "종각역",
+        "name" : "경기 화성시 동탄구 동탄7동",
         "source" : "search",
-        "viewedAt" : 1795541812997
+        "viewedAt" : 1796027777111
+      }, {
+        "name" : "경기 화성시 동탄구 동탄8동",
+        "source" : "search",
+        "viewedAt" : 1796027765868
+      }, {
+        "name" : "경기 여주시 금사면",
+        "source" : "search",
+        "viewedAt" : 1796027645828
+      }, {
+        "name" : "서울 마포구 대흥동",
+        "source" : "search",
+        "viewedAt" : 1796027639578
+      }, {
+        "name" : "서울 종로구 청운효자동",
+        "source" : "search",
+        "viewedAt" : 1796027636726
       } ],
       "comparisons" : [ {
+        "id" : "경기 화성시 동탄구 동탄6동 · 동탄6동 깔끔한 오피스텔|경기 화성시 동탄구 동탄7동 · 동탄7동 풀옵션 오피스텔|경기 화성시 동탄구 동탄7동 · 동탄7동 햇살 좋은 1.5룸",
+        "regions" : [ "경기 화성시 동탄구 동탄7동 · 동탄7동 풀옵션 오피스텔", "경기 화성시 동탄구 동탄7동 · 동탄7동 햇살 좋은 1.5룸", "경기 화성시 동탄구 동탄6동 · 동탄6동 깔끔한 오피스텔" ],
+        "properties" : [ {
+          "label" : "경기 화성시 동탄구 동탄7동 · 동탄7동 풀옵션 오피스텔",
+          "title" : "동탄7동 풀옵션 오피스텔",
+          "location" : "경기 화성시 동탄구 동탄7동",
+          "rent" : 68,
+          "maintenance" : 14,
+          "area" : 23,
+          "score" : 79
+        }, {
+          "label" : "경기 화성시 동탄구 동탄7동 · 동탄7동 햇살 좋은 1.5룸",
+          "title" : "동탄7동 햇살 좋은 1.5룸",
+          "location" : "경기 화성시 동탄구 동탄7동",
+          "rent" : 58,
+          "maintenance" : 9,
+          "area" : 28,
+          "score" : 88
+        }, {
+          "label" : "경기 화성시 동탄구 동탄6동 · 동탄6동 깔끔한 오피스텔",
+          "title" : "동탄6동 깔끔한 오피스텔",
+          "location" : "경기 화성시 동탄구 동탄6동",
+          "rent" : 70,
+          "maintenance" : 13,
+          "area" : 26,
+          "score" : 85
+        } ],
+        "comparedAt" : 1796027785624
+      }, {
         "id" : "서울 종로구 종로1가 54 · 54 넓은 1.5룸|서울 종로구 종로1가 54 · 54 넓은 원룸|서울 종로구 종로1가 54 · 54 넓은 투룸",
         "regions" : [ "서울 종로구 종로1가 54 · 54 넓은 원룸", "서울 종로구 종로1가 54 · 54 넓은 투룸", "서울 종로구 종로1가 54 · 54 넓은 1.5룸" ],
         "properties" : [ {

@@ -84,6 +84,14 @@
 .journey-stage { padding: clamp(16px, 3vw, 28px); }
 .journey-stage h1 { font-size: clamp(1.6rem, 3vw, 2.3rem); }
 .journey-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+
+/* 동네 다시 찾기 확인 모달 */
+.journey-confirm { width: min(400px, calc(100vw - 32px)); padding: 24px; border: 0; border-radius: 16px; box-shadow: 0 18px 48px rgb(23 43 77 / 0.25); color: var(--journey-ink); }
+.journey-confirm::backdrop { background: rgb(15 23 42 / 0.45); }
+.journey-confirm h2 { margin: 0 0 8px; font-size: 1.2rem; }
+.journey-confirm p { margin: 0; line-height: 1.55; }
+.journey-confirm .journey-actions { justify-content: flex-end; margin-top: 20px; }
+.journey-confirm .journey-actions button { min-width: 84px; }
 .journey-homes { grid-template-columns: repeat(auto-fit, minmax(min(100%, 224px), 1fr)); }
 .journey-home, .journey-form { border: 1px solid var(--journey-border); background: #f8fbff; border-radius: 10px; padding: 13px; }
 .journey-home[data-selected="true"] { border-color: #93c5fd; background: #eff6ff; }
@@ -303,6 +311,11 @@
 /* 계약·보증 확인 · 화면에서 바로 서류 올리기 */
 .journey-contract-upload[data-has-files="true"] { align-content: start; }
 .journey-upload-hint { color: var(--journey-muted); font-size: .78rem; }
+.journey-upload-notice { color: #b45309; font-size: .78rem; font-weight: 700; }
+/* DOCX·HWP처럼 브라우저가 미리 보지 못하는 파일 */
+.journey-upload-thumb .upload-file-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 140px; padding: 16px; text-decoration: none; }
+.journey-upload-thumb .upload-file-card b { padding: 6px 12px; border-radius: 8px; background: #eff6ff; color: var(--journey-green); font-size: 1rem; }
+.journey-upload-thumb .upload-file-card span { color: var(--journey-muted); font-size: .8rem; font-weight: 500; text-align: center; }
 .journey-stage .journey-upload-message { color: #1e40af; font-size: .86rem; font-weight: 700; }
 .journey-upload-files { display: grid; gap: 14px; width: 100%; margin: 4px 0 0; padding: 0; list-style: none; text-align: left; }
 .journey-upload-files li { display: grid; gap: 6px; min-width: 0; }
