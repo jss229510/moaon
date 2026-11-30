@@ -1,5 +1,8 @@
 package com.housing.global.community;
 
+import com.housing.domain.community.entity.CommunityPostEntity;
+import com.housing.domain.community.service.CommunityPersistenceService;
+import com.housing.domain.user.repository.UserRepository;
 import com.housing.global.auth.LocalAuthService;
 import com.housing.global.auth.LocalAuthService.AuthenticatedUser;
 import com.housing.global.storage.LocalStateStore;
@@ -40,6 +43,7 @@ public class LocalCommunityController {
     private static final Set<String> CATEGORIES = Set.of("지역·매물", "계약·보증", "청년 지원", "이사 준비");
     private static final Set<Integer> SEED_QUESTION_IDS = Set.of(2, 3, 4, 5, 6, 7, 8);
     private static final int FIRST_POST_ID = 101;
+    private static final int DB_POST_OFFSET = 1_000_000;
     private static final int MAX_TITLE_LENGTH = 80;
     private static final int MAX_BODY_LENGTH = 2000;
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy.MM.dd");
@@ -47,6 +51,8 @@ public class LocalCommunityController {
 
     private final LocalStateStore localStateStore;
     private final LocalAuthService localAuthService;
+    private final UserRepository userRepository;
+    private final CommunityPersistenceService communityPersistenceService;
 
     @GetMapping
     public CommunityResponse list(@RequestHeader(value = "Authorization", required = false) String authorization) {
@@ -54,6 +60,7 @@ public class LocalCommunityController {
         ObjectNode community = localStateStore.getShared(STORE_KEY);
         List<QuestionResponse> questions = new ArrayList<>();
         community.withArray("posts").forEach(post -> questions.add(toResponse(post, community, userId)));
+        communityPersistenceService.list().forEach(post -> questions.add(toDbResponse(post, community, userId)));
         questions.sort((left, right) -> Integer.compare(right.id(), left.id()));
 
         Map<String, HelpfulResponse> helpful = new LinkedHashMap<>();
@@ -78,6 +85,12 @@ public class LocalCommunityController {
         }
         if (title.length() > MAX_TITLE_LENGTH || body.length() > MAX_BODY_LENGTH) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "제목은 80자, 내용은 2,000자 이내로 입력해 주세요.");
+        }
+
+        var dbUser = userRepository.findByLoginId(user.userId());
+        if (dbUser.isPresent()) {
+            CommunityPostEntity post = communityPersistenceService.create(dbUser.get().getId(), category, title, body);
+            return toDbResponse(post, localStateStore.getShared(STORE_KEY), user.userId());
         }
 
         return localStateStore.updateShared(STORE_KEY, community -> {
@@ -105,8 +118,17 @@ public class LocalCommunityController {
             @PathVariable int id
     ) {
         String userId = requireUser(authorization).userId();
+        Long dbPostId = id >= DB_POST_OFFSET ? (long) id - DB_POST_OFFSET : null;
+        if (dbPostId != null && communityPersistenceService.exists(dbPostId)) {
+            var dbUser = userRepository.findByLoginId(userId);
+            if (dbUser.isPresent()) {
+                communityPersistenceService.toggleHelpful(dbPostId, dbUser.get().getId());
+                return helpful(localStateStore.getShared(STORE_KEY), id, userId);
+            }
+        }
         return localStateStore.updateShared(STORE_KEY, community -> {
-            if (!SEED_QUESTION_IDS.contains(id) && findPost(community, id) == null) {
+            if (!SEED_QUESTION_IDS.contains(id) && findPost(community, id) == null
+                    && (dbPostId == null || !communityPersistenceService.exists(dbPostId))) {
                 throw new ResponseStatusException(HttpStatus.NOT_FOUND, "질문을 찾을 수 없습니다.");
             }
             ArrayNode voters = community.withObject("helpful").withArray(String.valueOf(id));
@@ -130,11 +152,35 @@ public class LocalCommunityController {
                 helpful.count(), helpful.helped(), userId != null && userId.equals(post.path("authorId").asString(null)), answers);
     }
 
+    private QuestionResponse toDbResponse(CommunityPostEntity post, ObjectNode community, String userId) {
+        int id = Math.toIntExact(DB_POST_OFFSET + post.getId());
+        String author = userRepository.findById(post.getUserId())
+                .map(account -> account.getNickname()).orElse("Deleted User");
+        HelpfulResponse vote = helpful(community, id, userId);
+        boolean mine = userId != null && userRepository.findByLoginId(userId)
+                .map(account -> account.getId().equals(post.getUserId())).orElse(false);
+        return new QuestionResponse(id, post.getCategory(), post.getTitle(), post.getContent(), author,
+                post.getCreatedAt().atZoneSameInstant(SEOUL).format(DATE_FORMAT),
+                vote.count(), vote.helped(), mine, List.of());
+    }
+
     private HelpfulResponse helpful(ObjectNode community, int id, String userId) {
         JsonNode voters = community.path("helpful").path(String.valueOf(id));
         boolean helped = false;
         for (JsonNode voter : voters) helped |= userId != null && userId.equals(voter.asString());
-        return new HelpfulResponse(voters.size(), helped);
+        int count = voters.size();
+        if (id >= DB_POST_OFFSET) {
+            long dbPostId = (long) id - DB_POST_OFFSET;
+            if (communityPersistenceService.exists(dbPostId)) {
+                count += Math.toIntExact(communityPersistenceService.helpfulCount(dbPostId));
+                if (userId != null) {
+                    helped |= userRepository.findByLoginId(userId)
+                            .map(account -> communityPersistenceService.helped(dbPostId, account.getId()))
+                            .orElse(false);
+                }
+            }
+        }
+        return new HelpfulResponse(count, helped);
     }
 
     private JsonNode findPost(ObjectNode community, int id) {

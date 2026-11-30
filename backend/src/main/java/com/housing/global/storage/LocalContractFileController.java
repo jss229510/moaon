@@ -1,5 +1,6 @@
 package com.housing.global.storage;
 
+import com.housing.domain.document.service.DocumentFileService;
 import com.housing.global.auth.LocalAuthService;
 import java.io.IOException;
 import java.io.InputStream;
@@ -27,6 +28,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 계약 문서 원본 파일을 사용자별로 서버 로컬 디스크에 저장한다.
@@ -41,6 +43,7 @@ public class LocalContractFileController {
     private static final String FILE_ID_PATTERN = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(pdf|jpg|png)";
 
     private final LocalAuthService localAuthService;
+    private final DocumentFileService documentFileService;
 
     @Value("${app.local-store.upload-path:./data/uploads}")
     private String uploadPath;
@@ -64,6 +67,12 @@ public class LocalContractFileController {
         } catch (IOException exception) {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "파일을 저장하지 못했습니다.");
         }
+        try {
+            documentFileService.recordUpload(userId, fileId, originalName(file), mediaType(extension).toString(), file.getSize());
+        } catch (RuntimeException exception) {
+            try { Files.deleteIfExists(target); } catch (IOException ignored) { exception.addSuppressed(ignored); }
+            throw exception;
+        }
         return new UploadedFile(fileId, originalName(file), mediaType(extension).toString(), file.getSize());
     }
 
@@ -82,11 +91,13 @@ public class LocalContractFileController {
     }
 
     @DeleteMapping("/{fileId}")
+    @Transactional
     public ResponseEntity<Void> delete(
             @RequestHeader(value = "Authorization", required = false) String authorization,
             @PathVariable String fileId
     ) {
         Path file = requireFile(currentUserId(authorization), fileId);
+        documentFileService.removeRecord(currentUserId(authorization), fileId);
         try {
             Files.deleteIfExists(file);
         } catch (IOException exception) {

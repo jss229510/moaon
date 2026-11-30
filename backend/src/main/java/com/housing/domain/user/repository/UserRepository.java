@@ -8,5 +8,9 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
 
     boolean existsByEmail(String email);
 
+    boolean existsByLoginId(String loginId);
+
     Optional<UserEntity> findByEmail(String email);
+
+    Optional<UserEntity> findByLoginId(String loginId);
 }

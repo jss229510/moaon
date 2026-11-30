@@ -1,0 +1,18 @@
+package com.housing.domain.recommendation.entity;
+
+import jakarta.persistence.*;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+@Entity @Table(name = "RECOMMENDATION_REGIONS") @Getter @NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class RecommendationRegionEntity {
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY) @Column(name = "RECOMMENDATION_REGION_ID") private Long id;
+    @Column(name = "RECOMMENDATION_ID", nullable = false) private Long recommendationId;
+    @Column(name = "REGION_ID", nullable = false) private Long regionId;
+    @Column(name = "RANKING", nullable = false) private Short ranking;
+    @Column(name = "MATCH_SCORE", nullable = false) private Short matchScore;
+    @Column(name = "ESTIMATED_RENT") private Long estimatedRent;
+    @Column(name = "ESTIMATED_COMMUTE_MINUTES") private Integer estimatedCommuteMinutes;
+    @Column(name = "SUMMARY", length = 500) private String summary;
+}

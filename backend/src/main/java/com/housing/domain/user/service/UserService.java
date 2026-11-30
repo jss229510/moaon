@@ -29,6 +29,7 @@ public class UserService {
         }
 
         UserEntity user = UserEntity.builder()
+                .loginId(request.loginId())
                 .email(request.email())
                 .password(passwordEncoder.encode(request.password()))
                 .nickname(request.nickname())

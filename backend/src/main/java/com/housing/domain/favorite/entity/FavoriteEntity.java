@@ -6,9 +6,9 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
-import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -17,10 +17,9 @@ import lombok.NoArgsConstructor;
 @Table(name = "FAVORITES")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-@SequenceGenerator(name = "favoritesSequence", sequenceName = "FAVORITES_SEQ", allocationSize = 1)
 public class FavoriteEntity {
     @Id
-    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "favoritesSequence")
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "FAVORITE_ID")
     private Long id;
 
@@ -31,7 +30,7 @@ public class FavoriteEntity {
     private Long regionId;
 
     @Column(name = "CREATED_AT", nullable = false)
-    private LocalDateTime createdAt;
+    private OffsetDateTime createdAt;
 
     public FavoriteEntity(Long userId, Long regionId) {
         this.userId = userId;
@@ -40,6 +39,6 @@ public class FavoriteEntity {
 
     @PrePersist
     void onCreate() {
-        createdAt = LocalDateTime.now();
+        createdAt = OffsetDateTime.now(ZoneOffset.UTC);
     }
 }

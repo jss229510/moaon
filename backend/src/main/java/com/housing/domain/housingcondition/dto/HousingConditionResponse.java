@@ -1,7 +1,7 @@
 package com.housing.domain.housingcondition.dto;
 
 import com.housing.domain.housingcondition.entity.HousingConditionEntity;
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 
 public record HousingConditionResponse(
         Long id,
@@ -14,7 +14,7 @@ public record HousingConditionResponse(
         Integer maxCommuteMinutes,
         String housingType,
         String priorityConditions,
-        LocalDateTime updatedAt
+        OffsetDateTime updatedAt
 ) {
     public static HousingConditionResponse from(HousingConditionEntity condition) {
         return new HousingConditionResponse(

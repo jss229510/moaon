@@ -7,7 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface HousingConditionRepository extends JpaRepository<HousingConditionEntity, Long> {
 
-    List<HousingConditionEntity> findAllByUserIdAndActiveOrderByUpdatedAtDesc(Long userId, String active);
+    List<HousingConditionEntity> findAllByUserIdAndActiveOrderByUpdatedAtDesc(Long userId, Boolean active);
 
-    Optional<HousingConditionEntity> findFirstByUserIdAndActiveOrderByUpdatedAtDesc(Long userId, String active);
+    Optional<HousingConditionEntity> findFirstByUserIdAndActiveOrderByUpdatedAtDesc(Long userId, Boolean active);
 }

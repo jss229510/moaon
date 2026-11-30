@@ -1,6 +1,6 @@
 package com.housing.domain.favorite.dto;
 
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 
-public record FavoriteResponse(Long favoriteId, Long regionId, String regionName, LocalDateTime createdAt) {
+public record FavoriteResponse(Long favoriteId, Long regionId, String regionName, OffsetDateTime createdAt) {
 }

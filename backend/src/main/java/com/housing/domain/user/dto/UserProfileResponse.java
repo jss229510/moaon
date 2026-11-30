@@ -1,7 +1,7 @@
 package com.housing.domain.user.dto;
 
 import com.housing.domain.user.entity.UserEntity;
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 
 public record UserProfileResponse(
         Long id,
@@ -10,7 +10,7 @@ public record UserProfileResponse(
         String phoneNumber,
         String role,
         String status,
-        LocalDateTime createdAt
+        OffsetDateTime createdAt
 ) {
     public static UserProfileResponse from(UserEntity user) {
         return new UserProfileResponse(

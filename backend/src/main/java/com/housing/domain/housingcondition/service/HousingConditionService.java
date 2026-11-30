@@ -26,7 +26,14 @@ public class HousingConditionService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "사용자를 찾을 수 없습니다.");
         }
 
-        housingConditionRepository.findAllByUserIdAndActiveOrderByUpdatedAtDesc(userId, "Y")
+        String dealType = request.dealType() == null ? "MONTHLY" : request.dealType();
+        if ((!"MONTHLY".equals(dealType) && !"JEONSE".equals(dealType))
+                || ("MONTHLY".equals(dealType) && request.monthlyRentBudget() == null)
+                || ("JEONSE".equals(dealType) && request.monthlyRentBudget() != null)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid deal type and rent budget combination");
+        }
+
+        housingConditionRepository.findAllByUserIdAndActiveOrderByUpdatedAtDesc(userId, true)
                 .forEach(HousingConditionEntity::deactivate);
 
         HousingConditionEntity condition = HousingConditionEntity.builder()
@@ -39,6 +46,7 @@ public class HousingConditionService {
                 .maxCommuteMinutes(request.maxCommuteMinutes())
                 .housingType(request.housingType())
                 .priorityConditions(request.priorityConditions())
+                .dealType(dealType)
                 .build();
 
         return HousingConditionResponse.from(housingConditionRepository.save(condition));
@@ -46,7 +54,7 @@ public class HousingConditionService {
 
     public HousingConditionResponse getActiveCondition(Long userId) {
         HousingConditionEntity condition = housingConditionRepository
-                .findFirstByUserIdAndActiveOrderByUpdatedAtDesc(userId, "Y")
+                .findFirstByUserIdAndActiveOrderByUpdatedAtDesc(userId, true)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "저장된 주거 조건이 없습니다."));
         return HousingConditionResponse.from(condition);
     }

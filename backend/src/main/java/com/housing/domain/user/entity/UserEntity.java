@@ -7,9 +7,9 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
-import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
@@ -19,13 +19,15 @@ import lombok.NoArgsConstructor;
 @Table(name = "USERS")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-@SequenceGenerator(name = "usersSequence", sequenceName = "USERS_SEQ", allocationSize = 1)
 public class UserEntity {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "usersSequence")
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "USER_ID")
     private Long id;
+
+    @Column(name = "LOGIN_ID", nullable = false, unique = true, length = 40)
+    private String loginId;
 
     @Column(name = "ROLE", nullable = false, length = 20)
     private String role;
@@ -33,7 +35,7 @@ public class UserEntity {
     @Column(name = "EMAIL", nullable = false, unique = true, length = 255)
     private String email;
 
-    @Column(name = "PASSWORD", nullable = false, length = 255)
+    @Column(name = "PASSWORD", length = 255)
     private String password;
 
     @Column(name = "NICKNAME", nullable = false, length = 50)
@@ -46,14 +48,15 @@ public class UserEntity {
     private String status;
 
     @Column(name = "CREATED_AT", nullable = false)
-    private LocalDateTime createdAt;
+    private OffsetDateTime createdAt;
 
     @Column(name = "UPDATED_AT", nullable = false)
-    private LocalDateTime updatedAt;
+    private OffsetDateTime updatedAt;
 
     @Builder
-    private UserEntity(String email, String password, String nickname, String phoneNumber) {
+    private UserEntity(String loginId, String email, String password, String nickname, String phoneNumber) {
         this.role = "USER";
+        this.loginId = loginId;
         this.email = email;
         this.password = password;
         this.nickname = nickname;
@@ -63,13 +66,31 @@ public class UserEntity {
 
     @PrePersist
     void onCreate() {
-        LocalDateTime now = LocalDateTime.now();
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
         createdAt = now;
         updatedAt = now;
     }
 
     @PreUpdate
     void onUpdate() {
-        updatedAt = LocalDateTime.now();
+        updatedAt = OffsetDateTime.now(ZoneOffset.UTC);
+    }
+
+    public boolean isActive() {
+        return "ACTIVE".equals(status);
+    }
+
+    public void changePassword(String encodedPassword) {
+        password = encodedPassword;
+    }
+
+    public void withdraw() {
+        String suffix = String.valueOf(id);
+        loginId = "deleted-" + suffix;
+        email = "deleted-" + suffix + "@deleted.local";
+        password = null;
+        nickname = "Deleted User";
+        phoneNumber = null;
+        status = "WITHDRAWN";
     }
 }

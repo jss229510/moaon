@@ -5,10 +5,10 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
@@ -18,11 +18,10 @@ import lombok.NoArgsConstructor;
 @Table(name = "REGIONS")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-@SequenceGenerator(name = "regionsSequence", sequenceName = "REGIONS_SEQ", allocationSize = 1)
 public class RegionEntity {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "regionsSequence")
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "REGION_ID")
     private Long id;
 
@@ -48,27 +47,27 @@ public class RegionEntity {
     private Long averageManagementFee;
 
     @Column(name = "TRANSPORT_SCORE")
-    private Integer transportScore;
+    private Short transportScore;
 
     @Column(name = "INFRA_SCORE")
-    private Integer infraScore;
+    private Short infraScore;
 
     @Column(name = "SAFETY_SCORE")
-    private Integer safetyScore;
+    private Short safetyScore;
 
     @Column(name = "SUPPORT_SCORE")
-    private Integer supportScore;
+    private Short supportScore;
 
     @Column(name = "CREATED_AT", nullable = false)
-    private LocalDateTime createdAt;
+    private OffsetDateTime createdAt;
 
     @Column(name = "UPDATED_AT", nullable = false)
-    private LocalDateTime updatedAt;
+    private OffsetDateTime updatedAt;
 
     @Builder
     private RegionEntity(String sido, String sigungu, String displayName, BigDecimal latitude, BigDecimal longitude,
-                         Long averageRent, Long averageManagementFee, Integer transportScore, Integer infraScore,
-                         Integer safetyScore, Integer supportScore) {
+                         Long averageRent, Long averageManagementFee, Short transportScore, Short infraScore,
+                         Short safetyScore, Short supportScore) {
         this.sido = sido;
         this.sigungu = sigungu;
         this.displayName = displayName;
@@ -84,13 +83,13 @@ public class RegionEntity {
 
     @jakarta.persistence.PrePersist
     void onCreate() {
-        LocalDateTime now = LocalDateTime.now();
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
         createdAt = now;
         updatedAt = now;
     }
 
     @jakarta.persistence.PreUpdate
     void onUpdate() {
-        updatedAt = LocalDateTime.now();
+        updatedAt = OffsetDateTime.now(ZoneOffset.UTC);
     }
 }

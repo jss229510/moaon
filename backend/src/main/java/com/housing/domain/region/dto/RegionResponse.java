@@ -21,7 +21,11 @@ public record RegionResponse(
         return new RegionResponse(
                 region.getId(), region.getSido(), region.getSigungu(), region.getDisplayName(),
                 region.getLatitude(), region.getLongitude(), region.getAverageRent(), region.getAverageManagementFee(),
-                region.getTransportScore(), region.getInfraScore(), region.getSafetyScore(), region.getSupportScore()
+                toInteger(region.getTransportScore()), toInteger(region.getInfraScore()), toInteger(region.getSafetyScore()), toInteger(region.getSupportScore())
         );
+    }
+
+    private static Integer toInteger(Short value) {
+        return value == null ? null : value.intValue();
     }
 }
