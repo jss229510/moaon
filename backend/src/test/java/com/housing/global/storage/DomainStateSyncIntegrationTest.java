@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.housing.domain.housingcondition.repository.HousingConditionRepository;
+import com.housing.domain.housingcondition.repository.ConditionTargetRegionRepository;
 import com.housing.domain.housingcondition.service.HousingConditionStateSyncService;
 import com.housing.domain.movechecklist.repository.MoveChecklistItemRepository;
 import com.housing.domain.movechecklist.service.MoveChecklistStateSyncService;
@@ -13,6 +14,9 @@ import com.housing.domain.notification.repository.NotificationSettingRepository;
 import com.housing.domain.notification.service.NotificationStateSyncService;
 import com.housing.domain.user.entity.UserEntity;
 import com.housing.domain.user.repository.UserRepository;
+import com.housing.domain.region.entity.RegionEntity;
+import com.housing.domain.region.repository.RegionRepository;
+import com.housing.domain.favorite.repository.FavoriteRepository;
 import jakarta.persistence.EntityManager;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -27,21 +31,46 @@ class DomainStateSyncIntegrationTest {
     @Autowired private UserRepository users;
     @Autowired private HousingConditionStateSyncService conditions;
     @Autowired private HousingConditionRepository conditionRows;
+    @Autowired private ConditionTargetRegionRepository targetRegions;
     @Autowired private MoveChecklistStateSyncService checklist;
     @Autowired private MoveChecklistItemRepository checklistRows;
     @Autowired private NotificationStateSyncService notifications;
     @Autowired private NotificationSettingRepository notificationRows;
     @Autowired private ObjectMapper json;
     @Autowired private EntityManager entityManager;
+    @Autowired private RegionRepository regions;
+    @Autowired private FavoriteRepository favorites;
+    @Autowired private CatalogStateSyncService catalogs;
+
+    @Test
+    void savesFavoritesOnlyForKnownRegions() {
+        Long userId = createUser();
+        regions.saveAndFlush(RegionEntity.builder().sido("Seoul").sigungu("Test")
+                .displayName("Seoul Test").build());
+        var selected = json.createArrayNode().add("Seoul Test");
+        catalogs.syncFavorites(userId, selected);
+        entityManager.flush();
+        entityManager.clear();
+        assertEquals(1, favorites.findAllByUserIdOrderByCreatedAtDesc(userId).size());
+
+        selected.add("Unknown Region");
+        catalogs.syncFavorites(userId, selected);
+        entityManager.flush();
+        entityManager.clear();
+        assertEquals(1, favorites.findAllByUserIdOrderByCreatedAtDesc(userId).size());
+    }
 
     @Test
     void storesMonthlyAndJeonseConditions() {
         Long userId = createUser();
+        regions.saveAndFlush(RegionEntity.builder().sido("Seoul").sigungu("Test")
+                .displayName("Seoul Test").build());
         var state = json.createObjectNode();
         state.put("dealType", "\uC6D4\uC138");
         state.put("depositBudget", 1000);
         state.put("rentBudget", 50);
         state.putArray("roomTypes").add("\uC6D0\uB8F8");
+        state.putArray("targetRegions").addObject().put("sido", "Seoul").put("sigungu", "Test");
         state.putObject("birthDate").put("y", "2000").put("m", "1").put("d", "2");
         conditions.saveComplete(userId, state);
         entityManager.flush();
@@ -49,6 +78,7 @@ class DomainStateSyncIntegrationTest {
         var monthly = conditionRows.findFirstByUserIdAndActiveOrderByUpdatedAtDesc(userId, true).orElseThrow();
         assertEquals("MONTHLY", monthly.getDealType());
         assertEquals(50L, monthly.getMonthlyRentBudget());
+        assertEquals(1, targetRegions.findAllByIdConditionId(monthly.getId()).size());
 
         state.put("dealType", "\uC804\uC138");
         state.putNull("rentBudget");

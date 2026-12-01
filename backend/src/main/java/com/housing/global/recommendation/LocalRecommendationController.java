@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
@@ -14,6 +15,12 @@ import tools.jackson.databind.JsonNode;
 @RestController
 @RequestMapping("/api/recommendations")
 public class LocalRecommendationController {
+
+    private final RecommendationPersistenceService persistence;
+
+    public LocalRecommendationController(RecommendationPersistenceService persistence) {
+        this.persistence = persistence;
+    }
 
     private static final Map<String, City> CITIES = Map.of(
             "대전", new City(36.3504, 127.3845, List.of(
@@ -52,7 +59,9 @@ public class LocalRecommendationController {
 
     /** 프런트 maruRecommendation.getRecommendations와 같은 규칙으로 계산한다. */
     @PostMapping
-    public List<RecommendationResponse> recommend(@RequestBody JsonNode answers) {
+    public List<RecommendationResponse> recommend(
+            @RequestHeader(value = "Authorization", required = false) String authorization,
+            @RequestBody JsonNode answers) {
         City city = CITIES.get(answers.path(0).path("name").asString(""));
         if (city == null) return List.of();
 
@@ -113,6 +122,10 @@ public class LocalRecommendationController {
             RecommendationResponse row = results.get(index);
             ranked.add(row.withRank(hasPreference && row.failures().isEmpty() ? index + 1 : null));
         }
+        persistence.storeIfMappable(authorization, ranked.stream()
+                .map(row -> new RecommendationPersistenceService.RegionResult(row.name(), row.score(),
+                        "\uC6D4\uC138".equals(leaseType) ? (long) row.price() : null, row.commute()))
+                .toList());
         return ranked;
     }
 

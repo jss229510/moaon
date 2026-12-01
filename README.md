@@ -160,7 +160,7 @@ LH_POLICY_API_KEY=공공데이터포털_Decoding_인증키
 - 온통청년: [인증키 신청](https://www.youthcenter.go.kr/myPage/openapi), [공식 API 문서](https://www.youthcenter.go.kr/cmnFooter/openapiIntro/oaiDoc). `getPlcy`의 주거 분야를 조회합니다.
 - LH: [분양임대공고문 조회 서비스 활용신청](https://www.data.go.kr/data/15058530/openapi.do). 임대주택 유형 `06`을 조회합니다. **Decoding 키**를 사용합니다. 서버가 URL 인코딩합니다.
 
-기존 Oracle DB 환경변수 설정이 필요한 Spring Boot 서버를 `backend/gradlew.bat bootRun`으로 실행합니다. 프론트엔드는 `frontend`에서 `npm run dev`로 실행합니다. Vite가 `/api` 요청을 `http://localhost:8080`으로 전달합니다. 운영 환경에서도 `/api`를 백엔드로 전달하는 프록시가 필요합니다.
+PostgreSQL 연결 환경변수를 설정한 Spring Boot 서버를 `backend/gradlew.bat bootRun`으로 실행합니다. 프론트엔드는 `frontend`에서 `npm run dev`로 실행합니다. Vite가 `/api` 요청을 `http://localhost:8080`으로 전달합니다. 운영 환경에서도 `/api`를 백엔드로 전달하는 프록시가 필요합니다.
 
 추가 엔드포인트는 `GET /api/housing-policies/library`이며 `items`와 기관별 `sources`를 반환합니다. 기존 DB 정책 조회 API는 유지합니다. 응답은 15분간 메모리 캐시하고 오류 시에는 1분 후 재시도합니다. 각 기관에서 최대 1,000건을 수집하며, 수집 한도나 일부 실패는 응답의 `truncated`와 상태에 표시합니다. LH 조회 기간은 현재 기준 전후 1년입니다. 목록에 나온 공고 게시일은 신청 시작일로 사용하지 않습니다. 온통청년의 명시된 신청 날짜를 확인할 수 없으면 `공고 확인`으로 표시합니다.
 
@@ -173,3 +173,5 @@ npm run build
 # backend
 .\gradlew.bat test
 ```
+
+백엔드 DB 구성과 테스트 방법은 [backend/README.md](backend/README.md)를 참고합니다.

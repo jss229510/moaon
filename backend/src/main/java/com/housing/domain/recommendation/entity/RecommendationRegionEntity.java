@@ -15,4 +15,13 @@ public class RecommendationRegionEntity {
     @Column(name = "ESTIMATED_RENT") private Long estimatedRent;
     @Column(name = "ESTIMATED_COMMUTE_MINUTES") private Integer estimatedCommuteMinutes;
     @Column(name = "SUMMARY", length = 500) private String summary;
+    public RecommendationRegionEntity(Long recommendationId, Long regionId, short ranking, short matchScore,
+                                      Long estimatedRent, Integer estimatedCommuteMinutes) {
+        this.recommendationId = recommendationId;
+        this.regionId = regionId;
+        this.ranking = ranking;
+        this.matchScore = matchScore;
+        this.estimatedRent = estimatedRent;
+        this.estimatedCommuteMinutes = estimatedCommuteMinutes;
+    }
 }

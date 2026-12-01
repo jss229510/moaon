@@ -9,6 +9,8 @@ import com.housing.domain.notification.service.NotificationStateSyncService;
 import com.housing.domain.housingcondition.service.HousingConditionStateSyncService;
 import com.housing.domain.movechecklist.service.MoveChecklistStateSyncService;
 import com.housing.domain.document.service.DocumentFileService;
+import com.housing.domain.comparison.service.ComparisonStateSyncService;
+import com.housing.domain.journey.service.JourneyStateSyncService;
 import tools.jackson.databind.ObjectMapper;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
@@ -54,6 +56,9 @@ public class LocalStateController {
     private final HousingConditionStateSyncService housingConditionStateSyncService;
     private final MoveChecklistStateSyncService moveChecklistStateSyncService;
     private final DocumentFileService documentFileService;
+    private final CatalogStateSyncService catalogStateSyncService;
+    private final ComparisonStateSyncService comparisonStateSyncService;
+    private final JourneyStateSyncService journeyStateSyncService;
     private final ObjectMapper objectMapper;
 
     @GetMapping
@@ -117,6 +122,10 @@ public class LocalStateController {
             if (!legacyOnly && "notifications".equals(key)) notificationStateSyncService.save(userId, value);
             if (!legacyOnly && "conditions".equals(key)) housingConditionStateSyncService.saveComplete(userId, value);
             if (!legacyOnly && "moveChecklist".equals(key)) moveChecklistStateSyncService.replace(userId, value);
+            if (!legacyOnly && "favorites".equals(key)) catalogStateSyncService.syncFavorites(userId, value);
+            if (!legacyOnly && "savedPolicies".equals(key)) catalogStateSyncService.syncSavedPolicies(userId, value);
+            if (!legacyOnly && "comparisons".equals(key)) comparisonStateSyncService.replace(userId, value);
+            if (!legacyOnly && "journey".equals(key)) journeyStateSyncService.replace(userId, value);
             if ("contracts".equals(key)) documentFileService.linkContracts(userId, value);
             userStateRepository.save(userId, key, value.toString());
             return ResponseEntity.ok(value);

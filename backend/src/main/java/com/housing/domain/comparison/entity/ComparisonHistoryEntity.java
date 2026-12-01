@@ -13,6 +13,13 @@ public class ComparisonHistoryEntity {
     @Column(name = "USER_ID", nullable = false) private Long userId;
     @Column(name = "TITLE", nullable = false, length = 100) private String title;
     @Column(name = "CREATED_AT", nullable = false) private OffsetDateTime createdAt;
+    @Column(name = "CLIENT_COMPARISON_ID", length = 500) private String clientComparisonId;
+    @Column(name = "COMPARED_AT") private OffsetDateTime comparedAt;
     public ComparisonHistoryEntity(Long userId, String title) { this.userId = userId; this.title = title; }
+    public void updateFromState(String clientComparisonId, String title, OffsetDateTime comparedAt) {
+        this.clientComparisonId = clientComparisonId;
+        this.title = title;
+        this.comparedAt = comparedAt;
+    }
     @PrePersist void onCreate() { createdAt = OffsetDateTime.now(ZoneOffset.UTC); }
 }

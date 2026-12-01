@@ -1,9 +1,13 @@
 package com.housing.domain.housingcondition.service;
 
 import com.housing.domain.housingcondition.entity.ConditionRoomTypeEntity;
+import com.housing.domain.housingcondition.entity.ConditionTargetRegionEntity;
+import com.housing.domain.housingcondition.entity.ConditionTargetRegionId;
 import com.housing.domain.housingcondition.entity.HousingConditionEntity;
 import com.housing.domain.housingcondition.repository.ConditionRoomTypeRepository;
+import com.housing.domain.housingcondition.repository.ConditionTargetRegionRepository;
 import com.housing.domain.housingcondition.repository.HousingConditionRepository;
+import com.housing.domain.region.repository.RegionRepository;
 import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -18,6 +22,8 @@ import tools.jackson.databind.JsonNode;
 public class HousingConditionStateSyncService {
     private final HousingConditionRepository conditions;
     private final ConditionRoomTypeRepository roomTypes;
+    private final ConditionTargetRegionRepository targetRegions;
+    private final RegionRepository regions;
 
     public void saveComplete(Long userId, JsonNode state) {
         String dealType = switch (state.path("dealType").asString("")) {
@@ -57,6 +63,24 @@ public class HousingConditionStateSyncService {
         selected.stream().filter(name -> roomTypes.findById(
                 new com.housing.domain.housingcondition.entity.ConditionRoomTypeId(conditionId, name)).isEmpty())
                 .map(name -> new ConditionRoomTypeEntity(conditionId, name)).forEach(roomTypes::save);
+
+        JsonNode requestedRegions = state.path("targetRegions");
+        if (!requestedRegions.isArray()) return;
+        Set<Long> regionIds = new HashSet<>();
+        for (JsonNode requested : requestedRegions) {
+            String sido = text(requested.path("sido"), 30);
+            String sigungu = text(requested.path("sigungu"), 50);
+            if (sido == null || sigungu == null) return;
+            var matches = regions.findAllBySidoAndSigungu(sido, sigungu);
+            if (matches.size() != 1) return;
+            regionIds.add(matches.get(0).getId());
+        }
+        targetRegions.findAllByIdConditionId(conditionId).stream()
+                .filter(row -> !regionIds.contains(row.getId().getRegionId())).forEach(targetRegions::delete);
+        for (Long regionId : regionIds) {
+            ConditionTargetRegionId id = new ConditionTargetRegionId(conditionId, regionId);
+            if (!targetRegions.existsById(id)) targetRegions.save(new ConditionTargetRegionEntity(conditionId, regionId));
+        }
     }
 
     private static Long longValue(JsonNode node) {
