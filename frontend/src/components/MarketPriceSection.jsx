@@ -5,6 +5,7 @@ import { loadUserState, saveUserState } from "../utils/userStateSync";
 import "./MarketPriceSection.css";
 
 // 카드 구성: AI 추천 3곳 → 직접 추가한 지역 → 마루·지역 검색에서 최근 본 지역 순으로, 겹치지 않게 최대 7곳.
+// 한 화면에 5장이 보이므로, 자리가 남으면 표본이 많은(많이 찾는) 지역으로 채워 빈 공간 없이 넘어가게 한다.
 const PREFS_STORAGE_KEY = "housingMarketRegionPrefs";
 const MAX_REGIONS = 7;
 const MAX_HIDDEN = 30;
@@ -13,7 +14,7 @@ const DEAL_TYPES = ["월세", "전세"];
 const SLIDE_INTERVAL = 3500;
 const SLIDE_DURATION = 700;
 
-const SOURCE_LABELS = { ai: "AI 추천", added: "직접 추가", maru: "마루에서 봄", search: "지역 검색에서 봄" };
+const SOURCE_LABELS = { ai: "AI 추천", added: "직접 추가", maru: "마루에서 봄", search: "지역 검색에서 봄", popular: "많이 찾는 지역" };
 
 const toIds = (value) => (Array.isArray(value) ? [...new Set(value.filter((id) => typeof id === "string"))] : []);
 
@@ -40,13 +41,14 @@ function persistPrefs(prefs) {
   saveUserState("marketRegions", prefs).catch(() => undefined);
 }
 
-function composeEntries(aiIds, prefs, recent) {
+function composeEntries(aiIds, prefs, recent, popularIds) {
   const entries = [];
   const seen = new Set();
   const candidates = [
     ...aiIds.map((id) => ({ id, source: "ai" })),
     ...prefs.added.map((id) => ({ id, source: "added" })),
     ...recent,
+    ...popularIds.map((id) => ({ id, source: "popular" })),
   ];
   for (const entry of candidates) {
     if (!entry.id || seen.has(entry.id) || prefs.hidden.includes(entry.id)) continue;
@@ -217,12 +219,20 @@ function MarketPriceSection({ onNavigate, recommendations }) {
     [recentRegions, marketRegions],
   );
 
+  // 빈자리를 채울 지역: 표본(거래 건수)이 많은 순.
+  const popularIds = useMemo(
+    () => [...marketRegions]
+      .sort((left, right) => (right.snapshot?.samples ?? 0) - (left.snapshot?.samples ?? 0))
+      .map((region) => region.id),
+    [marketRegions],
+  );
+
   const cards = useMemo(
-    () => composeEntries(aiIds, prefs, recentEntries).flatMap((entry) => {
+    () => composeEntries(aiIds, prefs, recentEntries, popularIds).flatMap((entry) => {
       const region = marketRegions.find((item) => item.id === entry.id);
       return region ? [{ ...entry, region, snapshot: region.snapshot }] : [];
     }),
-    [aiIds, prefs, recentEntries, marketRegions],
+    [aiIds, prefs, recentEntries, popularIds, marketRegions],
   );
 
   const shownIds = useMemo(() => new Set(cards.map((card) => card.id)), [cards]);
@@ -307,7 +317,7 @@ function MarketPriceSection({ onNavigate, recommendations }) {
     <section className="market-section" aria-labelledby="market-section-title">
       <div className="market-heading">
         <h2 id="market-section-title">지역별 시세</h2>
-        <span className="market-heading-note">추천 지역에 마루·지역 검색에서 본 지역을 더해 최대 {MAX_REGIONS}곳까지 보여 줘요.</span>
+        <span className="market-heading-note">추천 지역에 마루·지역 검색에서 본 지역을 더해 최대 {MAX_REGIONS}곳까지 보여 주고, 남는 자리는 많이 찾는 지역으로 채워요.</span>
         {canSlide && (
           <button type="button" className="market-slide-toggle" aria-pressed={!isPlaying} onClick={() => setIsPlaying((value) => !value)}>
             {isPlaying ? "자동 넘김 멈춤" : "자동 넘김 재생"}

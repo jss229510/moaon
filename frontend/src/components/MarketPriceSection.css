@@ -260,7 +260,7 @@
 .market-card-list {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: calc((100% - 48px) / 4);
+  grid-auto-columns: calc((100% - 64px) / 5);
   gap: 16px;
   will-change: transform;
 }
@@ -418,6 +418,10 @@
   color: var(--market-muted);
   font-size: 13px;
   text-align: center;
+}
+
+@media (max-width: 1400px) {
+  .market-card-list { grid-auto-columns: calc((100% - 48px) / 4); }
 }
 
 @media (max-width: 1100px) {

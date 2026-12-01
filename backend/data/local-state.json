@@ -783,8 +783,57 @@
         "createdAt" : "2026-11-24T18:05:33.014028900Z"
       },
       "journey" : {
-        "area" : null,
-        "regions" : { },
+        "area" : {
+          "city" : "서울 종로구",
+          "name" : "혜화역권",
+          "conditions" : "근무지 서울 종로구 · 월세 60만 원 이하 · 통근 60분 이내 · 원룸",
+          "at" : [ 37.58204391787134, 127.00194500977393 ],
+          "criteria" : {
+            "lease" : "월세",
+            "building" : null,
+            "room" : "원룸",
+            "budget" : 60,
+            "deposit" : 1000
+          }
+        },
+        "regions" : {
+          "서울 종로구 혜화역권" : {
+            "homes" : [ {
+              "id" : "listing-1ws3u0",
+              "title" : "혜화역 조용한 원룸",
+              "url" : "",
+              "source" : "마루 추천 · 월세가 한도보다 7만 원 낮아요 · 원하는 방 구조(원룸)예요",
+              "address" : "서울 성북구 삼선교로8길 38",
+              "deposit" : 1000,
+              "rent" : 53,
+              "maintenance" : 6,
+              "brokerFee" : null,
+              "movingCost" : null,
+              "stationName" : "한성대입구역",
+              "stationMinutes" : 5,
+              "area" : 24,
+              "available" : "",
+              "question" : ""
+            }, {
+              "id" : "listing-1ws3u2",
+              "title" : "혜화역 풀옵션 원룸",
+              "url" : "",
+              "source" : "마루 추천 · 원하는 방 구조(원룸)예요 · 생활권 중심까지 도보 5분",
+              "address" : "서울 종로구 동숭3길 6-17",
+              "deposit" : 1000,
+              "rent" : 64,
+              "maintenance" : 9,
+              "brokerFee" : null,
+              "movingCost" : null,
+              "stationName" : "혜화역",
+              "stationMinutes" : 6,
+              "area" : 19,
+              "available" : "",
+              "question" : ""
+            } ],
+            "progress" : { }
+          }
+        },
         "dates" : { }
       },
       "conditions" : {
@@ -830,6 +879,14 @@
         "optionalConsentAt" : "2026-11-24T18:06:43.765Z"
       },
       "recentRegions" : [ {
+        "name" : "서울 성동구 성수1가1동",
+        "source" : "search",
+        "viewedAt" : 1796033902726
+      }, {
+        "name" : "서울 종로구 혜화역권",
+        "source" : "maru",
+        "viewedAt" : 1796032862363
+      }, {
         "name" : "우동",
         "source" : "maru",
         "viewedAt" : 1795544002254
