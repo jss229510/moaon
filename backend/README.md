@@ -16,7 +16,7 @@ Copy-Item .env.example .env
 .\gradlew.bat bootRun
 ```
 
-기존 `moaon` DB에는 `schema.sql`을 다시 적용하지 않습니다. `database/postgresql/`의 날짜별 SQL은 기존 설치를 위한 변경 기록이며 자동 적용되지 않습니다. `database/create_table.sql`은 Oracle 문법이므로 PostgreSQL에 실행하지 않습니다.
+기존 `moaon` DB에는 `schema.sql`을 다시 적용하지 않습니다. `database/postgresql/`의 날짜별 SQL은 기존 설치를 위한 변경 기록이며 자동 적용되지 않습니다.
 
 ## 테스트
 
