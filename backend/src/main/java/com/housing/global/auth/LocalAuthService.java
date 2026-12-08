@@ -1,6 +1,5 @@
 package com.housing.global.auth;
 
-import com.housing.domain.social.entity.SocialAccountEntity;
 import com.housing.domain.social.repository.SocialAccountRepository;
 import com.housing.domain.user.entity.UserEntity;
 import com.housing.domain.user.repository.UserRepository;
@@ -10,12 +9,8 @@ import com.housing.global.storage.UserStateRepository;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
-import java.time.Instant;
 import java.util.Comparator;
 import java.util.Locale;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -29,15 +24,13 @@ import tools.jackson.databind.node.ObjectNode;
 @Service
 @RequiredArgsConstructor
 public class LocalAuthService {
-    private static final Duration SESSION_TTL = Duration.ofDays(7);
-    private static final String DEMO_NICKNAME = "테스트 사용자";
     private final LocalStateStore localStateStore;
     private final UserRepository userRepository;
     private final SocialAccountRepository socialAccountRepository;
     private final UserStateRepository userStateRepository;
     private final EmailVerificationService emailVerificationService;
     private final PasswordEncoder passwordEncoder;
-    private final ConcurrentHashMap<String, Session> sessions = new ConcurrentHashMap<>();
+    private final JwtTokenService jwtTokenService;
 
     @Value("${app.local-store.upload-path:./data/uploads}")
     private String uploadPath;
@@ -64,17 +57,6 @@ public class LocalAuthService {
         return userRepository.findByLoginId(loginId)
                 .map(user -> loginDatabaseUser(user, password))
                 .orElseGet(() -> loginLocalUser(loginId, password));
-    }
-
-    @Transactional
-    public AuthenticatedUser demoSocialLogin(String provider, String providerLabel) {
-        String providerUserId = provider + "-demo";
-        SocialAccountEntity account = socialAccountRepository.findByProviderAndProviderUserId(provider, providerUserId)
-                .orElseGet(() -> createDemoSocialAccount(provider, providerUserId));
-        UserEntity user = userRepository.findById(account.getUserId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "소셜 계정을 찾을 수 없습니다."));
-        if (!user.isActive()) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "사용할 수 없는 계정입니다.");
-        return createSession(user.getLoginId(), user.getEmail(), user.getNickname());
     }
 
     @Transactional
@@ -115,19 +97,21 @@ public class LocalAuthService {
             });
         }
         deleteUploads(userId);
-        sessions.entrySet().removeIf(entry -> entry.getValue().userId().equals(userId));
     }
 
     public AuthenticatedUser requireUser(String token) {
-        Session session = sessions.get(token);
-        if (session == null || Instant.now().isAfter(session.expiresAt())) {
-            sessions.remove(token);
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "로그인이 만료되었습니다. 다시 로그인해 주세요.");
+        String userId = jwtTokenService.requireSubject(token, "USER");
+        UserEntity user = userRepository.findByLoginId(userId).orElse(null);
+        if (user != null) {
+            if (!user.isActive()) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "사용할 수 없는 계정입니다.");
+            return new AuthenticatedUser(userId, user.getEmail(), user.getNickname(), token);
         }
-        return new AuthenticatedUser(session.userId(), session.email(), session.nickname(), token);
+        if (!localStateStore.hasUser(userId)) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "사용할 수 없는 계정입니다.");
+        ObjectNode account = localStateStore.getUserState(userId).withObject("account");
+        return new AuthenticatedUser(userId, account.path("email").asString(), account.path("nickname").asString(), token);
     }
 
-    public void logout(String token) { sessions.remove(token); }
+    public void logout(String token) { jwtTokenService.revoke(token, "USER"); }
 
     private AuthenticatedUser loginDatabaseUser(UserEntity user, String password) {
         if (!user.isActive() || user.getPassword() == null || !passwordEncoder.matches(password, user.getPassword())) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "사용자 ID 또는 비밀번호가 올바르지 않습니다.");
@@ -141,13 +125,6 @@ public class LocalAuthService {
         return createSession(userId, account.path("email").asString(), account.path("nickname").asString());
     }
 
-    private SocialAccountEntity createDemoSocialAccount(String provider, String providerUserId) {
-        UserEntity user = userRepository.save(UserEntity.builder()
-                .loginId(providerUserId).email(providerUserId + "@demo.local")
-                .nickname(DEMO_NICKNAME).build());
-        return socialAccountRepository.save(new SocialAccountEntity(user.getId(), provider, providerUserId, user.getEmail()));
-    }
-
     private void deleteUploads(String userId) {
         Path directory = Path.of(uploadPath).toAbsolutePath().normalize().resolve(userId);
         if (!Files.isDirectory(directory)) return;
@@ -159,8 +136,7 @@ public class LocalAuthService {
     }
 
     private AuthenticatedUser createSession(String userId, String email, String nickname) {
-        String token = UUID.randomUUID().toString();
-        sessions.put(token, new Session(userId, email, nickname, Instant.now().plus(SESSION_TTL)));
+        String token = jwtTokenService.issue(userId, "USER");
         return new AuthenticatedUser(userId, email, nickname, token);
     }
 
@@ -173,5 +149,4 @@ public class LocalAuthService {
     private String normalizeEmail(String email) { return email.trim().toLowerCase(Locale.ROOT); }
 
     public record AuthenticatedUser(String userId, String email, String nickname, String token) {}
-    private record Session(String userId, String email, String nickname, Instant expiresAt) {}
 }

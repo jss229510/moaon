@@ -9,6 +9,7 @@ import StatisticsPage from "./pages/StatisticsPage";
 import SystemPage from "./pages/SystemPage";
 import AuditPage from "./pages/AuditPage";
 import AccountPage from "./pages/AccountPage";
+import AdminLoginPage from "./pages/AdminLoginPage";
 
 const sections = [
   { id: "dashboard", label: "대시보드", description: "운영 현황을 한눈에 확인하고 필요한 업무로 이동하세요." },
@@ -23,8 +24,11 @@ const sections = [
 ];
 
 export default function AdminApp() {
+  const [adminSession, setAdminSession] = useState(null);
   const [activeSection, setActiveSection] = useState("dashboard");
   const selected = sections.find((section) => section.id === activeSection);
+
+  if (!adminSession) return <AdminLoginPage onLogin={setAdminSession} />;
 
   return (
     <div className="admin-app">
@@ -71,7 +75,12 @@ export default function AdminApp() {
         ) : activeSection === "audit" ? (
           <AuditPage />
         ) : activeSection === "account" ? (
-          <AccountPage onLogout={() => window.location.assign("/")} />
+          <AccountPage onLogout={() => {
+            const token = adminSession.token;
+            setAdminSession(null);
+            setActiveSection("dashboard");
+            fetch("/api/admin/logout", { method: "POST", headers: { Authorization: `Bearer ${token}` } }).catch(() => undefined);
+          }} />
         ) : (
           <p>이 화면의 상세 기능은 다음 파일에서 연결합니다.</p>
         )}

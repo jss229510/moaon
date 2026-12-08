@@ -11,6 +11,26 @@
   line-height: 1.45;
 }
 .admin-app *, .admin-app *::before, .admin-app *::after { box-sizing: border-box; }
+.admin-login-page { min-height: 100dvh; display: grid; place-items: center; padding: 32px; background: #f3f6fa; color: #142a47; font-family: Arial, sans-serif; }
+.admin-login-page * { box-sizing: border-box; }
+.admin-login-shell { display: grid; grid-template-columns: minmax(300px, 520px) minmax(400px, 700px); width: min(1360px, 100%); min-height: 700px; overflow: hidden; border-radius: 10px; background: #fff; }
+.admin-login-intro { display: flex; flex-direction: column; padding: 55px 48px; background: #142a47; color: #fff; }
+.admin-login-intro small { align-self: start; padding: 6px 10px; border-radius: 4px; background: #304b70; font-size: 11px; }
+.admin-login-intro h1 { margin: 28px 0 12px; font-size: 27px; }
+.admin-login-intro h2 { margin: 0; font-size: 39px; line-height: 1.35; }
+.admin-login-intro > p { color: #c6d3e3; line-height: 1.7; }
+.admin-login-intro ul { margin: auto 0 0; padding-left: 18px; color: #c6d3e3; font-size: 12px; line-height: 2.3; }
+.admin-login-form-panel { display: grid; place-items: center; padding: 40px; }
+.admin-login-form-panel form { display: grid; width: min(520px, 100%); gap: 18px; }
+.admin-login-form-panel form > small { justify-self: start; padding: 6px 9px; border-radius: 4px; background: #eaf1fc; color: #2862cf; font-size: 11px; }
+.admin-login-form-panel h2 { margin: 0; font-size: 29px; }
+.admin-login-form-panel form > p { margin: 0; color: #74849a; font-size: 13px; }
+.admin-login-form-panel label { display: grid; gap: 8px; font-size: 13px; font-weight: 600; }
+.admin-login-form-panel input { height: 48px; padding: 0 13px; border: 1px solid #dbe4ef; border-radius: 5px; font: inherit; }
+.admin-login-form-panel button { min-height: 48px; border: 0; border-radius: 5px; background: #2862cf; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.admin-login-form-panel button:disabled { opacity: .55; cursor: wait; }
+.admin-login-form-panel .admin-login-error { color: #bc3535; }
+.admin-login-form-panel .admin-login-hint { text-align: center; }
 
 .admin-sidebar {
   display: flex;
@@ -209,6 +229,11 @@
 .admin-region-total strong { color: var(--admin-navy); font-size: 28px; }
 
 @media (max-width: 720px) {
+  .admin-login-page { padding: 16px; }
+  .admin-login-shell { grid-template-columns: 1fr; }
+  .admin-login-intro { padding: 24px; }
+  .admin-login-intro h2, .admin-login-intro > p, .admin-login-intro ul { display: none; }
+  .admin-login-form-panel { padding: 32px 24px; }
   .admin-app { grid-template-columns: 1fr; }
   .admin-sidebar { padding: 16px; }
   .admin-brand { margin-bottom: 14px; }

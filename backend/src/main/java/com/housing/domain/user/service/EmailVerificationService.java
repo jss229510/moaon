@@ -43,9 +43,9 @@ public class EmailVerificationService {
 
         String normalizedEmail = normalizeEmail(email);
         String code = "%06d".formatted(random.nextInt(1_000_000));
-        codes.put(normalizedEmail, new VerificationCode(code, Instant.now().plus(CODE_TTL)));
 
         if (logOnly) {
+            codes.put(normalizedEmail, new VerificationCode(code, Instant.now().plus(CODE_TTL)));
             log.warn("[DEV] SMTP 미설정 - 이메일 인증번호 {} ({}, 5분 유효)", code, normalizedEmail);
             return code;
         }
@@ -58,11 +58,18 @@ public class EmailVerificationService {
         try {
             mailSender.send(message);
         } catch (MailException exception) {
+            Throwable rootCause = exception;
+            while (rootCause.getCause() != null && rootCause.getCause() != rootCause) {
+                rootCause = rootCause.getCause();
+            }
+            log.error("Email delivery failed: type={}, rootCause={}",
+                    exception.getClass().getSimpleName(), rootCause.getClass().getSimpleName());
             throw new ResponseStatusException(
                     HttpStatus.BAD_GATEWAY,
                     "인증 메일을 보내지 못했습니다. Gmail SMTP 설정을 확인해 주세요."
             );
         }
+        codes.put(normalizedEmail, new VerificationCode(code, Instant.now().plus(CODE_TTL)));
         return null;
     }
 

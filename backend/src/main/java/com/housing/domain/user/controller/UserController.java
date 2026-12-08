@@ -22,15 +22,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class UserController {
 
-    private static final java.util.Map<String, String> DEMO_SOCIAL_PROVIDERS = java.util.Map.of(
-            "google", "Google", "naver", "네이버", "kakao", "카카오", "github", "GitHub"
-    );
-
     private final EmailVerificationService emailVerificationService;
     private final LocalAuthService localAuthService;
-
-    @org.springframework.beans.factory.annotation.Value("${app.auth.demo-social:false}")
-    private boolean demoSocialEnabled;
 
     @PostMapping("/email-verifications")
     public java.util.Map<String, String> sendEmailVerificationCode(
@@ -40,20 +33,6 @@ public class UserController {
         return devCode == null
                 ? java.util.Map.of("delivery", "email")
                 : java.util.Map.of("delivery", "server-log", "devCode", devCode);
-    }
-
-    /** 개발 모드(bootRun)에서만 열리는 체험용 소셜 로그인. 배포 환경에서는 404. */
-    @PostMapping("/demo-social")
-    public LocalAuthService.AuthenticatedUser demoSocialLogin(@Valid @RequestBody DemoSocialRequest request) {
-        if (!demoSocialEnabled) {
-            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND);
-        }
-        String label = DEMO_SOCIAL_PROVIDERS.get(request.provider());
-        if (label == null) {
-            throw new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.BAD_REQUEST, "지원하지 않는 소셜 로그인입니다.");
-        }
-        return localAuthService.demoSocialLogin(request.provider(), label);
     }
 
     @PostMapping("/email-verifications/confirm")
@@ -125,9 +104,6 @@ public class UserController {
             @NotBlank @Size(min = 2, max = 50) String nickname,
             @NotBlank @Size(min = 8, max = 72) String password
     ) {
-    }
-
-    public record DemoSocialRequest(@NotBlank String provider) {
     }
 
     public record ChangePasswordRequest(

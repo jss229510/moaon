@@ -20,41 +20,26 @@ export function getCurrentUser() {
 
 export async function registerAccount({ email, userId, nickname, password }) {
   try {
-    const session = await apiRequest("/api/users", {
+    await apiRequest("/api/users", {
       method: "POST",
       body: JSON.stringify({ email, userId, nickname, password }),
     });
-    saveServerSession(session, true);
-    return { ok: true, user: publicUser(session) };
+    return { ok: true };
   } catch (error) {
     return { ok: false, message: error.message || "회원가입에 실패했어요." };
   }
 }
 
-export async function loginAccount({ userId, password, remember }) {
+export async function loginAccount({ userId, password }) {
   try {
     const session = await apiRequest("/api/users/login", {
       method: "POST",
       body: JSON.stringify({ userId, password }),
     });
-    saveServerSession(session, remember);
+    saveServerSession(session);
     return { ok: true, user: publicUser(session) };
   } catch (error) {
     return { ok: false, message: error.message || "로그인에 실패했어요." };
-  }
-}
-
-// 개발 모드 전용: 실제 OAuth 대신 제공자별 체험 계정으로 서버 세션을 받습니다.
-export async function demoSocialLogin(provider) {
-  try {
-    const session = await apiRequest("/api/users/demo-social", {
-      method: "POST",
-      body: JSON.stringify({ provider }),
-    });
-    saveServerSession(session, true);
-    return { ok: true, user: publicUser(session) };
-  } catch (error) {
-    return { ok: false, message: error.message || "소셜 로그인에 실패했어요." };
   }
 }
 

@@ -6,7 +6,7 @@ Java 17, Spring Boot 4.1.1, PostgreSQL, Gradle을 사용합니다. DataGrip은 D
 
 1. PostgreSQL에서 `moaon_user` 로그인 역할과 `moaon` 데이터베이스를 만듭니다. 비밀번호는 명령줄에 적지 말고 프롬프트에서 설정합니다.
 2. `moaon_user`가 소유한 빈 DB에 [schema.sql](database/postgresql/schema.sql)을 적용합니다. 이 파일은 스키마만 포함하며 데이터는 포함하지 않습니다.
-3. `.env.example`을 `.env`로 복사하고 `DB_PASSWORD`와 `JWT_SECRET`을 채웁니다. `.env`는 Git에 추가하지 않습니다.
+3. `.env.example`을 `.env`로 복사하고 `DB_PASSWORD`와 `JWT_SECRET`을 채웁니다. `JWT_SECRET`은 무작위 32바이트 이상의 Base64 값이어야 합니다. `.env`는 Git에 추가하지 않습니다.
 
 ```powershell
 createuser -U postgres --pwprompt moaon_user
@@ -15,6 +15,17 @@ psql -h localhost -U moaon_user -d moaon -v ON_ERROR_STOP=1 -f database/postgres
 Copy-Item .env.example .env
 .\gradlew.bat bootRun
 ```
+
+JWT 서명 키는 로컬 PowerShell에서 `[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))`로 생성하고 `.env`의 `JWT_SECRET`에 입력합니다. 비밀번호나 키를 코드와 Git에 넣지 않습니다.
+
+기존 PostgreSQL DB에는 [관리자 계정 변경 SQL](database/postgresql/20261208_create_admin_account.sql)을 한 번 적용합니다. 새 DB도 기본 `schema.sql` 다음에 이 변경 SQL을 적용합니다. 이후 `./Initialize-Admin.ps1`을 실행해 이메일과 초기 비밀번호를 입력합니다. 초기화 명령은 관리자 계정이 이미 있으면 중단하며, 비밀번호를 인자로 받지 않습니다.
+
+```powershell
+psql -h localhost -U moaon_user -d moaon -v ON_ERROR_STOP=1 -f database/postgresql/20261208_create_admin_account.sql
+.\Initialize-Admin.ps1
+```
+
+관리자 페이지는 `/admin`, 일반 회원은 기존 로그인 화면을 사용합니다. 관리자는 별도 계정이며 일반 회원 토큰으로 관리자 API에 접근할 수 없습니다. 관리자 토큰은 프런트 메모리에만 보관되어 새로고침 시 다시 로그인합니다.
 
 기존 `moaon` DB에는 `schema.sql`을 다시 적용하지 않습니다. `database/postgresql/`의 날짜별 SQL은 기존 설치를 위한 변경 기록이며 자동 적용되지 않습니다.
 

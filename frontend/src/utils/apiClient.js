@@ -1,28 +1,23 @@
 const SESSION_KEY = "housingServerSession";
 
-const sessionStorages = () => [window.sessionStorage, window.localStorage];
-
 export function getServerSession() {
-  for (const storage of sessionStorages()) {
-    try {
-      const session = JSON.parse(storage.getItem(SESSION_KEY));
-      if (session?.token) return session;
-    } catch {
-      storage.removeItem(SESSION_KEY);
-    }
+  try {
+    const session = JSON.parse(window.sessionStorage.getItem(SESSION_KEY));
+    return session?.token ? session : null;
+  } catch {
+    window.sessionStorage.removeItem(SESSION_KEY);
+    return null;
   }
-  return null;
 }
 
-export function saveServerSession(session, remember) {
-  const target = remember ? window.localStorage : window.sessionStorage;
-  const other = remember ? window.sessionStorage : window.localStorage;
-  target.setItem(SESSION_KEY, JSON.stringify(session));
-  other.removeItem(SESSION_KEY);
+export function saveServerSession(session) {
+  window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  window.localStorage.removeItem(SESSION_KEY);
 }
 
 export function clearServerSession() {
-  sessionStorages().forEach((storage) => storage.removeItem(SESSION_KEY));
+  window.sessionStorage.removeItem(SESSION_KEY);
+  window.localStorage.removeItem(SESSION_KEY);
 }
 
 export async function apiRequest(path, options = {}) {

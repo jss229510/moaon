@@ -1,5 +1,7 @@
 package com.housing.config;
 
+import com.housing.domain.admin.service.AdminAuthService;
+import com.housing.domain.user.repository.UserRepository;
 import com.housing.global.auth.LocalAuthService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -8,6 +10,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -16,6 +19,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.server.ResponseStatusException;
@@ -25,16 +29,20 @@ import org.springframework.web.server.ResponseStatusException;
 public class SecurityConfig {
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http, LocalAuthService authService) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, LocalAuthService authService,
+                                                   AdminAuthService adminAuthService, UserRepository userRepository) throws Exception {
         return http
                 .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .addFilterBefore(new OncePerRequestFilter() {
                     @Override
                     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                                     FilterChain chain) throws ServletException, IOException {
                         String path = request.getServletPath();
-                        if (!path.startsWith("/api/my/") && !path.equals("/api/users/me")
-                                && !path.startsWith("/api/users/me/")) {
+                        boolean adminPath = path.startsWith("/api/admin/") && !path.equals("/api/admin/login");
+                        boolean userResourcePath = path.matches("/api/users/\\d+/.*");
+                        if (!adminPath && !path.startsWith("/api/my/") && !path.equals("/api/users/me")
+                                && !path.startsWith("/api/users/me/") && !userResourcePath) {
                             chain.doFilter(request, response);
                             return;
                         }
@@ -45,14 +53,28 @@ public class SecurityConfig {
                         }
                         String userId;
                         try {
-                            userId = authService.requireUser(authorization.substring(7)).userId();
+                            userId = adminPath
+                                    ? adminAuthService.requireAdmin(authorization.substring(7))
+                                    : authService.requireUser(authorization.substring(7)).userId();
                         } catch (ResponseStatusException exception) {
                             response.sendError(HttpServletResponse.SC_UNAUTHORIZED);
                             return;
                         }
+                        if (userResourcePath) {
+                            String resourceId = path.substring("/api/users/".length()).split("/", 2)[0];
+                            boolean ownsResource = userRepository.findByLoginId(userId)
+                                    .map(user -> resourceId.equals(user.getId().toString()))
+                                    .orElse(false);
+                            if (!ownsResource) {
+                                response.sendError(HttpServletResponse.SC_FORBIDDEN);
+                                return;
+                            }
+                        }
                         try {
                             SecurityContextHolder.getContext().setAuthentication(
-                                    new UsernamePasswordAuthenticationToken(userId, null, java.util.List.of()));
+                                    new UsernamePasswordAuthenticationToken(userId, null,
+                                            java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority(
+                                                    adminPath ? "ROLE_ADMIN" : "ROLE_USER"))));
                             chain.doFilter(request, response);
                         } finally {
                             SecurityContextHolder.clearContext();
@@ -60,7 +82,11 @@ public class SecurityConfig {
                     }
                 }, UsernamePasswordAuthenticationFilter.class)
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers("/api/my/**", "/api/users/me", "/api/users/me/**").authenticated()
+                        .requestMatchers("/api/admin/login").permitAll()
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/users", "/api/users/login",
+                                "/api/users/email-verifications", "/api/users/email-verifications/confirm").permitAll()
+                        .requestMatchers("/api/my/**", "/api/users/me", "/api/users/me/**", "/api/users/{userId}/**").authenticated()
                         .anyRequest().permitAll())
                 .build();
     }
