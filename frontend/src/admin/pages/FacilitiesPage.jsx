@@ -30,11 +30,11 @@ export default function FacilitiesPage() {
     if (!selected || !draft?.name.trim() || !draft.address.trim()) return;
     setFacilities((current) => current.map((facility) => facility.id === selected.id ? { ...facility, ...draft, name: draft.name.trim(), address: draft.address.trim() } : facility));
     setConfirming(false);
-    setMessage(`${selected.id} 변경 사항을 시연용 화면에 반영했습니다.`);
+    setMessage(`${selected.id} 변경 사항을 화면에 반영했습니다.`);
   }
 
   return <div className="admin-facilities">
-    <p className="admin-notice">시연용 예시 지역·시설 · 수정 내용은 새로고침하면 초기화됩니다.</p>
+    <p className="admin-notice">예시 지역·시설 · 수정 내용은 새로고침하면 초기화됩니다.</p>
     <div className="admin-member-filters">
       <label>지역·시설 검색<input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="지역 또는 시설명" /></label>
       <label>시설 유형<select value={type} onChange={(event) => setType(event.target.value)}>
@@ -67,8 +67,8 @@ export default function FacilitiesPage() {
       </section>
     </div>
     {confirming && selected && <div className="admin-dialog-backdrop"><div className="admin-card admin-dialog" role="dialog" aria-modal="true" aria-labelledby="facility-confirm-title">
-      <h2 id="facility-confirm-title">시설 정보 변경 확인</h2><p>{selected.id}의 수정 내용을 시연용 화면에만 반영합니다.</p>
-      <div className="admin-listing-actions"><button type="button" onClick={() => setConfirming(false)}>취소</button><button type="button" onClick={saveFacility}>시연용 저장</button></div>
+      <h2 id="facility-confirm-title">시설 정보 변경 확인</h2><p>{selected.id}의 수정 내용을 화면에만 반영합니다.</p>
+      <div className="admin-listing-actions"><button type="button" onClick={() => setConfirming(false)}>취소</button><button type="button" onClick={saveFacility}>저장</button></div>
     </div></div>}
   </div>;
 }

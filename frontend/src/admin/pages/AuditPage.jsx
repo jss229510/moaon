@@ -12,7 +12,7 @@ export default function AuditPage() {
   const [result, setResult] = useState("전체");
   const filtered = entries.filter((entry) => (result === "전체" || entry.result === result) && [entry.action, entry.target].some((value) => value.toLowerCase().includes(query.trim().toLowerCase())));
   return <div>
-    <p className="admin-notice">시연용 감사 로그 · 다른 화면의 조작과 연동되지 않으며 실제 기록이 아닙니다.</p>
+    <p className="admin-notice">예시 감사 로그 · 다른 화면의 조작과 연동되지 않으며 실제 기록이 아닙니다.</p>
     <div className="admin-member-filters"><label>작업·대상 검색<input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="작업명 또는 대상 ID" /></label>
       <label>작업 결과<select value={result} onChange={(event) => setResult(event.target.value)}><option>전체</option><option>성공</option><option>실패</option></select></label>
       <button type="button" onClick={() => { setQuery(""); setResult("전체"); }}>초기화</button></div>

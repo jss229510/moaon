@@ -36,14 +36,14 @@ export default function ReviewsPage() {
       </table></div></section> : <div className="admin-listing-detail-grid">
       <section className="admin-card admin-member-detail"><h2>{selected.target}</h2>
         <dl><dt>심사 ID</dt><dd>{selected.id}</dd><dt>대상</dt><dd>{selected.target}</dd><dt>확인 항목</dt><dd>{selected.detail}</dd><dt>상태</dt><dd>{selected.status}</dd></dl>
-        <div className="admin-attachment">제출 자료 · 시연용 예시<br /><small>실제 문서는 연결되지 않았습니다.</small></div>
+        <div className="admin-attachment">제출 자료 · 예시<br /><small>실제 문서는 연결되지 않았습니다.</small></div>
       </section><section className="admin-card admin-member-detail"><h2>검토 결과</h2><p>확인 항목을 검토한 뒤 승인·반려를 선택해 주세요.</p>
         <div className="admin-listing-actions"><button type="button" onClick={() => setAction("승인")}>승인</button><button type="button" onClick={() => setAction("반려")}>반려</button></div>
       </section></div>}
     {action && selected && <div className="admin-dialog-backdrop"><div className="admin-card admin-dialog" role="dialog" aria-modal="true" aria-labelledby="review-dialog-title">
       <h2 id="review-dialog-title">{action} 확인</h2><p>{selected.id} · 실제 심사 결과는 변경되지 않습니다.</p>
       {action === "반려" && <label>반려 사유<textarea value={reason} onChange={(event) => setReason(event.target.value)} /></label>}
-      <div className="admin-listing-actions"><button type="button" onClick={() => setAction(null)}>취소</button><button type="button" disabled={action === "반려" && !reason.trim()} onClick={confirm}>시연용 {action}</button></div>
+      <div className="admin-listing-actions"><button type="button" onClick={() => setAction(null)}>취소</button><button type="button" disabled={action === "반려" && !reason.trim()} onClick={confirm}>{action}</button></div>
     </div></div>}
   </div>;
 }

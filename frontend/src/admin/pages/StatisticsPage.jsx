@@ -23,7 +23,7 @@ export default function StatisticsPage() {
   const regionNames = ["마포구", "관악구", "성북구", "기타 지역"];
   const total = data.regions.reduce((sum, count) => sum + count, 0);
   return <div className="admin-statistics">
-    <p className="admin-notice">시연용 예시 데이터 · 모든 통계·수치는 가상이며 실제 운영 성과가 아닙니다.</p>
+    <p className="admin-notice">예시 데이터 · 모든 통계·수치는 가상이며 실제 운영 성과가 아닙니다.</p>
     <div className="admin-period-picker"><span>조회 기간</span><div>
       {Object.keys(datasets).map((item) => <button key={item} type="button" aria-pressed={period === item} onClick={() => setPeriod(item)}>{item}</button>)}
     </div></div>
@@ -36,7 +36,7 @@ export default function StatisticsPage() {
       <div className="admin-region-bars">{data.regions.map((count, index) => <div className="admin-region-row" key={regionNames[index]}>
         <span>{regionNames[index]}</span><div><i style={{ width: `${count / Math.max(...data.regions) * 100}%` }} /></div><strong>{count}건</strong><small>{(count / total * 100).toFixed(1)}%</small>
       </div>)}</div>
-      <div className="admin-region-total"><span>조회 기간 내 등록 매물</span><strong>{total}건</strong><small>{period} · 시연용 예시 데이터</small></div>
+      <div className="admin-region-total"><span>조회 기간 내 등록 매물</span><strong>{total}건</strong><small>{period} · 예시 데이터</small></div>
     </div></section>
   </div>;
 }

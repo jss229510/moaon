@@ -31,14 +31,14 @@ export default function AdminApp() {
       <aside className="admin-sidebar" aria-label="관리자 메뉴">
         <div className="admin-brand"><strong>MOA:ON</strong><span>청년 주거 · 관리자 콘솔</span><small>WORKSPACE</small></div>
         <nav>
-          {sections.map((section, index) => (
+          {sections.map((section) => (
             <button
               key={section.id}
               type="button"
               aria-current={activeSection === section.id ? "page" : undefined}
               onClick={() => setActiveSection(section.id)}
             >
-              <span className="admin-menu-number">{String(index + 1).padStart(2, "0")}</span>{section.label}
+              {section.label}
             </button>
           ))}
         </nav>
@@ -47,7 +47,7 @@ export default function AdminApp() {
       <main className="admin-content">
         <header>
           <span>관리자 콘솔 / {selected.label}</span>
-          <span>설계 초안 · 클릭 시연 전용 &nbsp; | &nbsp; 실제 서비스 연결 없음</span>
+          <span>예시 데이터 &nbsp; | &nbsp; 실제 서비스 연결 없음</span>
         </header>
         <h1>{selected.label}</h1>
         <p className="admin-page-description">{selected.description}</p>

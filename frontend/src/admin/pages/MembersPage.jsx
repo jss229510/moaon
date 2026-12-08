@@ -19,7 +19,7 @@ export default function MembersPage() {
 
   return (
     <div className="admin-members">
-      <p className="admin-notice">시연용 예시 회원 · 실제 계정 정보가 아닙니다.</p>
+      <p className="admin-notice">예시 회원 · 실제 계정 정보가 아닙니다.</p>
       <div className="admin-member-filters">
         <label>회원 검색
           <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="회원 ID, 이름 또는 이메일" />

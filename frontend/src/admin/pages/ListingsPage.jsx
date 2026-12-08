@@ -26,7 +26,7 @@ export default function ListingsPage() {
     if (action === "반려" && !reason.trim()) return;
     const nextStatus = action === "승인" ? "공개" : action === "숨김" ? "숨김" : "반려";
     setListings((current) => current.map((listing) => listing.id === selected.id ? { ...listing, status: nextStatus } : listing));
-    setMessage(`${selected.id} ${action} 처리 완료 · 시연용 상태`);
+    setMessage(`${selected.id} ${action} 처리 완료 · 예시 상태`);
     setAction(null);
     setReason("");
   }
@@ -34,7 +34,7 @@ export default function ListingsPage() {
   return (
     <div className="admin-listings">
       {selected && <button className="admin-back-button" type="button" onClick={() => setSelectedId(null)}>← 매물 목록</button>}
-      <p className="admin-notice">시연용 예시 매물 · 변경 사항은 새로고침하면 초기화되며 실제 저장되지 않습니다.</p>
+      <p className="admin-notice">예시 매물 · 변경 사항은 새로고침하면 초기화되며 실제 저장되지 않습니다.</p>
       {!selected ? <>
       <div className="admin-member-filters">
         <label>매물 검색<input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="매물 ID, 이름 또는 지역" /></label>
@@ -61,10 +61,10 @@ export default function ListingsPage() {
             <dt>매물 ID</dt><dd>{selected.id}</dd><dt>매물명</dt><dd>{selected.title}</dd>
             <dt>지역</dt><dd>{selected.region}</dd><dt>보증금 / 월세</dt><dd>{selected.price}</dd>
             <dt>면적</dt><dd>{selected.area}</dd><dt>상태</dt><dd>{selected.status}</dd>
-          </dl><div className="admin-attachment">첨부 자료 · 시연용 예시 파일<br /><small>실제 파일은 연결되지 않았습니다.</small></div>
+          </dl><div className="admin-attachment">첨부 자료 · 예시 파일<br /><small>실제 파일은 연결되지 않았습니다.</small></div>
         </section>
         <section className="admin-card admin-member-detail"><h2>검토 및 노출 관리</h2>
-          <p>내용을 확인한 뒤 처리해 주세요. 시연용 변경만 적용됩니다.</p><div className="admin-listing-actions">
+          <p>내용을 확인한 뒤 처리해 주세요. 화면에만 반영되고 실제 저장되지 않습니다.</p><div className="admin-listing-actions">
             {selected.status !== "공개" && <button type="button" onClick={() => setAction("승인")}>승인</button>}
             {selected.status !== "반려" && <button type="button" onClick={() => setAction("반려")}>반려</button>}
             {selected.status !== "숨김" && <button type="button" onClick={() => setAction("숨김")}>숨김</button>}
@@ -76,7 +76,7 @@ export default function ListingsPage() {
         <p>{selected.title} · 실제 데이터는 변경되지 않습니다.</p>
         {action === "반려" && <label>반려 사유<textarea value={reason} onChange={(event) => setReason(event.target.value)} placeholder="반려 사유를 입력하세요" /></label>}
         <div className="admin-listing-actions"><button type="button" onClick={() => { setAction(null); setReason(""); }}>취소</button>
-          <button type="button" disabled={action === "반려" && !reason.trim()} onClick={confirmAction}>시연용 {action}</button></div>
+          <button type="button" disabled={action === "반려" && !reason.trim()} onClick={confirmAction}>{action}</button></div>
       </div></div>}
     </div>
   );

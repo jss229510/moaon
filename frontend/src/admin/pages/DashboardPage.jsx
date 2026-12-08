@@ -16,7 +16,7 @@ const pendingReviews = [
 export default function DashboardPage({ onOpenReviews, onOpenAudit }) {
   return (
     <div className="admin-dashboard">
-      <p className="admin-notice">예시 데이터 · 모든 수치와 활동은 시연을 위한 가상 정보입니다.</p>
+      <p className="admin-notice">예시 데이터 · 모든 수치와 활동은 가상 정보입니다.</p>
       <div className="admin-metrics">
         {metrics.map((metric) => (
           <section className="admin-card admin-metric" key={metric.label}>
