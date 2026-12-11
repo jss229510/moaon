@@ -1,7 +1,7 @@
 // 이사 조건을 "항목명 · 값" 행으로 바꾼다. 온보딩 요약 화면과 마이페이지 "내 이사 조건"이 함께 쓴다.
 import { calculateFullAge, formatBirthDate } from "../../utils/ageUtils";
 import {
-  CONSENT_LABELS, EXPENSE_ITEM_LABELS, INCOME_BASIS_LABELS, TERNARY_LABELS, WEIGHT_LABELS,
+  CONSENT_LABELS, EXPENSE_ITEM_LABELS, INCOME_BASIS_LABELS, TERNARY_LABELS,
 } from "../../utils/conditionsStore";
 import { formatDateTime, formatManwon, formatRegionName } from "./format";
 import { getVisibleSteps } from "./steps";
@@ -26,11 +26,17 @@ export const buildConditionRows = (answers) => {
   const visible = new Set(getVisibleSteps(answers));
   const age = calculateFullAge(answers.birthDate);
   const consentAt = formatDateTime(answers.optionalConsentAt);
+  const targetRegions = answers.targetRegions.map(formatRegionName).join(", ");
+  const workRegion = formatRegionName(answers.workRegion);
+  const locations = [
+    targetRegions && `희망 지역 ${targetRegions}`,
+    workRegion && `직장·학교 ${workRegion}`,
+  ].filter(Boolean).join(" · ");
 
   const rows = [
     { stepId: "birthDate", label: "생년월일", value: formatBirthDate(answers.birthDate) && `${formatBirthDate(answers.birthDate)} (만 ${age}세)` },
     { stepId: "region", label: "현재 거주지", value: formatRegionName(answers.region) },
-    { stepId: "targetRegions", label: "이사 희망 지역", value: answers.targetRegions.length ? answers.targetRegions.map(formatRegionName).join(", ") : SKIPPED },
+    { stepId: "targetRegions", label: "희망 지역 · 직장·학교", value: locations || SKIPPED },
     { stepId: "roomDeal", label: "방 유형 · 거래 유형", value: answers.roomTypes.length && answers.dealType ? `${answers.roomTypes.join(", ")} · ${answers.dealType}` : "" },
     { stepId: "deposit", label: "보증금 예산", value: answers.depositBudget !== null ? formatManwon(answers.depositBudget) : "" },
   ];
@@ -53,12 +59,6 @@ export const buildConditionRows = (answers) => {
   rows.push(
     { stepId: "livesApart", label: "부모와 별도 거주", value: answers.livesApart ? TERNARY_LABELS[answers.livesApart] : "" },
     { stepId: "homeless", label: "무주택 여부", value: answers.homeless ? TERNARY_LABELS[answers.homeless] : "" },
-    {
-      stepId: "commute",
-      label: "직장·학교 / 최대 출퇴근",
-      value: answers.workRegion ? `${formatRegionName(answers.workRegion)} · 최대 ${answers.maxCommute ?? "-"}분` : SKIPPED,
-    },
-    { stepId: "weights", label: "우선순위", value: Object.entries(WEIGHT_LABELS).map(([key, label]) => `${label} ${answers.weights[key]}`).join(" · ") },
   );
   return rows;
 };

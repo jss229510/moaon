@@ -9,8 +9,6 @@ import ConsentStep from "../features/onboarding/ConsentStep";
 import IncomeStep from "../features/onboarding/IncomeStep";
 import ExpenseStep from "../features/onboarding/ExpenseStep";
 import ChoiceCardStep from "../features/onboarding/ChoiceCardStep";
-import CommuteStep from "../features/onboarding/CommuteStep";
-import WeightsStep from "../features/onboarding/WeightsStep";
 import SummaryStep from "../features/onboarding/SummaryStep";
 import DoneStep from "../features/onboarding/DoneStep";
 import {
@@ -31,8 +29,9 @@ const loadInitialState = (editStep) => {
   if (editStep) {
     // 마이페이지에서 수정: 저장된 이사 조건의 해당 질문부터
     const answers = loadMoveConditions();
-    const valid = answers && STEP_ORDER.includes(editStep);
-    return { answers: answers ?? createEmptyAnswers(), stepId: valid ? editStep : null };
+    const requestedStep = editStep === "commute" ? "targetRegions" : editStep;
+    const valid = answers && STEP_ORDER.includes(requestedStep);
+    return { answers: answers ?? createEmptyAnswers(), stepId: valid ? requestedStep : null };
   }
   const draft = loadOnboardingDraft();
   const answers = draft?.answers ?? createEmptyAnswers();
@@ -184,7 +183,7 @@ export default function OnboardingPage({ onComplete, onNotify, editStep, onExit 
   switch (stepId) {
     case "birthDate": screen = <BirthDateStep {...common} />; break;
     case "region": screen = <RegionStep {...common} />; break;
-    case "targetRegions": screen = <TargetRegionsStep {...common} />; break;
+    case "targetRegions": screen = <TargetRegionsStep {...common} includeWorkRegion />; break;
     case "roomDeal": screen = <RoomDealStep {...common} />; break;
     case "deposit": screen = <BudgetStep {...common} kind="deposit" />; break;
     case "rent": screen = <BudgetStep {...common} kind="rent" />; break;
@@ -193,8 +192,6 @@ export default function OnboardingPage({ onComplete, onNotify, editStep, onExit 
     case "expense": screen = <ExpenseStep {...common} />; break;
     case "livesApart": screen = <ChoiceCardStep {...common} field="livesApart" />; break;
     case "homeless": screen = <ChoiceCardStep {...common} field="homeless" />; break;
-    case "commute": screen = <CommuteStep {...common} />; break;
-    case "weights": screen = <WeightsStep {...common} />; break;
     default:
       screen = (
         <SummaryStep

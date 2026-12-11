@@ -15,8 +15,6 @@ export const STEP_ORDER = [
   "expense",
   "livesApart",
   "homeless",
-  "commute",
-  "weights",
 ];
 
 export const SUMMARY = "summary";
@@ -44,8 +42,6 @@ export const canProceed = (id, answers) => {
     case "expense": return answers.monthlyExpense !== null;
     case "livesApart": return answers.livesApart !== null;
     case "homeless": return answers.homeless !== null;
-    case "commute": return isCompleteRegion(answers.workRegion);
-    case "weights": return true;
     default: return false;
   }
 };
@@ -74,6 +70,10 @@ export const getPrevStep = (id, answers) => {
 /** 새로고침 후 이어갈 화면. 저장된 화면이 지금은 숨겨졌으면 그 다음 화면으로. */
 export const resolveResumeStep = (savedId, answers) => {
   if (savedId === SUMMARY) return SUMMARY;
+  // Older drafts reached these optional screens after the required questions.
+  if (savedId === "commute" || savedId === "weights") {
+    return getMissingRequired(answers)[0] ?? SUMMARY;
+  }
   if (!STEP_ORDER.includes(savedId)) return STEP_ORDER[0];
   if (getVisibleSteps(answers).includes(savedId)) return savedId;
   return getNextStep(savedId, answers);

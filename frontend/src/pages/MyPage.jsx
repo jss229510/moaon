@@ -14,11 +14,7 @@ import NotificationsPage from "./NotificationsPage";
 import "../styles/my-condition-insights.css";
 import FilterBar from "../features/mypage/FilterBar";
 import { links } from "../links";
-import {
-  WEIGHT_LABELS,
-  formatRegionShort,
-  loadMoveConditions,
-} from "../utils/conditionsStore";
+import { formatRegionShort, loadMoveConditions } from "../utils/conditionsStore";
 import {
   loadFavoriteRegionNames,
   loadRecentRegions,
@@ -1278,12 +1274,6 @@ function ConditionsDashboard({ conditions, userProfile, onEdit, onNavigate }) {
   const answered = rows.filter(
     (row) => row.value && row.value !== SKIPPED,
   ).length;
-  const preferred = Object.entries(WEIGHT_LABELS)
-    .map(([key, label]) => [label, conditions.weights[key]])
-    .sort(([, left], [, right]) => right - left)
-    .slice(0, 2)
-    .map(([label, score]) => `${label} ${score}/5`)
-    .join(" · ");
   const area = conditions.targetRegions.length
     ? conditions.targetRegions.map(formatRegionShort).join(", ")
     : formatRegionShort(conditions.region);
@@ -1347,11 +1337,6 @@ function ConditionsDashboard({ conditions, userProfile, onEdit, onNavigate }) {
               ? "추천에 쓰는 조건을 모두 입력했어요."
               : "건너뛴 항목을 입력하면 추천 정확도가 높아져요."}
           </small>
-        </article>
-        <article>
-          <span>가장 중요한 우선순위</span>
-          <b>{preferred}</b>
-          <small>매물 정렬 시 이 기준을 우선 반영해요.</small>
         </article>
       </div>
       <ConditionCostSnapshot conditions={conditions} profile={userProfile} />

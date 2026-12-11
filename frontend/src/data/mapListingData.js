@@ -122,8 +122,12 @@ export function formatManwon(value) {
   return rest ? `${eok}억 ${rest.toLocaleString("ko-KR")}만` : `${eok}억`;
 }
 
-// 지도 핀에 들어가는 짧은 가격 표기: "1,000/45", "1.2억/80"
+// Format compact price labels for map pins.
 export function formatPriceLabel(listing) {
+  if (listing.lease === "전세") {
+    const deposit = listing.deposit < 10000 ? formatManwon(listing.deposit) : `${listing.deposit / 10000}억`;
+    return `전세 ${deposit}`;
+  }
   const deposit = listing.deposit < 10000 ? listing.deposit.toLocaleString("ko-KR") : `${(listing.deposit / 10000).toFixed(1).replace(/\.0$/, "")}억`;
   return `${deposit}/${listing.rent}`;
 }

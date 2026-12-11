@@ -40,8 +40,10 @@ public class SecurityConfig {
                                                     FilterChain chain) throws ServletException, IOException {
                         String path = request.getServletPath();
                         boolean adminPath = path.startsWith("/api/admin/") && !path.equals("/api/admin/login");
+                        boolean maruChatPath = path.equals("/api/maru/chat/stream")
+                                && HttpMethod.POST.matches(request.getMethod());
                         boolean userResourcePath = path.matches("/api/users/\\d+/.*");
-                        if (!adminPath && !path.startsWith("/api/my/") && !path.equals("/api/users/me")
+                        if (!adminPath && !maruChatPath && !path.startsWith("/api/my/") && !path.equals("/api/users/me")
                                 && !path.startsWith("/api/users/me/") && !userResourcePath) {
                             chain.doFilter(request, response);
                             return;

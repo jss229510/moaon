@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from "react";
 import Header from "./components/Header";
 import { properties } from "./data/housingData";
 import AiRecommendationPage from "./pages/AiRecommendationPage";
-import MaruConditionFlow from "./features/maru/MaruConditionFlow";
 import AuthPage from "./pages/AuthPage";
 import CustomerCenterPage from "./pages/CustomerCenterPage";
 import DocumentsPage from "./pages/DocumentsPage";
@@ -147,7 +146,10 @@ function App() {
     const current = navigationRef.current;
     const next = {
       ...current,
-      ...(nextStep !== current.step && { maruFlow: null, section: null, demoMode: false, journeyImport: null }),
+      ...(nextStep !== current.step && {
+        maruFlow: null, section: null, demoMode: false, journeyImport: null,
+        ...(current.maruListingSearch && { maruListingSearch: null, mapSearchRegion: null }),
+      }),
       ...changes,
       step: nextStep,
     };
@@ -329,6 +331,15 @@ function App() {
     navigate("login", {}, true);
   };
 
+  const openMaruListingSearch = (conditions) => {
+    navigate("property-map-search", {
+      mapSearchRegion: [conditions.city, conditions.neighborhood].join(" "),
+      mapCompareRegions: [],
+      maruListingSearch: conditions,
+    });
+    window.scrollTo(0, 0);
+  };
+
   const isAuthPage = step === "login" || step === "signup";
   const isOnboardingLayout = step === "onboarding" || step === "conditions-edit";
   const isStandalonePage = isAuthPage || isOnboardingLayout;
@@ -350,6 +361,7 @@ function App() {
         {step === "conditions-edit" && <OnboardingPage editStep={navigation.editStep} onExit={() => goBack(() => navigate("mypage", { section: "conditions" }, true))} onNotify={notify} />}
         {step === "custom-analysis" && <AiRecommendationPage
           flow={maruFlow} onFlowChange={updateMaru} onBack={() => goBack(() => setStep("property-map-search"))}
+          onFindListings={openMaruListingSearch}
         />}
         {step === "moving-journey" && (
           <MovingJourneyPage
@@ -368,17 +380,14 @@ function App() {
             onSupport={() => setStep("journey-support")}
           />
         )}
-        {step === "journey-analysis" && (demoMode ? (
+        {step === "journey-analysis" && (
           <AiRecommendationPage
             flow={maruFlow} onFlowChange={updateMaru}
-            onBack={() => openJourney(-1)}
-            demoScenario={demoScenario}
-            onSaveNeighborhood={saveJourneyArea} startInConversation
+            onBack={demoMode ? () => openJourney(-1) : () => openJourney(1)}
+            demoScenario={demoMode ? demoScenario : undefined}
+            onSaveNeighborhood={saveJourneyArea} onFindListings={openMaruListingSearch} startInConversation={Boolean(demoMode)}
           />
-        ) : (
-          // 저장된 이사 조건으로 바로 추천: 조건 확인 → 추천 생활권 3곳 → 생활권 매물
-          <MaruConditionFlow flow={maruFlow} onFlowChange={updateMaru} onBack={() => openJourney(1)} onSaveNeighborhood={saveJourneyArea} />
-        ))}
+        )}
         {step === "journey-support" && (
           <>
             <button className="back" type="button" onClick={() => openJourney(0)}>이사 여정 대시보드</button>
@@ -392,7 +401,7 @@ function App() {
           </>
         )}
         {["property-map-search", "property-recommendations", "property-compare"].includes(step) && <PropertyMapSearchPage initialSearchRegion={navigation.mapSearchRegion ?? ""} initialCompareRegions={navigation.mapCompareRegions ?? []}
-          journeyImport={navigation.journeyImport ?? null} onImportToJourney={importToJourney} onCancelJourneyImport={() => openJourney(2)} />}
+          initialListingSearch={navigation.maruListingSearch} journeyImport={navigation.journeyImport ?? null} onImportToJourney={importToJourney} onCancelJourneyImport={() => openJourney(2)} />}
         {step === "property-detail" && <PropertyDetailPage property={selectedProperty} activeCategoryId={navigation.section ?? "overview"} onCategoryChange={section => navigate(step, { section })} onBack={() => goBack(() => setStep("property-map-search"))} onNext={() => setStep("support")} />}
         {step === "support" && <SupportPage onDocuments={() => setStep("documents")} />}
         {step === "documents" && <DocumentsPage onNotify={notify} onContracts={() => setStep("contracts")} />}

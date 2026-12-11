@@ -1,11 +1,13 @@
 import React from "react";
 import { MAX_TARGET_REGIONS, regionKey } from "../../utils/conditionsStore";
-import { Question, StepActions } from "./fields";
+import { GroupLabel, Question, StepActions, buttonClass } from "./fields";
 import { formatRegionName } from "./format";
 import { RegionSearch } from "./RegionField";
 
 /** 이사 희망 지역(선택): 검색 + 칩, 최대 5개 */
-export default function TargetRegionsStep({ answers, update, onNext, onPrev, prevLabel, onSkip }) {
+export default function TargetRegionsStep({
+  answers, update, onNext, onPrev, prevLabel, onSkip, includeWorkRegion = false,
+}) {
   const regions = answers.targetRegions;
   const isFull = regions.length >= MAX_TARGET_REGIONS;
 
@@ -16,7 +18,12 @@ export default function TargetRegionsStep({ answers, update, onNext, onPrev, pre
   const remove = (region) => update({ targetRegions: regions.filter((item) => regionKey(item) !== regionKey(region)) });
 
   return (
-    <Question label="이사 조건" title="어느 지역으로 이사하고 싶나요?" help={`최대 ${MAX_TARGET_REGIONS}개까지 고를 수 있어요. 아직 정하지 않았다면 건너뛰어도 돼요.`}>
+    <Question
+      label="이사 조건"
+      title={includeWorkRegion ? "어디로 이사하고, 어디로 출근하나요?" : "어느 지역으로 이사하고 싶나요?"}
+      help={includeWorkRegion ? "정해진 지역만 입력해도 돼요. 편도 시간은 마루와 이야기할 때 정해요." : `최대 ${MAX_TARGET_REGIONS}개까지 고를 수 있어요. 아직 정하지 않았다면 건너뛰어도 돼요.`}
+    >
+      {includeWorkRegion && <GroupLabel>이사 희망 지역 · 최대 {MAX_TARGET_REGIONS}개</GroupLabel>}
       <RegionSearch
         onPick={add}
         exclude={regions}
@@ -43,12 +50,36 @@ export default function TargetRegionsStep({ answers, update, onNext, onPrev, pre
       </div>
       <p className="m-0 mt-2 text-right text-sm tabular-nums text-ink-500">{regions.length} / {MAX_TARGET_REGIONS}</p>
 
+      {includeWorkRegion && (
+        <fieldset className="m-0 mt-8 min-w-0 border-0 p-0">
+          <legend className="mb-3 p-0 text-[15px] font-bold text-ink-900">직장·학교 위치</legend>
+          <RegionSearch
+            onPick={(region) => update({ workRegion: region })}
+            placeholder="시·군·구 이름으로 검색 (예: 해운대구)"
+          />
+          {answers.workRegion && (
+            <div className="mt-3 flex items-center gap-2">
+              <span className="text-[15px] font-semibold text-ink-900" aria-live="polite">
+                {formatRegionName(answers.workRegion)}
+              </span>
+              <button
+                type="button"
+                className={buttonClass.text}
+                onClick={() => update({ workRegion: null })}
+              >
+                지우기
+              </button>
+            </div>
+          )}
+        </fieldset>
+      )}
+
       <StepActions
         onPrev={onPrev}
         prevLabel={prevLabel}
         onNext={onNext}
         canNext
-        extra={[{ label: "건너뛰기", onClick: () => onSkip({ targetRegions: [] }) }]}
+        extra={includeWorkRegion ? [] : [{ label: "건너뛰기", onClick: () => onSkip({ targetRegions: [] }) }]}
       />
     </Question>
   );

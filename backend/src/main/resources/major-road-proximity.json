@@ -1,0 +1,65 @@
+{
+  "analyzedOn": "2026-12-10",
+  "distanceMeters": 100,
+  "coordinateReferenceSystem": "EPSG:5179",
+  "method": "Straight-line distance from each ground-level residential building centroid to the nearest qualifying road centerline. Buildings are grouped by legal district and counted once per building serial number.",
+  "residentialBuildingUseCodes": [
+    "01000",
+    "01001",
+    "01002",
+    "01003",
+    "02000",
+    "02001",
+    "02002",
+    "02003"
+  ],
+  "majorRoadDefinition": {
+    "roadStatusCode": "0",
+    "roadTypeCodes": [
+      "000",
+      "001",
+      "003"
+    ],
+    "unrestrictedLaneRankCodes": [
+      "101",
+      "102",
+      "103"
+    ],
+    "minLanesPerDirection": 2,
+    "minimumLaneRankCodes": [
+      "104",
+      "105",
+      "106"
+    ],
+    "nonRampConnectionCodes": [
+      "0",
+      "000"
+    ]
+  },
+  "sources": {
+    "residentialBuildings": {
+      "url": "https://www.arcgis.com/home/item.html?id=b2c7a37bac8d4e40a85435b3f3d96d05",
+      "referenceMonth": "2026-07"
+    },
+    "roadLinks": {
+      "url": "https://portal.esrikr.com/arcgis/rest/services/Hosted/ITS_LINK_Data/FeatureServer/0",
+      "sourceRelease": "2025.1",
+      "layerName": "ITS_LINK_Data_Spring",
+      "linkCount": 629
+    }
+  },
+  "candidates": {
+    "2635010400": {
+      "residentialBuildingsWithin100Meters": 436,
+      "totalResidentialBuildings": 1621
+    },
+    "2635010500": {
+      "residentialBuildingsWithin100Meters": 394,
+      "totalResidentialBuildings": 1685
+    },
+    "2650010400": {
+      "residentialBuildingsWithin100Meters": 1092,
+      "totalResidentialBuildings": 4405
+    }
+  }
+}

@@ -1,0 +1,295 @@
+/*
+ * Streams Maru's greeting or a confirmation of the commute fields extracted by OpenAI.
+ */
+package com.housing.domain.recommendation.controller;
+
+import com.housing.domain.recommendation.service.MaruOpenAiClient;
+import com.housing.domain.recommendation.service.MaruOpenAiClient.CommuteInput;
+import java.io.IOException;
+import java.security.Principal;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import jakarta.annotation.PreDestroy;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+
+@RestController
+@RequestMapping("/api/maru/chat")
+public class MaruChatController {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(MaruChatController.class);
+    private static final Executor NEXT_FRAGMENT =
+            CompletableFuture.delayedExecutor(400, TimeUnit.MILLISECONDS);
+
+    private final AccountRequestLimit requestLimit = new AccountRequestLimit();
+    private final ThreadPoolExecutor commuteWorkers = new ThreadPoolExecutor(
+            0, 4, 60, TimeUnit.SECONDS, new SynchronousQueue<>());
+    private final MaruOpenAiClient openAi;
+
+    public MaruChatController(MaruOpenAiClient openAi) {
+        this.openAi = openAi;
+    }
+
+    @PreDestroy
+    void stopCommuteWorkers() {
+        commuteWorkers.shutdownNow();
+    }
+
+    @PostMapping(path = "/stream", consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public ResponseEntity<SseEmitter> stream(@Valid @RequestBody ChatRequest request, Principal principal)
+            throws IOException {
+        if (principal == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        long retryAfterSeconds = requestLimit.retryAfterSeconds(principal.getName());
+        if (retryAfterSeconds > 0) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .header(HttpHeaders.RETRY_AFTER, Long.toString(retryAfterSeconds))
+                    .build();
+        }
+
+        String message = request.message().strip();
+        if (Boolean.TRUE.equals(request.explainRecommendation())) {
+            return streamReply(emitter -> sendRecommendationExplanation(emitter, message));
+        }
+        if (message.length() > 140) {
+            return ResponseEntity.badRequest().build();
+        }
+        if (Boolean.TRUE.equals(request.walkingLimit())) {
+            return streamReply(emitter -> sendWalkingReply(emitter, message));
+        }
+        return "시작하기".equals(message) ? greeting()
+                : streamReply(emitter -> sendCommuteReply(emitter, message));
+    }
+
+    private ResponseEntity<SseEmitter> greeting() throws IOException {
+        SseEmitter emitter = new SseEmitter(5_000L);
+        AtomicBoolean closed = new AtomicBoolean();
+        emitter.onCompletion(() -> closed.set(true));
+        emitter.onError(error -> closed.set(true));
+        emitter.onTimeout(() -> {
+            closed.set(true);
+            emitter.complete();
+        });
+
+        sendText(emitter, "안녕하세요, 마루예요! ");
+        NEXT_FRAGMENT.execute(() -> finishPreview(emitter, closed));
+        return ResponseEntity.ok().contentType(MediaType.TEXT_EVENT_STREAM).body(emitter);
+    }
+
+    private ResponseEntity<SseEmitter> streamReply(java.util.function.Consumer<SseEmitter> sendReply) throws IOException {
+        SseEmitter emitter = new SseEmitter(15_000L);
+        FutureTask<Void> work = new FutureTask<>(() -> {
+            sendReply.accept(emitter);
+            return null;
+        });
+        emitter.onCompletion(() -> work.cancel(true));
+        emitter.onError(error -> work.cancel(true));
+        emitter.onTimeout(() -> {
+            work.cancel(true);
+            emitter.complete();
+        });
+
+        emitter.send(SseEmitter.event().comment("working"));
+        try {
+            commuteWorkers.execute(work);
+        } catch (RejectedExecutionException busy) {
+            work.cancel(false);
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .header(HttpHeaders.RETRY_AFTER, "1")
+                    .build();
+        }
+        return ResponseEntity.ok().contentType(MediaType.TEXT_EVENT_STREAM).body(emitter);
+    }
+
+    private void sendRecommendationExplanation(SseEmitter emitter, String facts) {
+        try {
+            Optional<String> explanation = openAi.explainRecommendation(facts);
+            if (explanation.isPresent() && !Thread.currentThread().isInterrupted()) {
+                sendText(emitter, explanation.get());
+            }
+            finishStream(emitter);
+        } catch (IOException | IllegalStateException | IllegalArgumentException error) {
+            LOGGER.warn("Maru explanation stream ended ({})", error.getClass().getSimpleName());
+            emitter.complete();
+        }
+    }
+
+    private void sendWalkingReply(SseEmitter emitter, String message) {
+        Optional<Integer> minutes;
+        try {
+            minutes = openAi.interpretWalkingLimit(message);
+        } catch (IllegalStateException | IllegalArgumentException unavailable) {
+            LOGGER.warn("Maru walking interpretation failed ({})", unavailable.getClass().getSimpleName());
+            minutes = Optional.empty();
+        }
+        if (Thread.currentThread().isInterrupted()) {
+            return;
+        }
+        try {
+            sendText(emitter, minutes.map(value -> "걸어서 " + value + "분 안이면 괜찮으신 거죠?")
+                    .orElse("원하는 도보 시간을 다시 알려주세요. 예를 들어, 도보 10분 이내라고 적어주세요."));
+            if (minutes.isPresent()) {
+                emitter.send(SseEmitter.event().name("walking").data(Map.of("minutes", minutes.get())));
+            }
+            finishStream(emitter);
+        } catch (IOException | IllegalStateException disconnected) {
+            emitter.complete();
+        }
+    }
+
+    private void sendCommuteReply(SseEmitter emitter, String message) {
+        Optional<CommuteInput> commute;
+        String reply;
+        try {
+            commute = openAi.interpretCommute(message);
+            reply = commute.map(MaruChatController::confirmation)
+                    .orElse("교통수단과 편도 시간을 다시 알려주세요. 예를 들어, 버스로 40분까지 괜찮아요.");
+        } catch (IllegalStateException | IllegalArgumentException unavailable) {
+            if (Thread.currentThread().isInterrupted()) {
+                return;
+            }
+            LOGGER.warn("Maru commute interpretation failed ({})", unavailable.getClass().getSimpleName());
+            commute = Optional.empty();
+            reply = "지금은 답변을 해석하기 어려워요. 잠시 후 다시 시도하거나 교통수단과 시간을 직접 골라주세요.";
+        }
+
+        if (Thread.currentThread().isInterrupted()) {
+            return;
+        }
+        try {
+            sendText(emitter, reply);
+            if (commute.isPresent()) {
+                emitter.send(SseEmitter.event().name("commute")
+                        .data(commute.get(), MediaType.APPLICATION_JSON));
+            }
+            finishStream(emitter);
+        } catch (IOException | IllegalStateException disconnected) {
+            // The servlet container handles the failed or closed connection.
+        }
+    }
+
+    private static String confirmation(CommuteInput input) {
+        String transport = input.transportMode() == null ? "" : switch (input.transportMode()) {
+            case CAR -> "자차로";
+            case BUS_ONLY -> "버스로";
+            case SUBWAY_ONLY -> "지하철로";
+            case TRANSIT -> "대중교통으로";
+        };
+        Integer minutes = input.maxCommuteMinutes();
+        if (transport.isEmpty()) {
+            return "편도 " + minutes + "분까지 괜찮으시군요. 어떤 교통수단을 이용하시나요?";
+        }
+        if (minutes == null) {
+            return transport + " 출근하시는군요. 편도 몇 분까지 괜찮으세요?";
+        }
+        return transport + " 편도 " + minutes + "분까지 괜찮으신 거죠?";
+    }
+
+    @ExceptionHandler({MethodArgumentNotValidException.class, HttpMessageNotReadableException.class})
+    public ResponseEntity<Void> invalidRequest(Exception error) {
+        LOGGER.warn("Maru chat request rejected ({})", error.getClass().getSimpleName());
+        return ResponseEntity.badRequest().build();
+    }
+
+    private static void finishPreview(SseEmitter emitter, AtomicBoolean closed) {
+        if (closed.get()) {
+            return;
+        }
+
+        try {
+            sendText(emitter, "어디로 이사하시나요?");
+            finishStream(emitter);
+        } catch (IOException | IllegalStateException disconnected) {
+            // The servlet container handles the failed or closed connection.
+            closed.set(true);
+        }
+    }
+
+    private static void finishStream(SseEmitter emitter) throws IOException {
+        emitter.send(SseEmitter.event().name("done").data("{}", MediaType.APPLICATION_JSON));
+        emitter.complete();
+    }
+
+    private static void sendText(SseEmitter emitter, String text) throws IOException {
+        emitter.send(SseEmitter.event().name("message")
+                .data(Map.of("text", text), MediaType.APPLICATION_JSON));
+    }
+
+    // This limit is local to one backend instance.
+    private static final class AccountRequestLimit {
+        private static final int MAX_REQUESTS = 10;
+        private static final int MAX_TRACKED_ACCOUNTS = 10_000;
+        private static final long WINDOW_NANOS = TimeUnit.MINUTES.toNanos(1);
+        private static final long SECOND_NANOS = TimeUnit.SECONDS.toNanos(1);
+
+        private final Map<String, RequestWindow> windows = new HashMap<>();
+        private long lastCleanup = System.nanoTime();
+
+        private synchronized long retryAfterSeconds(String account) {
+            long now = System.nanoTime();
+            if (now - lastCleanup >= WINDOW_NANOS) {
+                windows.values().removeIf(window -> now - window.startedAt >= WINDOW_NANOS);
+                lastCleanup = now;
+            }
+
+            RequestWindow window = windows.get(account);
+            if (window == null || now - window.startedAt >= WINDOW_NANOS) {
+                if (window == null && windows.size() >= MAX_TRACKED_ACCOUNTS) {
+                    return TimeUnit.NANOSECONDS.toSeconds(WINDOW_NANOS);
+                }
+                windows.put(account, new RequestWindow(now));
+                return 0;
+            }
+
+            if (window.acceptedRequests >= MAX_REQUESTS) {
+                long remaining = WINDOW_NANOS - (now - window.startedAt);
+                return (remaining + SECOND_NANOS - 1) / SECOND_NANOS;
+            }
+            window.acceptedRequests++;
+            return 0;
+        }
+
+        private static final class RequestWindow {
+            private final long startedAt;
+            private int acceptedRequests = 1;
+
+            private RequestWindow(long startedAt) {
+                this.startedAt = startedAt;
+            }
+        }
+    }
+
+    public record ChatRequest(@NotBlank @Size(max = 480) String message, Boolean walkingLimit,
+                              Boolean explainRecommendation) {
+        public ChatRequest(String message) {
+            this(message, null, null);
+        }
+    }
+}

@@ -41,7 +41,7 @@ function FeatureIcon({ type }) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M8 3v4M16 3v4M4 10h16M8.5 15l2.1 2.1 4.5-4.5" /></svg>;
 }
 
-function LandingPage({ onStartJourney, onStartAnalysis, onNavigate, onOpenRegionSearch }) {
+function LandingPage({ onStartAnalysis, onNavigate, onOpenRegionSearch }) {
   const guideSteps = ["조건 입력", "매물 추천", "매물 비교", "계약 점검"];
   // AI 추천 카드와 지역별 시세가 같은 추천 결과를 쓴다.
   const recommendations = useRegionRecommendations();
@@ -92,17 +92,14 @@ function LandingPage({ onStartJourney, onStartAnalysis, onNavigate, onOpenRegion
           <h1>살 동네를 찾는 날부터,<br /><b>새집에 들어가는 날까지.</b></h1>
           <p className="desc">마루와 통근·예산에 맞는 동네를 찾고, 관심 매물 비교부터 계약·보증 확인, 청년 주거지원과 입주 준비까지 한곳에서 이어가세요.</p>
           <div className="hero-actions">
-            <button className="start" type="button" onClick={onStartJourney}>이사 여정 시작하기</button>
+            <button className="start" type="button" onClick={onStartAnalysis}>이사 여정 시작하기</button>
           </div>
         </div>
         <div className="landing-maru">
           <img src={maruImage} alt="지도를 들고 안내하는 마루" />
           <div className="landing-maru-card">
             <h2>마루의 AI 맞춤 분석</h2>
-            <p>근무지와 원하는 조건을 알려주면, 살펴볼 동네를 지도에서 함께 찾아요.</p>
-            <div className="hero-actions">
-              <button className="outline" type="button" onClick={onStartAnalysis}>AI 맞춤 분석 시작하기</button>
-            </div>
+            <p>통근과 집 조건에 맞는 동네를 찾고, 공원·편의시설 같은 생활환경 선호까지 반영해 추천해요.</p>
           </div>
         </div>
       </div>
