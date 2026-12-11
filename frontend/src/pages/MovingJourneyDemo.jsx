@@ -174,7 +174,7 @@ export function DemoContract({ home }) {
     <>
       <section className="journey-contract-upload" aria-labelledby="demo-ocr-title" aria-busy={busy}>
         {!preview ? <>
-          <span className="journey-upload-icon" aria-hidden="true">↑</span>
+          <span className="journey-upload-icon" aria-hidden="true">+</span>
           <h2 id="demo-ocr-title">계약서 이미지 올리기</h2>
           <p>{record ? "선택한 집의 발표용 PNG를 올리거나 바로 불러오세요." : "발표용 계약서는 우동의 A·B 매물을 선택하면 사용할 수 있어요."}</p>
         </> : <figure className="journey-demo-original">
@@ -229,7 +229,7 @@ export function DemoMoving({ moving, onChange, quoteLink }) {
   return (
     <section className="journey-demo-section" aria-labelledby="demo-moving-title">
       <h2 id="demo-moving-title">거리로 이사비 가늠하기</h2>
-      <p className="journey-meta">서울 봉천동 → 부산 우동 · 1톤 소형 이사 예시</p>
+      <p className="journey-meta">서울 봉천동에서 부산 우동까지 · 1톤 소형 이사 예시</p>
       <div className="journey-fields journey-moving-fields">
         <label>이사 거리 (km)<input type="number" min="0" max="800" step="1" value={distance}
           onChange={event => { const value = event.target.value; if (!value || (+value >= 0 && +value <= 800)) { setShowRequest(false); onChange({ distance: value, vendorId: null }); } }} /></label>

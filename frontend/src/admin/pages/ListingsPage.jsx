@@ -33,7 +33,7 @@ export default function ListingsPage() {
 
   return (
     <div className="admin-listings">
-      {selected && <button className="admin-back-button" type="button" onClick={() => setSelectedId(null)}>← 매물 목록</button>}
+      {selected && <button className="admin-back-button" type="button" onClick={() => setSelectedId(null)}>매물 목록</button>}
       <p className="admin-notice">예시 매물 · 변경 사항은 새로고침하면 초기화되며 실제 저장되지 않습니다.</p>
       {!selected ? <>
       <div className="admin-member-filters">

@@ -61,7 +61,7 @@ export default function JourneyDocumentUpload({ home, documentNames, onUploaded 
   if (!home) {
     return (
       <section className="journey-contract-upload">
-        <span className="journey-upload-icon" aria-hidden="true">↑</span>
+        <span className="journey-upload-icon" aria-hidden="true">+</span>
         <h2>계약서와 서류 올리기</h2>
         <p>집 비교하기에서 매물을 선택하면 그 집의 계약서와 서류를 여기서 바로 올릴 수 있어요.</p>
       </section>
@@ -72,7 +72,7 @@ export default function JourneyDocumentUpload({ home, documentNames, onUploaded 
   const hasLease = files.some(file => file.documentName === LEASE || !file.documentName);
   return (
     <section className="journey-contract-upload" data-has-files={files.length > 0} aria-labelledby="journey-upload-title">
-      <span className="journey-upload-icon" aria-hidden="true">↑</span>
+      <span className="journey-upload-icon" aria-hidden="true">+</span>
       <h2 id="journey-upload-title">계약서와 서류 올리기</h2>
       <p>파일 이름으로 서류 종류를 알아보고 오른쪽 준비 서류에 체크해요.</p>
       <input ref={fileInput} type="file" hidden multiple accept={UPLOAD_ACCEPT} aria-label="서류 파일 선택" aria-describedby="journey-upload-notice" onChange={addFiles} />

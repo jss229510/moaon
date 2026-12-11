@@ -20,7 +20,7 @@ function Header({ activeStep, onNavigate, onNotify, onOpenJourney, user, onLogou
 
   return (
     <header className="header">
-      <button className="logo" onClick={() => onNavigate("landing")}>LOGO</button>
+      <button className="logo" onClick={() => onNavigate("landing")}>MOA:ON</button>
       {onOpenJourney && (
         <button
           className="header-journey-link"

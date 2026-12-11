@@ -233,7 +233,7 @@ function AuthPage({ mode, onModeChange, onComplete }) {
             className="auth-v2-card"
             onSubmit={handleLogin}
           >
-            <strong className="auth-v2-logo">LOGO</strong>
+            <strong className="auth-v2-logo">MOA:ON</strong>
             <h2>로그인</h2>
             <label className="auth-v2-field">
               사용자 ID
@@ -276,7 +276,7 @@ function AuthPage({ mode, onModeChange, onComplete }) {
             className="auth-v2-card"
             onSubmit={handleSignup}
           >
-            <strong className="auth-v2-logo">LOGO</strong>
+            <strong className="auth-v2-logo">MOA:ON</strong>
             <h2>회원가입</h2>
             <div className="auth-v2-fields" style={{ gridTemplateColumns: "1fr" }}>
               <label className="auth-v2-field">

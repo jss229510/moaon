@@ -61,7 +61,7 @@ const legacyStepMap = {
 function getStoredStep() {
   const savedStep = window.sessionStorage.getItem("housingActiveStep");
   const migratedStep = legacyStepMap[savedStep] ?? savedStep;
-  return availableSteps.has(migratedStep) ? migratedStep : "landing";
+  return availableSteps.has(migratedStep) ? migratedStep : "login";
 }
 
 function getStoredProperty() {
@@ -78,13 +78,14 @@ function getNavigationEntry(state) {
 }
 
 function createInitialNavigation() {
-  const storedNavigation = getNavigationEntry(window.history.state);
+  const hasSession = Boolean(getCurrentUser());
+  const storedNavigation = hasSession ? getNavigationEntry(window.history.state) : null;
   if (storedNavigation) {
     const { mapSearchRegion, mapCompareRegions, ...navigation } = storedNavigation;
     return navigation;
   }
   return {
-    step: getStoredStep(),
+    step: hasSession ? getStoredStep() : "login",
     depth: 0,
     propertyId: getStoredProperty().id,
     journeyView: -1,

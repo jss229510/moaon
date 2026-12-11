@@ -15,7 +15,7 @@ function RecommendedRegions({ recommendations, onNavigate, onOpenRegionSearch })
         {personalized
           ? `내 기본 정보(희망 지역·근무지·예산·중요도) 기준 · ${roomType} ${dealType}`
           : "기본 정보를 입력하면 내 조건에 맞는 지역을 추천해 드려요."}
-        {!personalized && <button type="button" className="candidate-basis-link" onClick={() => onNavigate("onboarding")}>기본 정보 입력 →</button>}
+        {!personalized && <button type="button" className="candidate-basis-link" onClick={() => onNavigate("onboarding")}>기본 정보 입력</button>}
       </p>
       <ol className="area-list">
         {items.map(({ region, snapshot, score, reasons }, index) => (
@@ -90,14 +90,18 @@ function LandingPage({ onStartAnalysis, onNavigate, onOpenRegionSearch }) {
         <div className="hero-copy">
           <p className="eyebrow">이사 여정</p>
           <h1>살 동네를 찾는 날부터,<br /><b>새집에 들어가는 날까지.</b></h1>
-          <p className="desc">마루와 통근·예산에 맞는 동네를 찾고, 관심 매물 비교부터 계약·보증 확인, 청년 주거지원과 입주 준비까지 한곳에서 이어가세요.</p>
+          <p className="desc">원하는 집 조건·예산에 맞는 동네를 찾고, 관심 매물 비교부터 계약·보증금 확인,<br />청년 주거지원과 입주 준비까지 한곳에서 이어가세요.</p>
           <div className="hero-actions">
             <button className="start" type="button" onClick={onStartAnalysis}>이사 여정 시작하기</button>
           </div>
         </div>
         <div className="landing-maru">
-          <img src={maruImage} alt="지도를 들고 안내하는 마루" />
+          <span className="landing-maru-glow" aria-hidden="true" />
+          <span className="landing-maru-sparkle sparkle-one" aria-hidden="true">✦</span>
+          <span className="landing-maru-sparkle sparkle-two" aria-hidden="true">✧</span>
+          <img src={maruImage} alt="이사 여정을 안내하는 마루" />
           <div className="landing-maru-card">
+            <span className="landing-maru-card-icon" aria-hidden="true">✦</span>
             <h2>마루의 AI 맞춤 분석</h2>
             <p>통근과 집 조건에 맞는 동네를 찾고, 공원·편의시설 같은 생활환경 선호까지 반영해 추천해요.</p>
           </div>
@@ -107,10 +111,10 @@ function LandingPage({ onStartAnalysis, onNavigate, onOpenRegionSearch }) {
         <style>{`.policy-icon{display:grid;place-items:center;width:52px;height:52px;color:var(--color-primary-strong)}.policy-icon svg{width:42px;height:42px}`}</style>
         <div className="content-top">
           <section className="candidate-section">
-            <div className="candidate-heading"><h2>AI가 추천한 지역</h2><button className="candidate-shortcut" type="button" onClick={() => onNavigate("property-map-search")}>지도에서 보기</button></div>
+            <div className="candidate-heading"><div><small className="landing-section-kicker">내 조건을 바탕으로</small><h2>AI가 추천한 지역</h2></div><button className="candidate-shortcut" type="button" onClick={() => onNavigate("property-map-search")}>지도에서 보기</button></div>
             <RecommendedRegions recommendations={recommendations} onNavigate={onNavigate} onOpenRegionSearch={openRegion} />
           </section>
-          <section><div className="easy-title"><h2>AI가 이사 결정을 돕는 세 가지</h2></div><div className="easy-list"><div className="easy-item"><i className="easy-icon"><FeatureIcon type="environment" /></i><div><b>주변환경지수 분석</b><span>교통·치안·소음·날씨·편의시설을<br />점수로 비교해요.</span></div></div><div className="easy-item"><i className="easy-icon"><FeatureIcon type="contract" /></i><div><b>계약서 질문 생성</b><span>관리비 등 확인할 질문을<br />계약서 내용에 맞춰 만들어요.</span></div></div><div className="easy-item"><i className="easy-icon"><FeatureIcon type="move" /></i><div><b>입주 계획 정리</b><span>청년지원·필수 서류·입주일까지<br />해야 할 일을 정리해요.</span></div></div></div></section>
+          <section><div className="easy-title"><div><small className="landing-section-kicker">처음부터 입주까지</small><h2>AI가 이사 결정을 돕는 세 가지</h2></div></div><div className="easy-list"><div className="easy-item"><span className="easy-number">01</span><i className="easy-icon"><FeatureIcon type="environment" /></i><div><b>주변환경 분석</b><span>원하는 조건·위치·편의시설을<br />비교</span></div></div><div className="easy-item"><span className="easy-number">02</span><i className="easy-icon"><FeatureIcon type="contract" /></i><div><b>계약서 검토</b><span>놓친 조건은 없는지<br />안전하게 확인</span></div></div><div className="easy-item"><span className="easy-number">03</span><i className="easy-icon"><FeatureIcon type="move" /></i><div><b>입주 계획 정리</b><span>일정·비용·체크리스트로<br />한 번에 관리</span></div></div></div></section>
         </div>
         <MarketPriceSection onNavigate={onNavigate} recommendations={recommendations} />
         <section className="flow-row">
@@ -125,7 +129,75 @@ function LandingPage({ onStartAnalysis, onNavigate, onOpenRegionSearch }) {
         `}</style>
         <style>{`.guide-entry-card{display:flex;align-items:center;gap:26px;width:100%;height:166px;padding:25px 30px;border:1px solid var(--color-background);border-radius:13px;background:#fff;color:inherit;text-align:left;transition:border-color .2s ease,box-shadow .2s ease,background .2s ease}.guide-entry-card:hover{border-color:var(--color-primary);background:var(--color-surface);box-shadow:0 8px 22px rgb(var(--color-primary-rgb) / 0.071)}.guide-entry-icon{display:grid;place-items:center;flex:none;width:58px;height:58px;border-radius:50%;background:var(--color-surface-soft);color:var(--color-primary-strong)}.guide-entry-icon svg{width:28px;height:28px}.guide-entry-body{flex:1;min-width:0}.guide-entry-body>b{display:block;color:#18262b;font-size:21px;line-height:1.1;letter-spacing:-.5px}.guide-entry-body>span{display:block;margin-top:7px;font-size:11px;line-height:1.5;color:var(--color-text-muted)}.guide-entry-steps{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 0;padding:0;list-style:none}.guide-entry-steps li{display:flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;background:var(--color-surface-soft);color:var(--color-text-secondary);font-size:11px}.guide-entry-steps i{font-style:normal;font-weight:800;color:var(--color-primary-strong);font-size:10px}.guide-entry-arrow{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:50%;background:var(--color-surface-soft);color:var(--color-primary-strong);font-size:18px;transition:transform .2s ease,background .2s ease,color .2s ease}.guide-entry-card:hover .guide-entry-arrow{transform:translateX(3px);background:var(--color-primary-strong);color:#fff}.guide-entry-card:focus-visible{outline:2px solid var(--color-primary);outline-offset:2px}@media(max-width:760px){.guide-entry-card{height:auto;gap:16px;padding:20px}.guide-entry-icon{width:48px;height:48px}.guide-entry-body>b{font-size:18px}.guide-entry-arrow{display:none}}`}</style>
       </main>
-      <footer className="landing-footer"><strong>LOGO</strong><span>이용약관　 개인정보처리방침　 고객센터</span><span className="copyright">© 2026 LOGO. All rights reserved.</span></footer>
+      <style>{`
+        .housing-landing { color: #1c1e26; background: #fff; }
+        .landing-hero.landing-journey-hero {
+          min-height: clamp(580px, 48vw, 710px);
+          grid-template-columns: minmax(0, 1.35fr) minmax(300px, .8fr);
+          gap: clamp(35px, 7vw, 130px);
+          padding: 65px clamp(32px, 7vw, 190px);
+          background: radial-gradient(circle at 98% 0, #c6d9ff 0, #e2edff 22%, transparent 49%),
+            radial-gradient(circle at 55% 60%, #eaf2ff 0, transparent 55%), #f8faff;
+        }
+        .landing-journey-hero .hero-copy .eyebrow { display: inline-block; padding: 6px 13px; border-radius: 999px; background: #e9edff; color: #304bd0; }
+        .landing-journey-hero .hero-copy h1 { font-size: clamp(48px, 4.2vw, 76px); line-height: 1.18; letter-spacing: -.055em; }
+        .landing-journey-hero .hero-copy h1 b { color: #304bc6; }
+        .landing-journey-hero .hero-copy .desc { max-width: 720px; margin: 30px 0 28px; color: #646874; font-size: clamp(15px, 1.05vw, 18px); line-height: 1.75; }
+        .landing-journey-hero .hero-actions .start { min-height: 56px; padding: 0 31px; background: #304bc6; border-color: #304bc6; box-shadow: 0 10px 24px #304bc62a; }
+        .landing-maru { gap: 18px; }
+        .landing-maru img { width: min(100%, 340px); height: clamp(230px, 26vw, 365px); }
+        .landing-maru-card { width: min(100%, 450px); padding: 25px 28px; border-color: #c5c9f0; }
+        .landing-maru-card h2 { font-size: clamp(20px, 1.4vw, 27px); }
+        .landing-maru-card p { margin: 8px 0 0; font-size: 15px; }
+        .landing-content { padding: 44px clamp(32px, 7vw, 190px) 35px; }
+        .content-top { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(36px, 4vw, 80px); }
+        .landing-content h2 { font-size: clamp(20px, 1.35vw, 25px); }
+        .candidate-section .area-card { min-height: 135px; padding: 18px 20px; border: 1px solid #e3e5ee; border-radius: 16px; box-shadow: 0 8px 22px #172b4d0a; }
+        .candidate-section ol.area-list > li:first-child .area-card { border: 2px solid #385adf; }
+        .area-card .area-rank { font-size: 14px; }
+        .candidate-section .area-card b { font-size: 17px; }
+        .area-card .area-price { font-size: 14px; }
+        .easy-list { gap: 14px; }
+        .easy-item { position: relative; display: flex; flex-direction: column; justify-content: center; min-height: 180px; padding: 20px 16px; border: 1px solid #e3e5ee; border-radius: 20px; background: #fff; box-shadow: 0 10px 24px #172b4d0a; text-align: center; }
+        .easy-number { position: absolute; top: 17px; left: 18px; color: #304bc6; font-size: 17px; font-weight: 800; }
+        .easy-icon { width: 68px; height: 68px; margin: 0 auto 6px; color: #3064d2; }
+        .easy-icon svg { width: 36px; height: 36px; }
+        .easy-item b { font-size: 17px; }
+        .easy-item span:not(.easy-number) { font-size: 13px; line-height: 1.5; }
+        .landing-hero.landing-journey-hero::before { content: ""; position: absolute; top: -270px; right: -105px; width: 650px; height: 650px; border: 1px solid #8bb0f94d; border-radius: 50%; box-shadow: 0 0 0 65px #8bb0f910, 0 0 0 130px #8bb0f90c; pointer-events: none; }
+        .landing-maru { position: relative; isolation: isolate; }
+        .landing-maru-glow { position: absolute; z-index: -1; top: 6%; left: 50%; width: min(82%, 360px); aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(circle, #9fc4ff70, #b4d0fa30 60%, transparent 72%); }
+        .landing-maru-sparkle { position: absolute; z-index: 2; color: #79a0f2; font-size: 27px; }
+        .landing-maru-sparkle.sparkle-one { top: 16%; left: 16%; }
+        .landing-maru-sparkle.sparkle-two { top: 28%; right: 12%; }
+        .landing-maru-card { position: relative; padding-left: 72px; background: #ffffffee; box-shadow: 0 16px 34px #34528a1a; }
+        .landing-maru-card-icon { position: absolute; top: 26px; left: 25px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: #eaf1ff; color: #3268d8; font-size: 20px; }
+        .landing-section-kicker { display: block; margin-bottom: 4px; color: #5079ce; font-size: 12px; font-weight: 800; letter-spacing: .04em; }
+        .candidate-section .area-card { transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease; }
+        .candidate-section .area-card:hover { transform: translateY(-3px); border-color: #91aff0; box-shadow: 0 14px 28px #3053991a; }
+        .easy-item { transition: transform .2s ease, box-shadow .2s ease; }
+        .easy-item:hover { transform: translateY(-3px); box-shadow: 0 16px 30px #3053991a; }
+        .easy-icon { position: relative; }
+        .easy-icon::before { content: ""; position: absolute; inset: -7px; border: 1px solid #bcd0fa; border-radius: 50%; }
+        .housing-landing .flow-step::after { content: none; }
+        @media (prefers-reduced-motion: reduce) { .candidate-section .area-card, .easy-item { transition: none; } }
+        @media (max-width: 900px) {
+          .landing-hero.landing-journey-hero { grid-template-columns: 1fr; min-height: auto; gap: 22px; padding: 48px 28px; }
+          .landing-maru { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-self: auto; }
+          .landing-maru img { height: 240px; }
+          .content-top { grid-template-columns: 1fr; gap: 38px; }
+        }
+        @media (max-width: 600px) {
+          .landing-journey-hero .hero-copy h1 { font-size: clamp(36px, 9vw, 48px); }
+          .landing-journey-hero .hero-copy .desc br { display: none; }
+          .landing-maru { grid-template-columns: 1fr; }
+          .landing-maru img { height: 220px; }
+          .landing-content { padding: 28px 20px; }
+          .easy-list { grid-template-columns: 1fr; }
+          .easy-item { min-height: 155px; }
+        }
+      `}</style>
+      <footer className="landing-footer"><strong>MOA:ON</strong><span>이용약관　 개인정보처리방침　 고객센터</span><span className="copyright">© 2026 MOA:ON. All rights reserved.</span></footer>
     </section>
   );
 }

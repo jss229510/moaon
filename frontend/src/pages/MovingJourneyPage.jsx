@@ -220,7 +220,7 @@ export default function MovingJourneyPage({
     : stageTasks[firstOpen].find(task => !checked.includes(task));
   const movingQuoteLink = view === 4 && (
     <div className="journey-actions">
-      <a href={movingQuoteUrl} target="_blank" rel="noopener noreferrer">미소에서 이사 견적 비교하기 ↗</a>
+      <a href={movingQuoteUrl} target="_blank" rel="noopener noreferrer">미소에서 이사 견적 비교하기</a>
     </div>
   );
   const openItems = [

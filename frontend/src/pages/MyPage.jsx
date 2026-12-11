@@ -124,7 +124,7 @@ function routeSummary(market, fromId, toId) {
   if (!from || !to) return null;
   const signed = (value, format) => `${value > 0 ? "+" : value < 0 ? "-" : "±"}${format(Math.abs(value))}원`;
   return {
-    label: `${from.label} → ${to.label}`,
+    label: `${from.label}에서 ${to.label}까지`,
     rent: from.snapshot.rent === null ? null : signed(to.snapshot.rent - from.snapshot.rent, (value) => `${value}만`),
     deposit: signed(to.snapshot.deposit - from.snapshot.deposit, formatDeposit),
   };
@@ -272,7 +272,7 @@ function Dashboard({ onNavigate, onOpenTab, onCompareRegions, onOpenRegionSearch
             target="_blank"
             rel="noreferrer"
           >
-            자세히 보기 →
+            자세히 보기
           </a>
         </section>
       )}
@@ -299,7 +299,6 @@ function Dashboard({ onNavigate, onOpenTab, onCompareRegions, onOpenRegionSearch
                 </i>
               )}
             </span>
-            <i>›</i>
           </button>
         ))}
       </section>
@@ -413,7 +412,7 @@ function Dashboard({ onNavigate, onOpenTab, onCompareRegions, onOpenRegionSearch
                       className="dashboard-detail"
                       onClick={() => onOpenRegionSearch(region.name)}
                     >
-                      상세 →
+                      상세
                     </button>
                   </td>
                 </tr>
@@ -433,7 +432,7 @@ function Dashboard({ onNavigate, onOpenTab, onCompareRegions, onOpenRegionSearch
             disabled={selected.length < 2}
             onClick={() => onCompareRegions(recentRegions.filter((region) => selected.includes(region.id)).map((region) => region.name))}
           >
-            선택한 {selected.length}곳 비교 →
+            선택한 {selected.length}곳 비교
           </button>
         </div>
         <p className="dashboard-note">
@@ -446,7 +445,7 @@ function Dashboard({ onNavigate, onOpenTab, onCompareRegions, onOpenRegionSearch
           <h3>이사 경로 요약</h3>
           <div className="dashboard-route">
             <div>
-              <span>{route?.label ?? "대전 유성구 → 충남 아산시"}</span>
+              <span>{route?.label ?? "대전 유성구에서 충남 아산시까지"}</span>
               <b>{route ? (route.rent ? `월세 ${route.rent}` : "전세 기준") : "-"}</b>
             </div>
             <div>
@@ -463,7 +462,7 @@ function Dashboard({ onNavigate, onOpenTab, onCompareRegions, onOpenRegionSearch
             target="_blank"
             rel="noreferrer"
           >
-            매물 비교에서 자세히 보기 →
+            매물 비교에서 자세히 보기
           </a>
         </article>
         <article className="dashboard-bottom-card">
@@ -482,7 +481,7 @@ function Dashboard({ onNavigate, onOpenTab, onCompareRegions, onOpenRegionSearch
             </li>
           </ul>
           <button type="button" onClick={() => onOpenTab("checklist")}>
-            체크리스트 열기 →
+            체크리스트 열기
           </button>
         </article>
         <article className="dashboard-bottom-card">
@@ -502,7 +501,7 @@ function Dashboard({ onNavigate, onOpenTab, onCompareRegions, onOpenRegionSearch
             </li>
           </ul>
           <button type="button" onClick={() => onOpenTab("history")}>
-            모두 보기 →
+            모두 보기
           </button>
         </article>
       </section>
@@ -605,7 +604,7 @@ function FavoriteRegions({ onNavigate }) {
           <p>저장한 지역의 월세 시세(홈 시세 카드와 같은 기준)와 메모를 확인하세요.</p>
         </div>
         <a href="/regions" target="_blank" rel="noreferrer">
-          지역 추가 →
+          지역 추가
         </a>
       </header>
       <div className="favorite-toolbar">
@@ -652,7 +651,7 @@ function FavoriteRegions({ onNavigate }) {
             )
           }
         >
-          선택 지역 비교 →
+          선택 지역 비교
         </button>
       </div>
       {notice && <p className="favorite-notice">{notice}</p>}
@@ -743,7 +742,7 @@ function FavoriteRegions({ onNavigate }) {
                       target="_blank"
                       rel="noreferrer"
                     >
-                      상세 →
+                      상세
                     </a>
                   </td>
                 </tr>
@@ -850,7 +849,7 @@ function FavoriteRegionCard({
       <footer>
         <small>추가일 {region.addedAt}</small>
         <a href={links.region(region.marketId ?? region.id)} target="_blank" rel="noreferrer">
-          상세 →
+          상세
         </a>
       </footer>
     </article>
@@ -1043,7 +1042,7 @@ function LegacyCompareHistory({ onNavigate }) {
                 target="_blank"
                 rel="noreferrer"
               >
-                다시 보기 →
+                다시 보기
               </a>
             </div>
             <div className="compare-history-actions">
@@ -1365,7 +1364,7 @@ function ConditionsDashboard({ conditions, userProfile, onEdit, onNavigate }) {
         type="button"
         onClick={() => onNavigate("property-map-search")}
       >
-        상세 매물 조건에서 이어서 설정하기 →
+        상세 매물 조건에서 이어서 설정하기
       </button>
     </section>
   );

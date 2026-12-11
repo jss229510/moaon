@@ -334,7 +334,7 @@ function MarketPriceSection({ onNavigate, recommendations }) {
             표시 중인 {cards.length}개 지역 중 1년간 {roomType} {dealType} 중위값이 {insight.change > 0 ? "가장 많이 오른" : "가장 적게 내린"} 곳은{" "}
             <b>{insight.label}</b>(<em className={insight.change > 0 ? "up" : "down"}>{insight.change > 0 ? "▲" : "▼"} {Math.abs(insight.change).toFixed(1)}%</em>)예요.
           </p>
-          <button type="button" className="market-insight-link" onClick={() => onNavigate("custom-analysis")}>자세히 보기 →</button>
+          <button type="button" className="market-insight-link" onClick={() => onNavigate("custom-analysis")}>자세히 보기</button>
         </div>
       )}
 

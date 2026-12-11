@@ -27,7 +27,7 @@ export default function ReviewsPage() {
     <div className="admin-tabs" role="tablist" aria-label="심사 유형">
       {["매물 정보", "입주 자격"].map((item) => <button key={item} type="button" role="tab" aria-selected={tab === item} onClick={() => { setTab(item); setSelectedId(null); }}>{item} 검증</button>)}
     </div>
-    {selected && <button className="admin-back-button" type="button" onClick={() => setSelectedId(null)}>← 심사 목록</button>}
+    {selected && <button className="admin-back-button" type="button" onClick={() => setSelectedId(null)}>심사 목록</button>}
     {!selected ? <section className="admin-card admin-audit-card"><h2>{tab} 검증 목록</h2><div className="admin-table-wrap"><table>
         <thead><tr><th>심사 ID</th><th>대상</th><th>상태</th></tr></thead>
         <tbody>{visible.map((item) => <tr key={item.id} className={selectedId === item.id ? "is-selected" : ""}>

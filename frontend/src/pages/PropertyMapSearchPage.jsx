@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { FiCrosshair, FiMapPin, FiSearch, FiX } from "react-icons/fi";
 import { MdAccountBalance, MdDirectionsCar, MdDirectionsWalk, MdExpandMore, MdFitnessCenter, MdLocalGroceryStore, MdLocalHospital, MdLocalLaundryService, MdPark, MdSchool, MdShoppingBag, MdStore, MdSubway } from "react-icons/md";
 import PropertyPinMap from "../components/PropertyPinMap";
-import { MAX_COMPARE, formatManwon, generateListings, getFallbackLocation } from "../data/mapListingData";
+import { MAX_COMPARE, distanceMeters, formatManwon, generateListings, getFallbackLocation } from "../data/mapListingData";
 import { cities, noPreference } from "../data/maruRecommendation";
 import { findRegionLabel } from "../utils/kakaoRegion";
 import { loadKakaoMaps } from "../utils/loadKakaoMaps";
@@ -198,6 +198,9 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
   const handledSearchRegionRef = useRef("");
   const [autoComparePending, setAutoComparePending] = useState(false);
   const [listings, setListings] = useState([]);
+  const [filters, setFilters] = useState({ radius: 1000, lease: "전체", roomType: "전체", maxDeposit: 30000, maxRent: 100 });
+  const [appliedFilters, setAppliedFilters] = useState(filters);
+  const [showMoreFilters, setShowMoreFilters] = useState(true);
 
   useEffect(() => () => window.clearTimeout(noticeTimerRef.current), []);
 
@@ -346,7 +349,17 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
 
   const maruSearch = location?.maruSearch;
   const selectedIds = useMemo(() => selected.map((item) => item.id), [selected]);
-  const pins = useMemo(() => [...listings, ...selected.filter((item) => !listings.some((listing) => listing.id === item.id))], [listings, selected]);
+  const visibleListings = useMemo(() => listings.filter((item) => {
+    const lease = item.lease ?? (item.rent === 0 ? "전세" : "월세");
+    const roomType = item.roomType === "오피스텔" ? "오피스텔" : item.roomType;
+    return (appliedFilters.lease === "전체" || lease === appliedFilters.lease)
+      && (appliedFilters.roomType === "전체" || roomType === appliedFilters.roomType
+        || (appliedFilters.roomType === "원룸·투룸" && ["원룸", "투룸"].includes(roomType)))
+      && item.deposit <= appliedFilters.maxDeposit
+      && item.rent <= appliedFilters.maxRent
+      && (!location || distanceMeters(location, item) <= appliedFilters.radius);
+  }), [listings, appliedFilters, location]);
+  const pins = useMemo(() => [...visibleListings, ...selected.filter((item) => !visibleListings.some((listing) => listing.id === item.id))], [visibleListings, selected]);
   const activeListing = selected.find((item) => item.id === activeId) ?? null;
   const activeFacilities = activeListing && facilitiesById[activeListing.id]?.status === "done"
     ? facilitiesById[activeListing.id].items.filter((facility) => visibleFacilityTypes.some((type) => type.key === facility.key))
@@ -490,6 +503,13 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
 
   const orderOf = (id) => selectedIds.indexOf(id) + 1;
   const areaLabel = listings[0]?.location ?? query;
+  const updateFilter = (key, value) => setFilters((current) => ({ ...current, [key]: value }));
+  const applyFilters = () => setAppliedFilters({ ...filters });
+  const resetFilters = () => {
+    const defaults = { radius: 1000, lease: "전체", roomType: "전체", maxDeposit: 30000, maxRent: 100 };
+    setFilters(defaults);
+    setAppliedFilters(defaults);
+  };
 
   return (
     <section className="map-search-page">
@@ -497,18 +517,26 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
         <div>
           <p className="map-search-eyebrow">매물 검색</p>
           <h1>지도에서 매물을 고르고<br />바로 비교해 보세요.</h1>
-          <p className="map-search-desc">지역명, 역, 회사·학교 위치로 검색한 뒤 지도의 매물 핀을 눌러 보세요. 주변 주요시설까지의 거리와 이동 시간을 확인하고, 여러 지역에서 고른 매물도 최대 {MAX_COMPARE}개까지 한 번에 비교할 수 있어요.</p>
+          <p className="map-search-desc">지도에서 원하는 지역과 매물을 선택하고, 한눈에 비교해 보세요.<br />복잡한 부동산 정보를 쉽고 빠르게 확인할 수 있습니다.</p>
         </div>
-        <form className="map-search-form" onSubmit={(event) => { event.preventDefault(); runSearch(searchText); }}>
-          <FiSearch aria-hidden="true" />
-          <input value={searchText} onChange={(event) => setSearchText(event.target.value)} aria-label="지역 검색" placeholder="예) 서울 종로구" />
-          <button type="submit">검색</button>
-        </form>
+        <div className="map-search-steps"><span><i>1</i> 주소 검색</span><span><i>2</i> 지도에서 매물 선택</span><span><i>3</i> 최대 3개 비교</span></div>
       </header>
+      <form className="map-search-form" onSubmit={(event) => { event.preventDefault(); runSearch(searchText); }}>
+          <FiSearch aria-hidden="true" />
+          <input value={searchText} onChange={(event) => setSearchText(event.target.value)} aria-label="지역 검색" placeholder="예) 서울 종로구, 성수역, 한남동" />
+          <button type="submit">검색</button>
+      </form>
       {journeyImport && <JourneyImportBar journeyImport={journeyImport} selected={selected} facilitiesById={facilitiesById}
         onImport={onImportToJourney} onCancel={onCancelJourneyImport} />}
 
-      <div className="map-search-chips" aria-label="생활권 시설 선택">
+      <div className="map-search-chips" aria-label="빠른 필터">
+        <span>필터</span>
+        <button type="button" onClick={() => updateFilter("roomType", filters.roomType === "원룸·투룸" ? "전체" : "원룸·투룸")} className={filters.roomType === "원룸·투룸" ? "active" : ""}>원룸·투룸</button>
+        <button type="button" onClick={() => updateFilter("lease", filters.lease === "전세" ? "전체" : "전세")} className={filters.lease === "전세" ? "active" : ""}>전세</button>
+        <button type="button" onClick={() => updateFilter("lease", filters.lease === "월세" ? "전체" : "월세")} className={filters.lease === "월세" ? "active" : ""}>월세</button>
+        <button type="button" onClick={() => setShowMoreFilters((value) => !value)} aria-expanded={showMoreFilters}>{showMoreFilters ? "세권 접기" : "세권 보기"}</button>
+      </div>
+      {showMoreFilters && <div className="map-search-extra-filters" aria-label="생활권 시설 선택">
         {LIFESTYLE_FACILITY_TYPES.map((type) => {
           const Icon = facilityIcons[type.key];
           return (
@@ -517,16 +545,22 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
             </button>
           );
         })}
-      </div>
+      </div>}
 
       <div className="map-search-layout">
         <aside className="map-search-panel">
+          <div className="map-filter-head"><h2>검색 조건</h2><button type="button" onClick={resetFilters}>초기화</button></div>
+          <div className="map-filter-group"><b>기준 주소</b><div className="map-filter-address"><FiMapPin aria-hidden="true" /><span>{location?.address ?? areaLabel}</span><button type="button" onClick={() => document.querySelector('.map-search-form input')?.focus()}>변경</button></div></div>
+          <div className="map-filter-group"><b>검색 반경</b><div className="map-filter-options">{[500, 1000, 3000].map((radius) => <button type="button" key={radius} className={filters.radius === radius ? "active" : ""} onClick={() => updateFilter("radius", radius)}>{radius < 1000 ? `${radius}m` : `${radius / 1000}km`}</button>)}</div></div>
+          <div className="map-filter-group"><b>거래 유형</b><div className="map-filter-options">{["전체", "월세", "전세"].map((lease) => <button type="button" key={lease} className={filters.lease === lease ? "active" : ""} onClick={() => updateFilter("lease", lease)}>{lease}</button>)}</div></div>
+          <div className="map-filter-group"><b>매물 유형</b><div className="map-filter-options">{["전체", "원룸", "투룸", "오피스텔"].map((roomType) => <button type="button" key={roomType} className={filters.roomType === roomType ? "active" : ""} onClick={() => updateFilter("roomType", roomType)}>{roomType}</button>)}</div></div>
+          <div className="map-filter-group"><label htmlFor="map-filter-deposit">보증금 <span>최대 {formatManwon(filters.maxDeposit)}</span></label><input id="map-filter-deposit" type="range" min="0" max="30000" step="500" value={filters.maxDeposit} onChange={(event) => updateFilter("maxDeposit", Number(event.target.value))} /></div>
+          <div className="map-filter-group"><label htmlFor="map-filter-rent">월세 <span>최대 {filters.maxRent}만</span></label><input id="map-filter-rent" type="range" min="0" max="100" step="5" value={filters.maxRent} onChange={(event) => updateFilter("maxRent", Number(event.target.value))} /></div>
+          <button type="button" className="map-filter-submit" onClick={applyFilters}>이 조건으로 검색</button>
           <p className={`map-search-status ${status}`}>
             {status === "loading" && <>'{query}' 위치를 찾는 중이에요…</>}
             {status === "failed" && <>'{query}' 위치를 찾지 못했어요. 지역명이나 역 이름으로 다시 검색해 보세요.</>}
-            {status === "done" && (maruSearch
-              ? <><b>{areaLabel}</b> 조건에 맞는 매물 {listings.length}건 <em>샘플</em></>
-              : <><b>{areaLabel}</b> 주변 매물 {listings.length}건을 지도에 표시했어요. <em>샘플</em></>)}
+            {status === "done" && <><b>{areaLabel}</b> 주변 검색 결과 {visibleListings.length}건</>}
           </p>
           {mapError && <p className="map-search-warning">{mapError} 대략적인 위치에 샘플 매물을 보여드려요.</p>}
 
@@ -589,7 +623,7 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
           )}
 
           {selected.length > 0 && <p className="facility-note">거리는 매물에서 시설까지의 직선거리이고, 도보·차량 시간은 이를 바탕으로 한 추정치예요.</p>}
-          {selected.length >= 2 && <button type="button" className="map-search-compare-link" onClick={scrollToCompare}>{selected.length}개 매물 비교표 보기 ↓</button>}
+          {selected.length >= 2 && <button type="button" className="map-search-compare-link" onClick={scrollToCompare}>{selected.length}개 매물 비교표 보기</button>}
         </aside>
 
         <div className="map-search-map">
@@ -598,7 +632,7 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
             facilityOrigin={activeListing}
             searchQuery={mapError ? "" : mapQuery}
             pins={pins}
-            boundsListings={listings}
+            boundsListings={visibleListings}
             selectedIds={selectedIds}
             activeId={activeId}
             focusRequest={focusRequest}
@@ -649,12 +683,21 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
               <footer>
                 <button type="button" className="ghost" onClick={() => toggleListing(activeListing)}>선택 해제</button>
                 {selected.length >= 2
-                  ? <button type="button" className="primary" onClick={scrollToCompare}>{selected.length}개 비교하기 ↓</button>
+                  ? <button type="button" className="primary" onClick={scrollToCompare}>{selected.length}개 비교하기</button>
                   : <span>다른 핀을 선택하면 비교할 수 있어요.</span>}
               </footer>
             </article>
           )}
         </div>
+      </div>
+
+      <div className="map-selection-bar" aria-label="선택한 매물 비교">
+        <div><h2>선택한 매물 비교 <small>{selected.length} / {MAX_COMPARE}</small></h2><p>2개 이상 선택하면 나란히 비교할 수 있어요.</p></div>
+        <div className="map-selection-slots">{Array.from({ length: MAX_COMPARE }, (_, index) => {
+          const item = selected[index];
+          return <div className="map-selection-slot" key={index}>{item ? <><button type="button" onClick={() => showListing(item)} title={item.title}><b>{item.title}</b><small>{listingPriceText(item)}</small></button><button type="button" className="remove" onClick={() => toggleListing(item)} aria-label={`${item.title} 선택 해제`}><FiX /></button></> : <span><b>＋</b>매물 {index + 1}</span>}</div>;
+        })}</div>
+        <button type="button" className="map-selection-compare" disabled={selected.length < 2} onClick={scrollToCompare}>비교하기</button>
       </div>
 
       <dialog
@@ -668,8 +711,8 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
             <h2 id="location-permission-title">위치 정보를 가져올 수 없어요</h2>
             <p>아래 두 가지를 확인한 뒤 다시 시도해 주세요.</p>
             <ol style={{ margin: "0 0 4px", paddingLeft: 18, lineHeight: 1.6 }}>
-              <li>브라우저: 주소창 왼쪽 사이트 정보(자물쇠) 아이콘 → <b>위치</b>를 <b>허용</b></li>
-              <li>Windows: 설정 → 개인 정보 및 보안 → 위치 → <b>위치 서비스</b> 켜기 (회사 PC는 관리자 정책으로 꺼져 있을 수 있어요)</li>
+              <li>브라우저 주소창 왼쪽 사이트 정보(자물쇠)에서 <b>위치</b>를 <b>허용</b></li>
+              <li>Windows 설정의 개인 정보 및 보안에서 <b>위치 서비스</b> 켜기 (회사 PC는 관리자 정책으로 꺼져 있을 수 있어요)</li>
             </ol>
             <div className="location-permission-actions">
               <button type="button" className="ghost" onClick={() => setPermissionDialog(null)}>닫기</button>

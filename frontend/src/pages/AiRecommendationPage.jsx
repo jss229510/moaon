@@ -405,7 +405,7 @@ function CandidateList({ rows, mode, type, done, selected, onSelect, onEditRange
         {done && <span style={{
           justifySelf: "start", marginTop: 4, padding: "4px 7px",
           borderRadius: 5, background: "var(--maru-green)", color: "#fff", fontWeight: 700,
-        }}>상세 보기 <span aria-hidden="true" style={{ color: "inherit" }}>→</span></span>}
+        }}>상세 보기</span>}
       </>;
       return <li key={row.name}>
         {done
@@ -491,10 +491,10 @@ function Detail({ row, rows, answers, onSelect, focus, onZoom, onFindListings })
       <Facts items={facts} />
       <div className="maru-meters">{row.environment.map((value, index) => <label key={envNames[index]}>{envNames[index]}<meter min={0} max={100} value={value} /><span>{value}</span></label>)}</div>
       <p>환경 60% · 통근 25% · 예산 15% · 시연 데이터</p>
-      <a href="https://apply.lh.or.kr/" target="_blank" rel="noreferrer">LH청약플러스에서 공고 보기 ↗</a>
+      <a href="https://apply.lh.or.kr/" target="_blank" rel="noreferrer">LH청약플러스에서 공고 보기</a>
     </>)}
     {onFindListings && row.status !== "NOT_MATCHED" &&
-      <button type="button" className="maru-primary" onClick={() => onFindListings(row)}>매물 찾기 →</button>}
+      <button type="button" className="maru-primary" onClick={() => onFindListings(row)}>매물 찾기</button>}
   </section>;
 }
 
@@ -2028,7 +2028,7 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
     <style>{maruChatStyles}</style>
     <div className="maru-toolbar"><strong>{demoScenario ? "발표 예시 · 마루 맞춤 분석" : "맞춤 분석"}</strong><div className="maru-actions">
       {done && <button type="button" aria-expanded={showConditions} onClick={() => onFlowChange({ showConditions: !showConditions }, true)}>{showConditions ? "조건 접기" : "조건 보기"}</button>}
-      {started && previousIndex >= 0 && !followupCard && <button type="button" onClick={() => edit(previousIndex)}>← 이전 단계</button>}
+      {started && previousIndex >= 0 && !followupCard && <button type="button" onClick={() => edit(previousIndex)}>이전 단계</button>}
       {started && <button type="button" onClick={restart}>다시 시작</button>}
       <button type="button" onClick={onBack}>{onSaveNeighborhood ? "이사 여정으로 돌아가기" : "매물 추천"}</button>
     </div></div>
@@ -2039,7 +2039,7 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
       <div className="maru-welcome-copy"><small>마루</small><h1>안녕하세요, 마루예요!</h1>
         <p>어디로 이사하시나요? 새 직장 근처에서 살 만한 동네를 같이 찾아봐요.</p>
         <p>통근 조건과 집 예산에 맞는 동네를 찾고, 공원·편의점 같은 생활환경 선호까지 반영해 추천해요.</p>
-        <button type="button" className="maru-primary cta-button" onClick={() => onFlowChange({ started: true })}>자, 그럼 시작해볼까요? →</button>
+        <button type="button" className="maru-primary cta-button" onClick={() => onFlowChange({ started: true })}>자, 그럼 시작해볼까요?</button>
       </div>
     </div> : <div className={"maru-layout" + (showMap ? " maru-chat-layout-map" : "") + (done ? " maru-results-layout" : "")}
       style={showMap ? undefined : { gridTemplateColumns: "minmax(0, 1fr)" }}>
@@ -2079,7 +2079,7 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
           </div>
         )}
         {demoScenario && <div className="maru-lh"><strong>서울에서 부산으로 이사하는 발표 예시</strong></div>}
-        {city && !done && <div className="maru-lh"><strong>{city.name} LH 공공임대</strong><p>접수 상태 미확인</p><a href="https://apply.lh.or.kr/" target="_blank" rel="noreferrer">공고 확인 ↗</a></div>}
+        {city && !done && <div className="maru-lh"><strong>{city.name} LH 공공임대</strong><p>접수 상태 미확인</p><a href="https://apply.lh.or.kr/" target="_blank" rel="noreferrer">공고 확인</a></div>}
         {(!done || showConditions) && (answers.length > 0 || environmentFollowup?.replies.length > 0) &&
           <ol className="maru-chat-transcript" aria-label="마루와 나눈 대화">
             {questionOrder.map(index => {
@@ -2240,7 +2240,7 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
               </button>
             </div>
           </>)}
-          {reviewIndex !== null && !followupCard && <div className="maru-actions maru-choices"><button type="button" onClick={nextReviewedStep}>기존 답변으로 다음 →</button></div>}
+          {reviewIndex !== null && !followupCard && <div className="maru-actions maru-choices"><button type="button" onClick={nextReviewedStep}>기존 답변으로 다음</button></div>}
           {error && <p className="maru-reason" role="status">{error}</p>}
         </>}
         </div>

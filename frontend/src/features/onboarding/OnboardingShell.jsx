@@ -90,7 +90,7 @@ export default function OnboardingShell({ stepKey, direction = "forward", count,
   return (
     <div className="min-h-dvh bg-white font-sans text-ink-900" onKeyDown={handleKeyDown}>
       <header className="flex h-16 items-center justify-between px-4 md:px-10">
-        <span className="text-xl font-black tracking-tight text-brand-600">LOGO</span>
+        <span className="text-xl font-black tracking-tight text-brand-600">MOA:ON</span>
         {!count && headerLabel && <p className="m-0 text-sm font-semibold text-ink-500">{headerLabel}</p>}
         {count && (
           <p className="m-0 text-sm font-semibold tabular-nums text-ink-500">

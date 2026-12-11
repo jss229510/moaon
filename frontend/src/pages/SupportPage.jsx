@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { FiSearch, FiBookOpen, FiMapPin, FiFileText, FiExternalLink, FiBookmark, FiX, FiRefreshCw, FiSliders, FiChevronLeft, FiChevronRight, FiInfo, FiHome, FiTruck, FiCreditCard, FiGrid, FiCheck } from "react-icons/fi";
+import { FiSearch, FiBookOpen, FiMapPin, FiFileText, FiBookmark, FiX, FiRefreshCw, FiSliders, FiInfo, FiHome, FiTruck, FiCreditCard, FiGrid, FiCheck } from "react-icons/fi";
 import { policyExamples, policyPortals, policyRegions } from "../data/policyLibrary";
 import { filterPolicies, safeExternalUrl } from "../data/policyLibraryUtils";
 import { loadUserState, saveUserState } from "../utils/userStateSync";
@@ -40,7 +40,7 @@ function PolicyDetail({ policy, saved, onSave, onClose }) {
       <dl className="pl-detail-sections">{sections.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || "세부 내용은 공식 공고 원문에서 확인해 주세요."}</dd></div>)}</dl>
       <p className="pl-detail-notice"><FiInfo /> 신청 자격과 일정은 해당 기관의 최신 공고를 확인해 주세요.</p>
     </div>
-    <div className="pl-detail-actions"><button type="button" onClick={() => onSave(policy.id)}><FiBookmark fill={saved ? "currentColor" : "none"} />{saved ? "저장됨" : "자료 저장"}</button>{url && <a className="pl-primary cta-button" href={url} target="_blank" rel="noopener noreferrer">{policy.example ? "공식 기관 방문" : "공고 원문 보기"}<FiExternalLink /></a>}</div>
+    <div className="pl-detail-actions"><button type="button" onClick={() => onSave(policy.id)}><FiBookmark fill={saved ? "currentColor" : "none"} />{saved ? "저장됨" : "자료 저장"}</button>{url && <a className="pl-primary cta-button" href={url} target="_blank" rel="noopener noreferrer">{policy.example ? "공식 기관 방문" : "공고 원문 보기"}</a>}</div>
   </dialog>;
 }
 
@@ -143,13 +143,13 @@ export default function SupportPage() {
             <div className="pl-row-region"><FiMapPin /><span>{policy.region || "지역 확인"}</span></div><div className="pl-row-status"><span className={`pl-status ${["접수중", "상시"].includes(policy.status) ? "open" : policy.status === "마감" ? "closed" : ""}`}>{policy.status || "공고 확인"}</span><button type="button" onClick={() => setSelected(policy)}>상세 보기</button></div><button type="button" className={`pl-bookmark ${saved.includes(policy.id) ? "is-saved" : ""}`} aria-label={`${policy.title} ${saved.includes(policy.id) ? "저장 해제" : "저장"}`} aria-pressed={saved.includes(policy.id)} onClick={() => toggleSave(policy.id)}><FiBookmark fill={saved.includes(policy.id) ? "currentColor" : "none"} /></button>
           </article>)}
         </div>
-        {results.length > pageSize && <nav className="pl-pagination" aria-label="자료 목록 페이지"><button type="button" aria-label="이전 페이지" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}><FiChevronLeft /></button>{Array.from({ length: pages }, (_, index) => index + 1).filter((value) => value === 1 || value === pages || Math.abs(value - currentPage) <= 1).map((value, index, values) => <React.Fragment key={value}>{index > 0 && value - values[index - 1] > 1 && <span>…</span>}<button type="button" className={value === currentPage ? "is-active" : ""} aria-current={value === currentPage ? "page" : undefined} onClick={() => setPage(value)}>{value}</button></React.Fragment>)}<button type="button" aria-label="다음 페이지" disabled={currentPage === pages} onClick={() => setPage(currentPage + 1)}><FiChevronRight /></button></nav>}
+        {results.length > pageSize && <nav className="pl-pagination" aria-label="자료 목록 페이지"><button type="button" aria-label="이전 페이지" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>이전</button>{Array.from({ length: pages }, (_, index) => index + 1).filter((value) => value === 1 || value === pages || Math.abs(value - currentPage) <= 1).map((value, index, values) => <React.Fragment key={value}>{index > 0 && value - values[index - 1] > 1 && <span>…</span>}<button type="button" className={value === currentPage ? "is-active" : ""} aria-current={value === currentPage ? "page" : undefined} onClick={() => setPage(value)}>{value}</button></React.Fragment>)}<button type="button" aria-label="다음 페이지" disabled={currentPage === pages} onClick={() => setPage(currentPage + 1)}>다음</button></nav>}
         {storageMessage && <p className="pl-storage-message" role="status">{storageMessage}</p>}
         <p className="pl-result-footnote"><FiInfo /> 지역 필터에는 전국 공통 정책이 함께 표시됩니다. 신청 기간이 확인된 자료에만 접수 상태를 표시해요.</p>
       </div>
     </div>
 
-    <section className="pl-portals" aria-labelledby="pl-portals-title"><div className="pl-portals-heading"><div><p className="pl-eyebrow">OFFICIAL RESOURCES</p><h2 id="pl-portals-title">공식 자료실 바로가기</h2></div><p>더 자세한 정보는 정책을 운영하는 기관에서 확인하세요.</p></div><div className="pl-portal-grid">{policyPortals.map((portal) => <a href={portal.url} key={portal.name} target="_blank" rel="noopener noreferrer"><span className={`pl-portal-mark ${portal.id}`}>{portal.mark}</span><div><h3>{portal.name}</h3><p>{portal.description}</p></div><FiExternalLink /></a>)}</div></section>
+    <section className="pl-portals" aria-labelledby="pl-portals-title"><div className="pl-portals-heading"><div><p className="pl-eyebrow">OFFICIAL RESOURCES</p><h2 id="pl-portals-title">공식 자료실 바로가기</h2></div><p>더 자세한 정보는 정책을 운영하는 기관에서 확인하세요.</p></div><div className="pl-portal-grid">{policyPortals.map((portal) => <a href={portal.url} key={portal.name} target="_blank" rel="noopener noreferrer"><span className={`pl-portal-mark ${portal.id}`}>{portal.mark}</span><div><h3>{portal.name}</h3><p>{portal.description}</p></div></a>)}</div></section>
     <footer className="pl-footer"><FiInfo /><p>이 자료실은 정책 탐색을 돕기 위한 정보입니다. 실제 지원 대상·금액·접수 일정은 공식 기관의 최신 공고문을 기준으로 확인해 주세요.</p></footer>
     {selected && <PolicyDetail policy={selected} saved={saved.includes(selected.id)} onSave={toggleSave} onClose={() => setSelected(null)} />}
   </section>;
