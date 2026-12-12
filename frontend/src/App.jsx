@@ -343,7 +343,8 @@ function App() {
 
   const isAuthPage = step === "login" || step === "signup";
   const isOnboardingLayout = step === "onboarding" || step === "conditions-edit";
-  const isStandalonePage = isAuthPage || isOnboardingLayout;
+  const isMaruAnalysis = step === "journey-analysis" || step === "custom-analysis";
+  const isStandalonePage = isAuthPage || isOnboardingLayout || isMaruAnalysis;
   const headerStep = journeySteps.has(step) ? "moving-journey"
     : step === "community-qna" ? "customer-center"
     : ["property-compare", "property-detail", "property-recommendations"].includes(step) ? "property-map-search"
@@ -352,7 +353,7 @@ function App() {
   return (
     <div className="housing-app">
       {!isStandalonePage && <Header activeStep={headerStep} onOpenJourney={() => openJourney()} onNavigate={setStep} onNotify={notify} user={authUser} onLogout={logout} />}
-      <main className={step === "landing" ? "container landing-container" : isOnboardingLayout ? "onboarding-container" : isStandalonePage ? "auth-container" : step === "moving-journey" ? "journey-container" : "container"}>
+      <main className={step === "landing" ? "container landing-container" : isOnboardingLayout ? "onboarding-container" : isMaruAnalysis ? "maru-analysis-container" : isAuthPage ? "auth-container" : step === "moving-journey" ? "journey-container" : "container"}>
         {step === "landing" && (
           <LandingPage properties={properties} onStartJourney={() => openJourney()}
             onStartAnalysis={startJourneyAnalysis} onNavigate={setStep} onPropertyDetail={openPropertyDetail} onOpenRegionSearch={openRegionSearch} />

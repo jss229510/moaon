@@ -1174,16 +1174,19 @@ const maruChatStyles = `
   @keyframes maru-facility-appear { from { opacity: 0; scale: .7; } to { opacity: 1; scale: 1; } }
   .maru-facility-popup .maru-facility-name { font-weight: 750; }
   .maru-facility-popup p { margin: 6px 0 0; }
-  .housing-app > .container:has(> .maru-chat) { padding: 20px clamp(12px, 2.5vw, 48px) 30px; }
-  .maru-chat .maru-welcome { min-height: min(700px, 80dvh); }
+  .maru-analysis-container > .maru-chat { border: 0; border-radius: 0; }
+  .maru-analysis-container .maru-welcome {
+    min-height: 100vh; min-height: 100dvh;
+    align-content: center;
+  }
   .maru-chat .maru-entrance { position: relative; isolation: isolate; justify-self: center; width: min(100%, 360px); aspect-ratio: 1.05; border: 0; border-radius: 0; padding: 0; background: transparent; animation: none; }
   .maru-entrance::before, .maru-door { position: absolute; inset: 7% 36% 2% 6%; border-radius: 18px 18px 4px 4px; }
   .maru-entrance::before { content: ""; border: 7px solid var(--maru-paper); background: var(--color-primary-tint); box-shadow: 0 10px 30px rgb(var(--color-primary-rgb) / .14); }
   .maru-door { background: linear-gradient(150deg, var(--color-primary), var(--maru-green)); border: 2px solid var(--maru-line); transform-origin: left center; transform: perspective(700px) rotateY(-68deg); }
   .maru-door::after { content: ""; position: absolute; top: 51%; right: 13%; width: 10px; height: 10px; border-radius: 50%; background: var(--maru-paper); }
   .maru-chat .maru-entrance img { position: absolute; z-index: 1; right: 0; bottom: 0; width: 78%; height: 100%; max-height: none; object-fit: contain; object-position: center bottom; animation: none; }
-  .maru-chat .maru-toolbar > strong { flex-shrink: 0; }
-  .maru-chat .maru-layout { min-height: 620px; height: clamp(640px, 83dvh, 1040px); }
+  .maru-chat .maru-layout { min-height: 550px; height: 100vh; height: 100dvh; }
+  .maru-chat-header > .maru-actions { grid-column: 1 / -1; justify-content: flex-end; margin: 0; }
   .maru-chat .maru-conversation {
     --maru-chat-inset: clamp(14px, 2vw, 28px);
     --maru-chat-width: 1080px;
@@ -1327,7 +1330,6 @@ const maruChatStyles = `
   .maru-typing { display: flex; gap: 5px; align-items: center; height: 14px; }
   .maru-typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--maru-green); }
   @media (max-width: 820px) {
-    .maru-chat .maru-layout { min-height: 550px; height: clamp(550px, 82dvh, 820px); }
     .maru-chat .maru-chat-layout-map { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(440px, 1fr) minmax(400px, 65dvh); height: auto; }
     .maru-chat .maru-conversation { border-right: 0; }
   }
@@ -2117,12 +2119,6 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
 
   return <section className="maru-flow maru-chat" aria-label="맞춤 분석">
     <style>{maruChatStyles}</style>
-    <div className="maru-toolbar"><strong>{demoScenario ? "발표 예시 · 마루 맞춤 분석" : "맞춤 분석"}</strong><div className="maru-actions">
-      {done && <button type="button" aria-expanded={showConditions} onClick={() => onFlowChange({ showConditions: !showConditions }, true)}>{showConditions ? "조건 접기" : "조건 보기"}</button>}
-      {started && previousIndex >= 0 && !followupCard && <button type="button" onClick={() => edit(previousIndex)}>이전 단계</button>}
-      {started && <button type="button" onClick={restart}>다시 시작</button>}
-      <button type="button" onClick={onBack}>{onSaveNeighborhood ? "이사 여정으로 돌아가기" : "매물 추천"}</button>
-    </div></div>
     {!started ? <div className="maru-welcome">
       <div className="maru-entrance"><span className="maru-door" aria-hidden="true" />
         <img src={maruImage} alt="지도를 들고 인사하는 마루" />
@@ -2143,6 +2139,12 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
             disabled={index === monthlyCostStep ? answers.length < step.environment : answers[index] == null} onClick={() => edit(index)}>
             {index === monthlyCostStep ? "월 지출" : centumOnly && index === step.range ? "편도 시간" : names[index]}
           </button>)}</nav>
+          <div className="maru-actions" role="group" aria-label="맞춤 분석 조작">
+            {done && <button type="button" aria-expanded={showConditions} onClick={() => onFlowChange({ showConditions: !showConditions }, true)}>{showConditions ? "조건 접기" : "조건 보기"}</button>}
+            {previousIndex >= 0 && !followupCard && <button type="button" onClick={() => edit(previousIndex)}>이전 단계</button>}
+            <button type="button" onClick={restart}>다시 시작</button>
+            <button type="button" onClick={onBack}>{onSaveNeighborhood ? "이사 여정으로 돌아가기" : "매물 추천"}</button>
+          </div>
         </header>
         <div ref={conversationRef} className="maru-chat-thread"><div className="maru-chat-body">
           {!done && <aside className="maru-chat-sidebar" aria-label="마루와 추천 조건">
