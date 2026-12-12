@@ -714,10 +714,7 @@ function useNeighborhoodCandidates(enabled, cityName, range, mode, final) {
               };
             });
           }
-          if (type === "result" && data) {
-            payload = JSON.parse(data);
-            break;
-          }
+          if (type === "result" && data) payload = JSON.parse(data);
         }
       } else {
         payload = await response.json();
@@ -885,7 +882,7 @@ function ServerRecommendationReason({ rows, environmentOrder }) {
   const anchor = priority.find(key => reasonByKey.has(key));
   const comparisonKeys = [...new Set([advantage, tradeoff, ...comparedKeys])].filter(Boolean).slice(0, 2);
   const facts = leader ? JSON.stringify({
-    rankType: hasConfirmed ? "조건 충족 후보의 생활환경 순위" : "확인 필요 후보의 생활환경 참고 순위",
+    rankType: hasConfirmed ? "통근 조건을 충족한 동네의 생활환경 순위" : "통근 확인이 필요한 동네의 생활환경 참고 점수",
     primary: { name: leader.name, score: scoreOf(leader), rank: rankOf(leader) },
     comparison: comparison ? { name: comparison.name, score: scoreOf(comparison), rank: rankOf(comparison) } : null,
     ...(walkingTieBreak && { walkingTieBreak: true }),
@@ -896,16 +893,37 @@ function ServerRecommendationReason({ rows, environmentOrder }) {
         ? null : reasonByKey.get(key).score > comparisonByKey.get(key).score ? leader.name : comparison.name,
     })),
   }) : "";
-  const [explanation, setExplanation] = useState("");
+  const [aiExplanation, setAiExplanation] = useState(null);
   useEffect(() => {
-    setExplanation("");
     if (!facts || facts.length > 480 || !getMaruAccessToken()) return;
     const controller = new AbortController();
-    readMaruReply(facts, controller.signal, fragment => {
-      if (!controller.signal.aborted) setExplanation(current => current + fragment);
-    }, undefined, "explanation").catch(() => {});
-    return () => controller.abort();
+    // Defer the request so StrictMode's setup and cleanup do not start a duplicate stream.
+    const start = window.setTimeout(async () => {
+      let text = "";
+      try {
+        const status = await readMaruReply(facts, controller.signal, fragment => {
+          if (!controller.signal.aborted) {
+            text += fragment;
+            setAiExplanation({ facts, text, complete: false });
+          }
+        }, undefined, "explanation");
+        if (!controller.signal.aborted && status === "done" && text.trim()) {
+          setAiExplanation({ facts, text, complete: true });
+        }
+      } catch {
+        if (!controller.signal.aborted) setAiExplanation(null);
+      }
+    }, 0);
+    return () => {
+      window.clearTimeout(start);
+      controller.abort();
+    };
   }, [facts]);
+  const currentExplanation = aiExplanation?.facts === facts ? aiExplanation : null;
+  const explanation = currentExplanation?.text.trim() ? currentExplanation.text : "";
+  const explanationLabel = explanation
+    ? currentExplanation.complete ? "AI 순위 설명" : "AI 순위 설명 작성 중"
+    : "기본 순위 안내";
   if (!leader) return null;
 
   const leaders = ranked.filter(row => rankOf(row) === 1);
@@ -915,7 +933,7 @@ function ServerRecommendationReason({ rows, environmentOrder }) {
   const fallback = tied
     ? leaderNames + "의 생활환경 점수와 도보 기준이 같아요."
     : walkingTieBreak
-      ? leader.name + "은 " + comparison.name + "과 점수가 같지만, 허용 범위 안에 있는 시설까지 가중 평균 도보 시간이 더 짧아요."
+      ? leader.name + "은 " + comparison.name + "과 점수가 같아, 선호 시설까지의 가중 평균 도보 시간과 통근시간 순으로 비교했어요."
       : advantage
         ? leader.name + "은 " + comparison.name + "과 달리 " + criterionLabel(advantage) + " 조건을 충족했어요."
         : notable
@@ -927,7 +945,10 @@ function ServerRecommendationReason({ rows, environmentOrder }) {
         <h2>{leaderNames} {tied ? "공동 1위" : "1위"}</h2></div>
       <strong className="maru-result-score">{scoreOf(leader)}점</strong>
     </header>
-    <p aria-live="polite">{explanation || fallback}</p>
+    <div className="maru-explanation" aria-live="polite" aria-busy={Boolean(explanation && !currentExplanation.complete)}>
+      <small className="maru-reply-source">{explanationLabel}</small>
+      <p>{explanation || fallback}</p>
+    </div>
     {!hasConfirmed && <small>이 후보는 필수 조건을 더 확인해야 해요.</small>}
     <details><summary>생활환경 점수 근거 보기</summary><ScoreReasons row={leader} /></details>
   </section>;
@@ -959,9 +980,9 @@ function majorRoadReferenceLabel(metric) {
 function FinalCandidateList({ result, type, selected, onSelect, onEdit, onFindListings, environmentOrder, showQuietReference }) {
   const { status, rows, retry } = result;
   const groups = [
-    ["필수 조건 충족 · 생활환경 순위", "MATCHED", result.excludedConfirmed],
-    ["확인 필요 · 생활환경 참고 후보", "NEEDS_REVIEW", result.excludedReference],
-    ["필수 조건 미충족", "NOT_MATCHED", []],
+    ["통근 조건 충족 · 생활환경 순위", "MATCHED", result.excludedConfirmed],
+    ["통근시간 확인 필요 · 참고 후보", "NEEDS_REVIEW", result.excludedReference],
+    ["통근 조건 밖 동네", "NOT_MATCHED", []],
   ];
   return <section className="maru-results" aria-label="동네 추천 결과"
     style={{ maxHeight: "none", overflow: "visible", padding: "10px 0 0" }}>
@@ -977,11 +998,11 @@ function FinalCandidateList({ result, type, selected, onSelect, onEdit, onFindLi
       <button type="button" onClick={retry}>다시 조회</button>
     </>}
     {status === "ready" && (rows.length ? <>
-      <p>통근·월 지출 등 필수 조건을 먼저 확인하고, 생활환경 점수로 동네를 비교했어요.</p>
+      <p>통근 조건으로 동네를 먼저 추리고, 생활환경 선호 점수로 순위를 정했어요. 시세와 주택 조건은 참고로 보여드려요.</p>
       {!rows.some(row => row.status === "MATCHED") && <p className="maru-reason" role="status">
         {rows.some(row => row.status === "NEEDS_REVIEW")
-          ? "필수 조건을 모두 확인한 동네가 아직 없어요. 아래 참고 후보에서 확인이 필요한 조건을 볼 수 있어요."
-          : "입력한 필수 조건을 충족한 동네가 없어요."}
+          ? "통근시간을 확인한 동네가 아직 없어요. 아래 참고 후보는 잠시 후 다시 조회하면 순위에 포함될 수 있어요."
+          : "통근 조건을 충족한 동네가 없어요. 편도시간 상한이나 교통수단을 바꿔 보세요."}
       </p>}
       {rows.some(isDemoCandidate) && <p>시연용 데이터가 포함되어 있어요.</p>}
       {groups.map(([label, groupStatus, excluded]) => {
@@ -1046,7 +1067,7 @@ function getMaruAccessToken() {
   return getServerSession()?.token ?? null;
 }
 
-async function readMaruReply(message, signal, appendText, receiveSuggestion, purpose = "commute") {
+async function readMaruReply(message, signal, appendText, receiveSuggestion, purpose = "commute", housingContext) {
   const token = getMaruAccessToken();
   if (!token) return "login-required";
   const response = await fetch("/api/maru/chat/stream", {
@@ -1059,22 +1080,29 @@ async function readMaruReply(message, signal, appendText, receiveSuggestion, pur
     body: JSON.stringify({
       message,
       ...(purpose === "walking" && { walkingLimit: true }),
+      ...(purpose === "housing" && { housingContext }),
       ...(purpose === "explanation" && { explainRecommendation: true }),
     }),
     signal,
   });
   if (response.status === 401) return "login-required";
-  if (response.status === 429) return "rate-limited";
+  if (response.status === 429 || response.status === 503) return "rate-limited";
+  let complete = false;
   for await (const { type, data } of readSseEvents(response)) {
-    if (type === "done") return "done";
+    if (type === "done") {
+      complete = true;
+      continue;
+    }
     if ((type !== "message" && type !== purpose) || !data) continue;
     const payload = JSON.parse(data);
     if (type === "commute") receiveSuggestion?.(parseCommuteSuggestion(payload));
+    else if (type === "housing" && payload && typeof payload === "object") receiveSuggestion?.(payload);
     else if (type === "walking" && Number.isInteger(payload?.minutes) && payload.minutes > 0 && payload.minutes <= 180) {
       receiveSuggestion?.(payload.minutes);
     } else if (typeof payload?.text === "string") appendText(payload.text);
   }
-  throw new Error("Maru stream closed without completion");
+  if (!complete) throw new Error("Maru stream closed without completion");
+  return "done";
 }
 
 async function* readSseEvents(response) {
@@ -1083,10 +1111,14 @@ async function* readSseEvents(response) {
   }
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = "";
+  let reachedEnd = false;
   try {
     while (true) {
       const { value, done } = await reader.read();
-      if (done) return;
+      if (done) {
+        reachedEnd = true;
+        return;
+      }
       buffer += value;
 
       // An HTTP chunk can end in the middle of a line or event.
@@ -1101,7 +1133,7 @@ async function* readSseEvents(response) {
       }
     }
   } finally {
-    await reader.cancel().catch(() => {});
+    if (!reachedEnd) await reader.cancel().catch(() => {});
     reader.releaseLock();
   }
 }
@@ -1225,6 +1257,10 @@ const maruChatStyles = `
   .maru-result-summary header { display: flex; align-items: start; justify-content: space-between; gap: 8px; }
   .maru-result-summary h2 { font-size: clamp(18px, 1.7vw, 24px); margin: 3px 0 0; }
   .maru-result-summary p { margin: 0; }
+  .maru-reply-source {
+    display: inline-block; margin-bottom: 4px; padding: 2px 7px; border-radius: 999px;
+    background: var(--maru-soft); font-size: 11px; font-weight: 700;
+  }
   .maru-result-summary small { color: var(--maru-muted); }
   .maru-result-summary details { border-top: 1px solid var(--maru-line); padding-top: 7px; }
   .maru-result-summary summary { cursor: pointer; color: var(--maru-green); font-size: 14px; }
@@ -1533,7 +1569,7 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
     started = startInConversation, savedAnswers = emptyAnswers, reviewIndex = null,
     selected = null, showConditions = false, focus = false, monthlyCostLimitWon = null,
     customEnvironmentPreferences = emptyAnswers, environmentPreferenceOrder = emptyAnswers,
-    environmentPreferenceDetails = emptyAnswers, environmentFollowup = null,
+    environmentPreferenceDetails = emptyAnswers, environmentFollowup = null, aiCommuteInputs = {}, housingAiReply = null,
   } = flow ?? {};
   const conversationRef = useRef(null);
   const currentTurnRef = useRef(null);
@@ -1749,7 +1785,7 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
         setError("지금은 센텀시티역 기준으로 조회할 수 있어요. 부산 센텀시티역을 선택해 주세요.");
         return;
       }
-      onFlowChange({ savedAnswers: [centumCity], reviewIndex: null, selected: null, focus: false });
+      onFlowChange({ savedAnswers: [centumCity], aiCommuteInputs: {}, reviewIndex: null, selected: null, focus: false });
       return;
     }
     if (centumOnly && questionIndex === step.mode) {
@@ -1758,8 +1794,7 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
         setError("자차, 버스, 지하철, 버스+지하철 중 하나를 골라주세요.");
         return;
       }
-      const next = commuteAnswers(city, range, selectedMode);
-      onFlowChange({ savedAnswers: next, reviewIndex: null, selected: null, focus: false });
+      saveCommute({ mode: selectedMode });
       return;
     }
     if (centumOnly && questionIndex === step.range) {
@@ -1768,7 +1803,7 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
         setError("30분이나 1시간 30분처럼 편도 시간을 입력해 주세요.");
         return;
       }
-      onFlowChange({ savedAnswers: [...next, mode, null], reviewIndex: null, selected: null, focus: false });
+      saveCommute({ range: next[step.range] });
       return;
     }
     if (questionIndex === monthlyCostStep) {
@@ -1807,7 +1842,8 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
     if (next.length === step.arrival) next.push(null);
     const leaseChanged = centumOnly && questionIndex === step.lease && next[step.lease] !== savedAnswers[step.lease];
     onFlowChange({ savedAnswers: next, reviewIndex: null, selected: null, focus: false,
-      ...(leaseChanged ? { monthlyCostLimitWon: null } : {}) });
+      ...(leaseChanged ? { monthlyCostLimitWon: null } : {}),
+      ...(questionIndex === step.lease ? { housingAiReply: null } : {}) });
   }
 
   function dismissCommuteReply() {
@@ -1816,7 +1852,19 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
     setCommuteReply(null);
   }
 
-  async function interpretReply(message, walkingLimit = false) {
+  function saveCommute(suggestion, aiInput = null) {
+    const inputs = { ...aiCommuteInputs };
+    if (suggestion.mode) inputs[step.mode] = aiInput ? { message: aiInput } : null;
+    if (suggestion.range) inputs[step.range] = aiInput ? { message: suggestion.mode ? null : aiInput } : null;
+    setInput("");
+    setCommuteReply(null);
+    onFlowChange({
+      savedAnswers: commuteAnswers(city, suggestion.range ?? range, suggestion.mode ?? mode),
+      aiCommuteInputs: inputs, reviewIndex: null, selected: null, focus: false,
+    });
+  }
+
+  async function interpretReply(message, purpose = "commute", housingContext) {
     if (commuteRequest.current) return;
     const controller = new AbortController();
     commuteRequest.current = controller;
@@ -1825,13 +1873,18 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
     let suggestion = null;
 
     try {
+      let text = "";
       const status = await readMaruReply(message, controller.signal, fragment => {
-        if (!controller.signal.aborted) {
-          setCommuteReply(current => current && { ...current, text: current.text + fragment });
-        }
-      }, parsed => { suggestion = parsed; }, walkingLimit ? "walking" : "commute");
+        text += fragment;
+      }, parsed => { suggestion = parsed; }, purpose, housingContext);
       if (!controller.signal.aborted) {
-        setCommuteReply(current => current && { ...current, status, suggestion });
+        if (status === "done" && suggestion && purpose === "commute") {
+          saveCommute(suggestion, message);
+        } else if (status === "done" && suggestion && purpose === "housing") {
+          acceptSavedHousingConditions(suggestion, message);
+        } else {
+          setCommuteReply(current => current && { ...current, text, status, suggestion });
+        }
       }
     } catch {
       if (!controller.signal.aborted) setCommuteReply({ prompt: message, text: "", status: "error", suggestion: null });
@@ -1840,20 +1893,57 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
     }
   }
 
-  function confirmCommute() {
-    if (commuteReply?.status !== "done" || !commuteReply.suggestion) return;
-    const suggestion = commuteReply.suggestion;
-    const next = commuteAnswers(city, suggestion.range ?? range, suggestion.mode ?? mode);
-    dismissCommuteReply();
-    onFlowChange({ savedAnswers: next, reviewIndex: null, selected: null, focus: false });
+  function acceptSavedHousingConditions(changes = {}, aiInput = null) {
+    if (!housingReview?.confirmed) return;
+    const [lease, building, room, budget, deposit] = housingReview.confirmed;
+    const monthly = lease === "월세";
+    const { depositWon, monthlyRentWon } = changes;
+    const nextDeposit = depositWon == null ? null : depositWon / 10000;
+    const nextRent = monthlyRentWon == null ? null : monthlyRentWon / 10000;
+    const updated = [
+      nextDeposit == null ? null : "보증금 한도 " + money(nextDeposit),
+      nextRent == null ? null : "월세 한도 " + money(nextRent),
+    ].filter(Boolean);
+    const acknowledgement = updated.length
+      ? updated.join(" · ") + "으로 바꾸고 나머지 조건은 그대로 둘게요."
+      : "저장된 주택 조건으로 이어갈게요.";
+    setInput("");
+    setError("");
+    setCommuteReply(null);
+    onFlowChange({
+      savedAnswers: [...answers, lease, building, room, monthly ? nextRent ?? budget : nextDeposit ?? budget,
+        monthly ? nextDeposit ?? deposit : null],
+      housingAiReply: aiInput ? { prompt: aiInput, text: acknowledgement } : null,
+      reviewIndex: null, selected: null, focus: false, monthlyCostLimitWon: null,
+    });
   }
 
   function submitInput(event) {
     event.preventDefault();
     const typed = input.trim();
     if (!typed || commuteRequest.current) return;
+    if (housingReview?.confirmed && !["월세", "전세"].includes(typed)) {
+      const [lease, , room, budget, deposit] = housingReview.confirmed;
+      const monthly = lease === "월세";
+      interpretReply(typed, "housing", {
+        leaseType: monthly ? "MONTHLY" : "JEONSE",
+        roomType: roomTypes[room] ?? null,
+        depositWon: toWon(monthly ? deposit : budget),
+        monthlyRentWon: monthly ? toWon(budget) : null,
+      });
+      return;
+    }
     const value = isCommuteQuestion && questionIndex === step.mode && combinedTransitInput.test(typed)
       ? "버스+지하철" : typed;
+    if (isCommuteQuestion && questionIndex === step.mode && plainCommuteDuration.test(value)) {
+      const next = addAnswer([city], value);
+      if (!next) {
+        setError("30분이나 1시간 30분처럼 유효한 편도 시간을 입력해 주세요.");
+        return;
+      }
+      saveCommute({ range: next[step.range] });
+      return;
+    }
     const isShortcut = questionIndex === step.mode
       ? Object.hasOwn(transportModes, value) : plainCommuteDuration.test(value);
     if (isCommuteQuestion && !isShortcut) {
@@ -1946,7 +2036,7 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
     } else if (note && maxWalkMinutes === null) {
       const walk = note.match(/^(?:도보\s*|걸어서\s*)?([1-9]\d{0,2})\s*분\s*(?:(?:이내|까지|정도|이하|안)|이면\s*(?:좋아요|돼요|괜찮아요))?[.!]?$/);
       if (!walk) {
-        interpretReply(note, true);
+        interpretReply(note, "walking");
         return;
       }
       maxWalkMinutes = Number(walk[1]);
@@ -2001,6 +2091,7 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
   }
 
   function edit(index) {
+    dismissCommuteReply();
     onFlowChange({ reviewIndex: index, environmentFollowup: null, selected: null, showConditions: false, focus: false });
   }
 
@@ -2012,7 +2103,7 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
 
   function restart() {
     dismissCommuteReply();
-    onFlowChange({ started: Boolean(demoScenario), savedAnswers: [], customEnvironmentPreferences: [],
+    onFlowChange({ started: Boolean(demoScenario), savedAnswers: [], aiCommuteInputs: {}, housingAiReply: null, customEnvironmentPreferences: [],
       environmentPreferenceOrder: [], environmentPreferenceDetails: [], environmentFollowup: null,
       reviewIndex: null, selected: null, showConditions: false, focus: false, monthlyCostLimitWon: null });
   }
@@ -2074,7 +2165,7 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
           <div className="maru-chat-content">
         {showGreeting && (
           <div className="maru-question maru-chat-bubble maru-chat-greeting" role="status">
-            <small>마루의 인사</small>
+            <small>마루의 인사 · 기본 안내</small>
             <p>{greeting.text || (greetingMessages[greeting.status] ?? "마루가 인사를 준비하고 있어요…")}</p>
           </div>
         )}
@@ -2085,13 +2176,14 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
             {questionOrder.map(index => {
               const answer = stepAnswer(index);
               if (answer == null) return null;
-              const label = index === step.city && centumOnly ? centumWorkplace.name
+              const aiInput = aiCommuteInputs[index];
+              const label = aiInput?.message ?? (index === step.city && centumOnly ? centumWorkplace.name
                 : index === step.environment && environmentPreferenceOrder.length
                   ? environmentPreferenceOrder.map(card => card.label).join(" · ")
-                  : displayAnswer(index, answer);
+                  : displayAnswer(index, answer));
               return <li key={index} className="maru-chat-exchange">
                 <div className="maru-chat-user"><small>나 · {index === monthlyCostStep ? "월 지출" : centumOnly && index === step.range ? "편도 시간" : names[index]}</small><p>{label}</p></div>
-                <div className="maru-question maru-chat-bubble"><small>마루</small>
+                <div className="maru-question maru-chat-bubble"><small>마루 · {aiInput ? "AI 해석" : "기본 안내"}</small>
                   <p>{maruAcknowledgement(index, answer, type, environmentPreferenceOrder)}</p>
                 </div>
               </li>;
@@ -2107,6 +2199,11 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
               </li>;
             })}
           </ol>}
+        {housingAiReply && stepAnswer(step.lease) != null && (!done || showConditions) &&
+          <div className="maru-chat-exchange">
+            <div className="maru-chat-user"><small>나 · 주택 조건</small><p>{housingAiReply.prompt}</p></div>
+            <div className="maru-question maru-chat-bubble"><small>마루 · AI 해석</small><p>{housingAiReply.text}</p></div>
+          </div>}
         <div ref={currentTurnRef} className="maru-chat-current">
         {done ? <>
           {centumOnly ? <>
@@ -2146,8 +2243,7 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
               : centumOnly && answers.length === step.building ? "개별 매물을 볼 때 확인할 건물 유형이에요." : question.description}</p>
             {housingReview && <Facts items={housingReview.items} />}
             {housingReview?.confirmed && <button type="button" className="maru-primary"
-              onClick={() => onFlowChange({ savedAnswers: [...answers, ...housingReview.confirmed], reviewIndex: null,
-                selected: null, focus: false, monthlyCostLimitWon: null })}>
+              onClick={() => { dismissCommuteReply(); acceptSavedHousingConditions(); }}>
               저장된 주택 조건으로 계속
             </button>}
             {reviewIndex !== null && <p><strong>이전에 입력한 답변</strong> · {displayAnswer(
@@ -2222,18 +2318,19 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
               </div>
             </dialog>
           )}
-          {(isCommuteQuestion || followupCard) && commuteReply && (<>
+          {(isCommuteQuestion || followupCard || housingReview?.confirmed) && commuteReply && (<>
             <div className="maru-chat-user maru-chat-prompt"><small>나</small><p>{commuteReply.prompt}</p></div>
             <div className="maru-question maru-chat-bubble maru-live-reply">
-              <small>마루</small>
+              <small>마루{commuteReply.status === "loading" ? "" :
+                commuteReply.status === "done" && commuteReply.suggestion ? " · AI 해석" : " · 기본 안내"}</small>
               <p role="status">{commuteReply.text || (followupCard && commuteReply.status === "login-required"
                 ? "로그인하면 자유롭게 쓴 문장을 해석할 수 있어요. 도보 10분 이내처럼 시간을 입력해도 돼요."
                 : commuteReplyMessages[commuteReply.status])}</p>
               {commuteReply.status === "loading" && !commuteReply.text &&
                 <div className="maru-typing" aria-hidden="true"><i /><i /><i /></div>}
-              {commuteReply.status === "done" && commuteReply.suggestion && (
-                <button type="button" className="maru-primary" onClick={() => followupCard
-                  ? savePreferenceFollowup(commuteReply.prompt, commuteReply.suggestion) : confirmCommute()}>이 조건으로 계속</button>
+              {followupCard && commuteReply.status === "done" && commuteReply.suggestion && (
+                <button type="button" className="maru-primary" onClick={() =>
+                  savePreferenceFollowup(commuteReply.prompt, commuteReply.suggestion)}>이 조건으로 계속</button>
               )}
               <button type="button" onClick={dismissCommuteReply}>
                 {commuteReply.status === "loading" ? "답변 취소" : "다시 입력"}
@@ -2253,7 +2350,7 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
             } : submitInput}>
               <input value={input} onChange={event => setInput(event.target.value)} maxLength={140}
                 aria-label={followupCard ? "생활환경 후속 답변" : "마루에게 답하기"}
-                placeholder={followupQuestion?.placeholder ?? question.placeholder} />
+                placeholder={housingReview?.confirmed ? "예: 그대로 해줘, 보증금만 800만 원으로 낮춰줘" : followupQuestion?.placeholder ?? question.placeholder} />
               <button type="submit" className="maru-primary"
                 disabled={commuteReply?.status === "loading" || !input.trim()}>
                 {reviewIndex === null || followupCard ? "답하기" : "답변 수정"}

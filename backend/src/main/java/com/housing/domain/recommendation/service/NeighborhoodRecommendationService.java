@@ -1,6 +1,7 @@
 /*
  * 센텀시티역을 기준으로 후보를 조회하고 통근·주택 조건 판정과 순위 결과를 하나의 응답으로 묶습니다.
- * COMMUTE는 통근 후보를 보여주고, FINAL은 주택 조건을 확인한 뒤 확정 순위와 참고 순위를 구분합니다.
+ * COMMUTE는 통근 후보를 보여주고, FINAL은 통근 결과로 순위 대상과 참고 후보를 나눈 뒤 생활환경 선호로 순위를 매깁니다.
+ * 주택 조건(시세·개별 매물 조건)은 동네 상태와 점수에 영향을 주지 않는 참고 정보로만 전달합니다.
  * Commute, rent, and supported facility walking times use external data.
  */
 package com.housing.domain.recommendation.service;
@@ -63,7 +64,6 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-import static com.housing.domain.recommendation.dto.NeighborhoodRecommendationResponse.CandidateStatus.MATCHED;
 import static com.housing.domain.recommendation.dto.NeighborhoodRecommendationResponse.CandidateStatus.NEEDS_REVIEW;
 import static com.housing.domain.recommendation.dto.NeighborhoodRecommendationResponse.CandidateStatus.NOT_MATCHED;
 
@@ -127,11 +127,11 @@ public class NeighborhoodRecommendationService {
             return new NeighborhoodRecommendationResponse(Stage.COMMUTE, candidates, List.of(), List.of());
         }
 
-        // Transaction medians do not include management fees or an individual listing price.
+        // 통근 확인(MATCHED)은 순위 대상, 통근 미확인(NEEDS_REVIEW)은 점수만 보여주는 참고 후보입니다.
+        // 제외(NOT_MATCHED)된 동네는 랭커가 무시합니다. 통근시간은 동점 처리에만 쓰입니다.
         var ranking = NeighborhoodRanker.rank(evaluated.stream()
-                .filter(result -> request.commute().maxCommuteMinutes() == null || result.commute().minutes() != null)
                 .map(result -> new RankingCandidate(result.neighborhood().regionCode(), result.status(),
-                        result.commute().minutes(), null, result.walkingMinutes()))
+                        result.commute().minutes(), result.walkingMinutes()))
                 .toList(), request.preferences(), request.preferenceOrder(), request.maxWalkMinutes());
         Map<String, RankedCandidate> confirmed = indexRanks(ranking.confirmed().candidates());
         Map<String, RankedCandidate> reference = indexRanks(ranking.reference().candidates());
@@ -228,26 +228,31 @@ public class NeighborhoodRecommendationService {
                                            Consumer<FacilityProgress> onFacility) {
         RouteTiming route = findCommute(neighborhood, request.commute().mode(), request.analysisId());
         DataSource routeSource = route.minutes() == null ? null : DataSource.ROUTE_API;
-        var commute = NeighborhoodCommuteEvaluator.evaluate(request.commute(), neighborhood.origin(), route.minutes());
+        var commute = NeighborhoodCommuteEvaluator.evaluate(request.commute(), neighborhood.origin(), route.minutes(),
+                route.status());
         List<ConditionCheck> checks = new ArrayList<>(commute.checks());
         String lookupExplanation = switch (route.status()) {
-            case QUOTA_EXCEEDED -> "경로 API의 조회 한도에 도달해 통근시간을 확인하지 못했어요.";
-            case NO_ROUTE -> "선택한 교통수단으로 조회된 통근 경로가 없어요.";
+            case QUOTA_EXCEEDED -> "경로 API의 조회 한도에 도달해 통근시간을 확인하지 못했어요. 잠시 후 다시 조회해 주세요.";
+            case UNAVAILABLE -> "경로 API 응답을 받지 못해 통근시간을 확인하지 못했어요. 잠시 후 다시 조회해 주세요.";
             default -> null;
         };
         if (lookupExplanation != null) {
             checks.replaceAll(check -> "COMMUTE_TIME".equals(check.key())
                     ? new ConditionCheck(check.key(), check.status(), lookupExplanation) : check);
         }
+        // 동네 상태는 통근 결과로만 정합니다.
         CandidateStatus status = commute.status();
 
         if (request.stage() == Stage.FINAL) {
+            // 아래 주택 조건 확인 항목은 모두 참고용이며 status를 바꾸지 않습니다.
             var housing = request.housing();
             if (estimate == null) {
                 checks.add(new ConditionCheck("AREA_RENT_DATA", NEEDS_REVIEW, "이 동네의 해당 유형 실거래 시세를 확인하지 못했어요."));
             } else {
-                addMarketComparison(checks, "AREA_DEPOSIT", "보증금", estimate.medianDepositWon(), housing.maxDepositWon());
-                addMarketComparison(checks, "AREA_RENT", "월세", estimate.medianMonthlyRentWon(), housing.maxMonthlyRentWon());
+                addMarketComparison(checks, "AREA_DEPOSIT", "보증금", estimate, estimate.medianDepositWon(),
+                        housing.maxDepositWon());
+                addMarketComparison(checks, "AREA_RENT", "월세", estimate, estimate.medianMonthlyRentWon(),
+                        housing.maxMonthlyRentWon());
             }
             // This flow has district transaction medians but no verified listing facts.
             var housingEvaluation = NeighborhoodHousingEvaluator.evaluate(housing, null);
@@ -257,7 +262,6 @@ public class NeighborhoodRecommendationService {
                             ? "월 지출 상한을 입력하고 개별 매물의 월세와 관리비를 확인해야 해요."
                             : "월 지출 상한 " + housing.maxMonthlyCostWon()
                                     + "원과 비교하려면 개별 매물의 월세와 관리비가 필요해요."));
-            status = combineStatus(status, housingEvaluation.status());
         }
 
         MajorRoadProximity majorRoadProximity = null;
@@ -278,12 +282,16 @@ public class NeighborhoodRecommendationService {
     }
 
     private static void addMarketComparison(List<ConditionCheck> checks, String key, String label,
-                                            Long median, Long limit) {
+                                            HousingEstimate estimate, Long median, Long limit) {
         if (median == null || limit == null) {
             return;
         }
-        String comparison = median > limit ? "예산 상한보다 높아요." : "예산 상한 이내예요.";
-        checks.add(new ConditionCheck(key, NEEDS_REVIEW, "실거래 " + label + " 중앙값은 " + comparison));
+        String comparison = median > limit ? "예산 상한보다 높아요" : "예산 상한 이내예요";
+        String basis = estimate.transactionMonth() == null
+                ? "거래 " + estimate.transactionCount() + "건"
+                : estimate.transactionMonth() + " 거래 " + estimate.transactionCount() + "건";
+        checks.add(new ConditionCheck(key, NEEDS_REVIEW,
+                "시세 참고: 실거래 " + label + " 중앙값이 " + comparison + " (" + basis + ")."));
     }
 
     private Map<Preference, FacilityAccess> findFacilityAccess(Neighborhood neighborhood, Set<Preference> preferences,
@@ -389,16 +397,6 @@ public class NeighborhoodRecommendationService {
                 throw kakaoFailure instanceof QuotaExceededException ? kakaoFailure : odsayFailure;
             }
         }
-    }
-
-    private static CandidateStatus combineStatus(CandidateStatus commute, CandidateStatus housing) {
-        if (commute == NOT_MATCHED || housing == NOT_MATCHED) {
-            return NOT_MATCHED;
-        }
-        if (commute == NEEDS_REVIEW || housing == NEEDS_REVIEW) {
-            return NEEDS_REVIEW;
-        }
-        return MATCHED;
     }
 
     private static Map<String, RankedCandidate> indexRanks(List<RankedCandidate> candidates) {

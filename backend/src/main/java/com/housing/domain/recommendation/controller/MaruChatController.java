@@ -5,7 +5,10 @@ package com.housing.domain.recommendation.controller;
 
 import com.housing.domain.recommendation.service.MaruOpenAiClient;
 import com.housing.domain.recommendation.service.MaruOpenAiClient.CommuteInput;
+import com.housing.domain.recommendation.service.MaruOpenAiClient.HousingContext;
+import com.housing.domain.recommendation.service.MaruOpenAiClient.HousingDecision;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.security.Principal;
 import java.util.HashMap;
 import java.util.Map;
@@ -81,6 +84,9 @@ public class MaruChatController {
         if (message.length() > 140) {
             return ResponseEntity.badRequest().build();
         }
+        if (request.housingContext() != null) {
+            return streamReply(emitter -> sendHousingReply(emitter, message, request.housingContext()));
+        }
         if (Boolean.TRUE.equals(request.walkingLimit())) {
             return streamReply(emitter -> sendWalkingReply(emitter, message));
         }
@@ -130,13 +136,45 @@ public class MaruChatController {
 
     private void sendRecommendationExplanation(SseEmitter emitter, String facts) {
         try {
-            Optional<String> explanation = openAi.explainRecommendation(facts);
-            if (explanation.isPresent() && !Thread.currentThread().isInterrupted()) {
-                sendText(emitter, explanation.get());
+            openAi.streamRecommendationExplanation(facts, delta -> {
+                try {
+                    sendText(emitter, delta);
+                } catch (IOException disconnected) {
+                    throw new UncheckedIOException(disconnected);
+                }
+            });
+            if (!Thread.currentThread().isInterrupted()) {
+                finishStream(emitter);
+            }
+        } catch (UncheckedIOException | IOException disconnected) {
+            emitter.complete();
+        } catch (IllegalStateException | IllegalArgumentException error) {
+            if (!Thread.currentThread().isInterrupted()) {
+                LOGGER.warn("Maru explanation stream ended ({})", error.getClass().getSimpleName());
+            }
+            emitter.complete();
+        }
+    }
+
+    private void sendHousingReply(SseEmitter emitter, String message, HousingContext context) {
+        Optional<HousingDecision> decision;
+        try {
+            decision = openAi.interpretHousing(message, context);
+        } catch (IllegalStateException | IllegalArgumentException unavailable) {
+            LOGGER.warn("Maru housing interpretation failed ({})", unavailable.getClass().getSimpleName());
+            decision = Optional.empty();
+        }
+        if (Thread.currentThread().isInterrupted()) {
+            return;
+        }
+        try {
+            if (decision.isPresent()) {
+                emitter.send(SseEmitter.event().name("housing").data(decision.get(), MediaType.APPLICATION_JSON));
+            } else {
+                sendText(emitter, "저장한 조건을 그대로 쓸지, 보증금이나 월세를 얼마로 바꿀지 알려주세요.");
             }
             finishStream(emitter);
-        } catch (IOException | IllegalStateException | IllegalArgumentException error) {
-            LOGGER.warn("Maru explanation stream ended ({})", error.getClass().getSimpleName());
+        } catch (IOException | IllegalStateException disconnected) {
             emitter.complete();
         }
     }
@@ -287,9 +325,9 @@ public class MaruChatController {
     }
 
     public record ChatRequest(@NotBlank @Size(max = 480) String message, Boolean walkingLimit,
-                              Boolean explainRecommendation) {
+                              Boolean explainRecommendation, @Valid HousingContext housingContext) {
         public ChatRequest(String message) {
-            this(message, null, null);
+            this(message, null, null, null);
         }
     }
 }
