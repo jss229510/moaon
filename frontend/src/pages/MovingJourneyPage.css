@@ -89,6 +89,38 @@
 .journey-welcome-steps span { display: inline-flex; align-items: center; gap: 9px; white-space: nowrap; }
 .journey-welcome-steps svg { color: #59709c; font-size: 19px; }
 .journey-maru-stage { display: grid; place-items: end center; min-width: 0; }
+
+/* 환영 카드: 포인터를 올리면 살짝 떠오른다(마우스 환경만). 시작을 누르면 짧게 강조된다. */
+.journey-welcome-card { transition: transform .35s cubic-bezier(.2, .7, .2, 1), box-shadow .35s ease, border-color .35s ease; }
+@media (hover: hover) and (pointer: fine) {
+  .journey-welcome-card:hover { transform: translateY(-4px); box-shadow: 0 30px 56px #2037261f; }
+  .journey .journey-start:hover .journey-start-arrow { transform: translateX(4px); }
+}
+.journey .journey-start { display: inline-flex; align-items: center; gap: 10px; transition: background-color .2s ease, transform .2s ease; }
+.journey-start-arrow { font-size: 1.1em; transition: transform .25s cubic-bezier(.2, .7, .2, 1); }
+.journey-intro.is-launching .journey-welcome-card { transform: translateY(-6px) scale(1.008); border-color: #bfdbfe; box-shadow: 0 32px 64px #1d4ed82b; }
+.journey-intro.is-launching .journey-start-arrow { transform: translateX(8px); }
+
+/* 마루 + 점선 경로 장면(정사각형). 경로 SVG와 3D 캔버스가 같은 좌표 상자를 쓴다. */
+.journey-maru-scene { position: relative; width: min(100%, 640px, 74svh); aspect-ratio: 1; }
+.journey-route { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; overflow: visible; }
+.journey-route-reveal { fill: none; stroke: #fff; stroke-width: 18; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; animation: journey-route-draw 1.4s cubic-bezier(.45, 0, .2, 1) .2s forwards; }
+@keyframes journey-route-draw { to { stroke-dashoffset: 0; } }
+.journey-route-line { fill: none; stroke: #93b4ea; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 1 13; transition: stroke .3s ease, stroke-width .3s ease; }
+.journey-route-start { fill: #fff; stroke: #93b4ea; stroke-width: 3; }
+.journey-route-home-base { fill: #fff; stroke: #d9e5f8; stroke-width: 2; filter: drop-shadow(0 8px 14px #1d4ed824); transition: stroke .3s ease; }
+.journey-route-home-icon { fill: none; stroke: var(--journey-green); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.journey-route-home-glow-launch { opacity: 0; transition: opacity .3s ease; }
+.journey-route-traveler-halo { fill: #3b82f6; opacity: .2; }
+.journey-route-traveler-dot { fill: #2563eb; stroke: #fff; stroke-width: 3; }
+.journey-intro.is-launching .journey-route-line { stroke: #2563eb; stroke-width: 5; }
+.journey-intro.is-launching .journey-route-home-base { stroke: #93c5fd; }
+.journey-intro.is-launching .journey-route-home-glow-launch { opacity: 1; }
+
+.maru-walker { position: absolute; left: 0; bottom: 0; z-index: 1; width: 78%; aspect-ratio: 1; }
+.maru-walker-canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .6s ease; }
+.maru-walker.is-ready .maru-walker-canvas { opacity: 1; }
+.maru-walker .journey-maru-media { width: 100%; }
 .journey-maru-media { position: relative; width: min(100%, 620px); }
 .journey-maru-media video { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .journey-maru-media canvas, .journey-maru-media img { width: 100%; max-height: 72svh; object-fit: contain; }
@@ -157,6 +189,7 @@
   .journey-welcome-card { max-width: 660px; justify-self: center; }
   .journey-maru-stage { width: 100%; max-width: 520px; justify-self: center; }
   .journey-maru-media canvas, .journey-maru-media img { max-height: 45svh; }
+  .journey-maru-scene { width: min(100%, 460px, 52svh); }
   .journey-shell { grid-template-columns: minmax(0, 1fr); width: calc(100% - 24px); margin: 14px auto; }
   .journey-sidebar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .journey-sidebar h2, .journey-sidebar p { grid-column: 1 / -1; }
@@ -164,6 +197,10 @@
 @media (prefers-reduced-motion: reduce) {
   .journey-maru-media video, .journey-maru-media canvas { display: none; }
   .journey-maru-media .journey-maru-static { display: block; }
+  .journey-route-reveal { animation: none; stroke-dashoffset: 0; }
+  .journey-welcome-card, .journey-start-arrow, .journey-route-line, .journey-route-home-base,
+  .journey-route-home-glow-launch, .maru-walker-canvas { transition: none; }
+  .journey-welcome-card:hover { transform: none; }
 }
 @media (max-width: 510px) {
   .journey-welcome-steps { flex-wrap: wrap; justify-content: flex-start; font-size: 13px; }

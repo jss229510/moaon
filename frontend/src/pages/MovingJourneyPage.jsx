@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
-import { FiCalendar, FiHome, FiMapPin } from "react-icons/fi";
 import maruImage from "../assets/maru-beaver.png";
 import maruMotion from "../assets/maru-motion.mp4";
 import PageHeader from "../components/PageHeader";
 import { compareHomes } from "../features/journey/compareHomes";
 import CompareHomeCard, { CompareFooter } from "../features/journey/CompareHomeCard";
+import JourneyWelcome from "../features/journey/JourneyWelcome";
 import MaruCompareSummary from "../features/journey/MaruCompareSummary";
 import { DemoCompare, DemoContract, DemoMoving, DemoMoveIn, demoScenario, demoStageTasks } from "./MovingJourneyDemo";
 import "./MovingJourneyPage.css";
@@ -319,28 +319,7 @@ export default function MovingJourneyPage({
   }
 
   if (view === -1) {
-    return (
-      <section className="journey journey-intro" aria-labelledby="journey-welcome">
-        <div className="journey-welcome-card">
-          <strong>이사 여정 시작하기</strong>
-          <h1 id="journey-welcome">안녕하세요, 마루예요!</h1>
-          <p>새 직장 근처에서 살 동네를 찾고 계신가요? 마루와 함께 통근과 예산에 맞는 동네를 찾아봐요.</p>
-          <p>관심 있는 집을 비교하고, 계약과 보증 확인부터 이사 예약과 입주 후 할 일까지 한 곳에서 챙길 수 있어요. 지역의 청년 월세·이사비 지원과 LH 공공임대 공고도 필요한 때에 살펴봐요.</p>
-          <div className="journey-actions">
-            <button className="journey-primary" type="button" onClick={onStart}>자, 그럼 시작해볼까요?</button>
-          </div>
-          <small className="journey-welcome-note">동네 찾기부터 입주 준비까지 한곳에서</small>
-          <div className="journey-welcome-steps" aria-label="이사 여정 단계">
-            <span><FiMapPin aria-hidden="true" /> 동네 찾기</span>
-            <span><FiHome aria-hidden="true" /> 집 비교하기</span>
-            <span><FiCalendar aria-hidden="true" /> 이사 준비하기</span>
-          </div>
-        </div>
-        <div className="journey-maru-stage">
-          <TransparentMaruVideo />
-        </div>
-      </section>
-    );
+    return <JourneyWelcome onStart={onStart} fallback={<TransparentMaruVideo />} />;
   }
 
   return (
