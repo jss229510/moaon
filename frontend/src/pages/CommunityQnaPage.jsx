@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import PageHeader from "../components/PageHeader";
 import { apiRequest, getServerSession } from "../utils/apiClient";
 
 const categories = ["전체", "지역·매물", "계약·보증", "청년 지원", "이사 준비"];
@@ -232,11 +233,6 @@ function CommunityQnaPage({ onNavigate, onNotify }) {
         .qna-page button{font:inherit;cursor:pointer}
         .qna-back{display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:0;border:0;background:transparent;color:var(--color-text-muted);font-size:13px;font-weight:800}
         .qna-back:hover{color:var(--color-primary-strong)}
-        .qna-hero{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;padding:26px 0 30px}
-        .qna-kicker{margin:0 0 12px;color:var(--color-primary-strong);font-size:14px;font-weight:900;letter-spacing:.08em}
-        .qna-hero h1{margin:0;font-size:clamp(36px,3.4vw,54px);line-height:1.12;letter-spacing:-.06em}
-        .qna-hero h1 b{color:var(--color-primary-strong)}
-        .qna-hero p{margin:16px 0 0;color:var(--color-text-muted);font-size:16px;line-height:1.6}
         .qna-write-button{flex:none;padding:13px 20px;border:0;border-radius:8px;background:var(--color-primary-strong);color:#fff;font-size:14px;font-weight:900}
         .qna-write-button:hover{background:var(--color-primary)}
         .qna-form{display:grid;gap:12px;margin-bottom:22px;padding:22px;border:1px solid var(--color-border);border-radius:15px;background:linear-gradient(145deg,var(--color-surface),var(--color-surface-soft))}
@@ -285,8 +281,6 @@ function CommunityQnaPage({ onNavigate, onNotify }) {
         .qna-empty{padding:48px 20px;color:var(--color-text-muted);font-size:14px;text-align:center}
         .qna-notice{margin:14px 0 0;color:var(--color-text-muted);font-size:12px}
         @media(max-width:760px){
-          .qna-hero{display:block;padding:16px 0 24px}
-          .qna-hero h1{font-size:34px}
           .qna-write-button{width:100%;margin-top:18px}
           .qna-form-row{grid-template-columns:1fr}
           .qna-tools{width:100%}
@@ -298,14 +292,9 @@ function CommunityQnaPage({ onNavigate, onNotify }) {
 
       <button className="qna-back" type="button" onClick={() => onNavigate("customer-center")}>고객센터로 돌아가기</button>
 
-      <header className="qna-hero">
-        <div>
-          <p className="qna-kicker">COMMUNITY Q&amp;A</p>
-          <h1>다른 이용자들은<br /><b>이런 걸 궁금해했어요.</b></h1>
-          <p>이사·계약·청년 지원에 대해 이용자들이 남긴 질문과 답변을 모아 봤어요.</p>
-        </div>
+      <PageHeader title="고객센터" description="다른 이용자의 질문을 읽고 이사·계약·청년 지원에 관해 질문할 수 있어요.">
         <button className="qna-write-button cta-button" type="button" onClick={() => setIsWriting((value) => !value)}>{isWriting ? "작성 닫기" : "질문 남기기"}</button>
-      </header>
+      </PageHeader>
 
       {isWriting && (
         <form className="qna-form" onSubmit={submitQuestion}>

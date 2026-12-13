@@ -210,7 +210,7 @@ function App() {
   };
 
   const startJourneyAnalysis = (useDemo = false) => {
-    navigate("journey-analysis", { demoMode: useDemo === true });
+    navigate("journey-analysis", { demoMode: useDemo === true, maruFlow: { started: true } });
     window.scrollTo(0, 0);
   };
 
@@ -412,7 +412,7 @@ function App() {
   const isAuthPage = step === "login" || step === "signup";
   const isOnboardingLayout = step === "onboarding" || step === "conditions-edit";
   const isMaruAnalysis = step === "journey-analysis" || step === "custom-analysis";
-  const isStandalonePage = isAuthPage || isOnboardingLayout || isMaruAnalysis;
+  const isStandalonePage = isAuthPage || isOnboardingLayout;
   const headerStep = journeySteps.has(step) ? "moving-journey"
     : step === "community-qna" ? "customer-center"
     : ["property-compare", "property-detail", "property-recommendations"].includes(step) ? "property-map-search"
@@ -424,7 +424,7 @@ function App() {
       <main className={step === "landing" ? "container landing-container" : isOnboardingLayout ? "onboarding-container" : isMaruAnalysis ? "maru-analysis-container" : isAuthPage ? "auth-container" : step === "moving-journey" ? "journey-container" : "container"}>
         {step === "landing" && (
           <LandingPage properties={properties} onStartJourney={() => openJourney()}
-            onStartAnalysis={startJourneyAnalysis} onNavigate={setStep} onPropertyDetail={openPropertyDetail} onOpenRegionSearch={openRegionSearch} />
+            onStartAnalysis={() => openJourney()} onNavigate={setStep} onPropertyDetail={openPropertyDetail} onOpenRegionSearch={openRegionSearch} />
         )}
         {isAuthPage && <AuthPage mode={step} onModeChange={setStep} onComplete={completeAuth} />}
         {step === "onboarding" && <OnboardingPage onComplete={() => navigate("landing", {}, true)} onNotify={notify} />}
@@ -448,6 +448,7 @@ function App() {
             onUpdate={demoMode ? setDemoPlan : setJourneyPlan}
             onMaru={() => startJourneyAnalysis(Boolean(demoMode))}
             onSupport={() => setStep("journey-support")}
+            onDocuments={() => setStep("journey-documents")}
           />
         )}
         {step === "journey-analysis" && (
@@ -467,14 +468,14 @@ function App() {
         {step === "journey-documents" && (
           <>
             <button className="back" type="button" onClick={() => openJourney(3)}>이사 여정 계약·보증 확인</button>
-            <DocumentsPage onNotify={notify} onContracts={() => setStep("contracts")} />
+            <DocumentsPage onNotify={notify} onPolicies={() => setStep("support")} />
           </>
         )}
         {["property-map-search", "property-recommendations", "property-compare"].includes(step) && <PropertyMapSearchPage initialSearchRegion={navigation.mapSearchRegion ?? ""} initialCompareRegions={navigation.mapCompareRegions ?? []}
           initialListingSearch={navigation.maruListingSearch} journeyImport={navigation.journeyImport ?? null} onImportToJourney={importToJourney} onCancelJourneyImport={() => openJourney(2)} />}
         {step === "property-detail" && <PropertyDetailPage property={selectedProperty} activeCategoryId={navigation.section ?? "overview"} onCategoryChange={section => navigate(step, { section })} onBack={() => goBack(() => setStep("property-map-search"))} onNext={() => setStep("support")} />}
         {step === "support" && <SupportPage onDocuments={() => setStep("documents")} />}
-        {step === "documents" && <DocumentsPage onNotify={notify} onContracts={() => setStep("contracts")} />}
+        {step === "documents" && <DocumentsPage onNotify={notify} onPolicies={() => setStep("support")} />}
         {step === "contracts" && <ContractsPage onNavigate={setStep} />}
         {step === "notifications" && <NotificationsPage />}
         {step === "mypage" && <MyPage active={navigation.section ?? "dashboard"} onSectionChange={section => navigate(step, { section })} onNavigate={setStep} onCompareRegions={openRegionComparison} onOpenRegionSearch={openRegionSearch} onEditCondition={stepId => navigate("conditions-edit", { editStep: stepId })} onNotify={notify} authUser={authUser} />}

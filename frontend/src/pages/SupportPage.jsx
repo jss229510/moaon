@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { FiSearch, FiBookOpen, FiMapPin, FiFileText, FiBookmark, FiX, FiRefreshCw, FiSliders, FiInfo, FiHome, FiTruck, FiCreditCard, FiGrid, FiCheck } from "react-icons/fi";
+import { FiSearch, FiBookOpen, FiMapPin, FiFileText, FiBookmark, FiX, FiRefreshCw, FiSliders, FiInfo, FiHome, FiTruck, FiCreditCard, FiGrid } from "react-icons/fi";
+import PageHeader from "../components/PageHeader";
 import { policyExamples, policyPortals, policyRegions } from "../data/policyLibrary";
 import { filterPolicies, safeExternalUrl } from "../data/policyLibraryUtils";
 import { loadUserState, saveUserState } from "../utils/userStateSync";
@@ -110,11 +111,7 @@ export default function SupportPage() {
   function changePreview() { setPreview((value) => !value); reset(); }
 
   return <section className="policy-library" aria-labelledby="policy-library-title">
-    <div className="pl-breadcrumb">주거지원 정책 <span>/</span> <b>정책 자료실</b></div>
-    <header className="pl-hero">
-      <div><p className="pl-eyebrow"><span /> HOUSING POLICY LIBRARY</p><h1 id="policy-library-title">새로운 시작에 필요한<br /><em>주거지원 정책, 한곳에서.</em></h1><p className="pl-intro">이사할 지역의 월세 지원부터 공공임대, 이사비까지.<br />공식 기관의 정책 자료를 찾아보고 차근차근 준비하세요.</p><div className="pl-hero-sources"><span><FiCheck /> 공식 기관 자료</span><span><FiMapPin /> 지역별 정책 탐색</span><span><FiBookmark /> 관심 자료 저장</span></div></div>
-      <div className="pl-hero-art" aria-hidden="true"><div className="pl-art-orbit" /><div className="pl-art-paper back" /><div className="pl-art-paper front"><div className="pl-art-mark"><FiHome /></div><i /><i /><i /><div className="pl-art-check"><FiCheck /></div></div><span className="pl-art-label"><FiBookOpen /> 나의 주거지원 자료실</span></div>
-    </header>
+    <PageHeader title="주거지원 정책" description="지역과 조건에 맞는 주거지원 정책 자료를 검색하고 확인할 수 있어요." />
 
     <form className="pl-search-panel" onSubmit={(event) => { event.preventDefault(); setFilters({ ...draft, keyword: draft.keyword.trim() }); setPage(1); }}>
       <div className="pl-search-top"><label className="pl-search-input"><FiSearch /><span className="pl-sr-only">정책명 또는 키워드</span><input value={draft.keyword} onChange={(event) => setDraft({ ...draft, keyword: event.target.value })} placeholder="어떤 지원이 필요하세요? 정책명이나 키워드를 검색해 보세요" /></label><button className="pl-primary cta-button" type="submit"><FiSearch /> 정책 검색</button></div>

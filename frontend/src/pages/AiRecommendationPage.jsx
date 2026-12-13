@@ -1465,6 +1465,8 @@ const maruChatStyles = `
     padding-inline-start: calc(var(--maru-character-width) + var(--maru-chat-gap)); gap: 8px;
   }
   .maru-chat .maru-composer input { min-height: 46px; }
+  .maru-flow .maru-send-button { display: grid; place-items: center; width: 42px; height: 42px; align-self: center; margin-right: 5px; padding: 9px; border-radius: 10px; }
+  .maru-send-button svg { width: 23px; height: 23px; }
   .maru-chat .maru-results-layout .maru-chat-body { display: block; max-width: none; }
   .maru-result-summary { display: grid; gap: 8px; padding: 15px; border: 1px solid var(--maru-line); border-radius: 14px; background: var(--maru-paper); }
   .maru-result-summary header { display: flex; align-items: start; justify-content: space-between; gap: 8px; }
@@ -2884,9 +2886,9 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
               <input value={input} onChange={event => setInput(event.target.value)} maxLength={140}
                 aria-label={followupCard ? "생활환경 후속 답변" : "마루에게 답하기"}
                 placeholder={housingReview?.confirmed ? "예: 그대로 해줘, 보증금만 800만 원으로 낮춰줘" : followupQuestion?.placeholder ?? question.placeholder} />
-              <button type="submit" className="maru-primary"
+              <button type="submit" className="maru-primary maru-send-button" aria-label={reviewIndex === null || followupCard ? "답변 보내기" : "답변 수정하기"}
                 disabled={commuteReply?.status === "loading" || !input.trim()}>
-                {reviewIndex === null || followupCard ? "답하기" : "답변 수정"}
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m21 3-7.5 18-3.7-7.8L2 9.5 21 3Z" /><path d="m9.8 13.2 5-5" /></svg>
               </button>
             </form>
           </div>

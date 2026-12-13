@@ -628,15 +628,8 @@
 .my-page .my-side button.active svg {
   color: #fff !important;
 }
-.my-page .my-hero {
-  background: linear-gradient(
-    110deg,
-    var(--color-surface-soft),
-    #dbeafe
-  ) !important;
-}
 .my-page
-  :is(.my-hero span, .my-hero b, .my-stats i, .my-list i, .my-condition-link) {
+  :is(.my-stats i, .my-list i, .my-condition-link) {
   color: var(--color-primary-strong) !important;
 }
 .my-page :is(.my-stats button, .my-panel) {

@@ -1,6 +1,7 @@
 package com.housing.global.storage;
 
 import com.housing.domain.document.service.DocumentFileService;
+import com.housing.domain.document.service.ContractAnalysisService;
 import com.housing.global.auth.LocalAuthService;
 import java.io.IOException;
 import java.io.InputStream;
@@ -8,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -29,6 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
 
 /**
  * 계약 문서 원본 파일을 사용자별로 서버 로컬 디스크에 저장한다.
@@ -44,9 +47,26 @@ public class LocalContractFileController {
 
     private final LocalAuthService localAuthService;
     private final DocumentFileService documentFileService;
+    private final ContractAnalysisService contractAnalysisService;
 
     @Value("${app.local-store.upload-path:./data/uploads}")
     private String uploadPath;
+
+    @GetMapping
+    public List<UploadedFile> list(@RequestHeader(value = "Authorization", required = false) String authorization) {
+        return documentFileService.listUploads(currentUserId(authorization)).stream()
+                .map(item -> new UploadedFile(item.getStoredFileName(), item.getOriginalFileName(),
+                        item.getFileType(), item.getFileSize()))
+                .toList();
+    }
+
+    @PostMapping("/{fileId}/analyze")
+    public JsonNode analyze(
+            @RequestHeader(value = "Authorization", required = false) String authorization,
+            @PathVariable String fileId
+    ) {
+        return contractAnalysisService.analyze(requireFile(currentUserId(authorization), fileId));
+    }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public UploadedFile upload(

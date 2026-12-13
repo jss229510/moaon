@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { FiCrosshair, FiMapPin, FiSearch, FiX } from "react-icons/fi";
 import { MdAccountBalance, MdDirectionsCar, MdDirectionsWalk, MdExpandMore, MdFitnessCenter, MdLocalGroceryStore, MdLocalHospital, MdLocalLaundryService, MdPark, MdSchool, MdShoppingBag, MdStore, MdSubway } from "react-icons/md";
 import PropertyPinMap from "../components/PropertyPinMap";
+import PageHeader from "../components/PageHeader";
 import { MAX_COMPARE, distanceMeters, formatManwon, getFallbackLocation } from "../data/mapListingData";
 import { cities, noPreference } from "../data/maruRecommendation";
 import { findRegionLabel } from "../utils/kakaoRegion";
@@ -497,14 +498,9 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
 
   return (
     <section className="map-search-page">
-      <header className="map-search-hero">
-        <div>
-          <p className="map-search-eyebrow">매물 검색</p>
-          <h1>지도에서 매물을 고르고<br />바로 비교해 보세요.</h1>
-          <p className="map-search-desc">지도에서 원하는 지역과 매물을 선택하고, 한눈에 비교해 보세요.<br />복잡한 부동산 정보를 쉽고 빠르게 확인할 수 있습니다.</p>
-        </div>
+      <PageHeader title="매물 검색" description="지역과 매물을 지도에서 찾고 최대 3개까지 비교할 수 있어요.">
         <div className="map-search-steps"><span><i>1</i> 주소 검색</span><span><i>2</i> 지도에서 매물 선택</span><span><i>3</i> 최대 3개 비교</span></div>
-      </header>
+      </PageHeader>
       <form className="map-search-form" onSubmit={(event) => { event.preventDefault(); runSearch(searchText); }}>
           <FiSearch aria-hidden="true" />
           <input value={searchText} onChange={(event) => setSearchText(event.target.value)} aria-label="지역 검색" placeholder="예) 서울 종로구, 성수역, 한남동" />

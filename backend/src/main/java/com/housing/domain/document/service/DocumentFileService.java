@@ -3,6 +3,7 @@ package com.housing.domain.document.service;
 import com.housing.domain.document.entity.DocumentReviewEntity;
 import com.housing.domain.document.repository.DocumentReviewRepository;
 import com.housing.domain.user.repository.UserRepository;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
@@ -12,6 +13,12 @@ import tools.jackson.databind.JsonNode;
 public class DocumentFileService {
     private final UserRepository users;
     private final DocumentReviewRepository reviews;
+
+    public List<DocumentReviewEntity> listUploads(String loginId) {
+        return users.findByLoginId(loginId)
+                .map(user -> reviews.findAllByUserIdOrderByCreatedAtDesc(user.getId()))
+                .orElseGet(List::of);
+    }
 
     public void recordUpload(String loginId, String fileId, String originalName, String contentType, long size) {
         users.findByLoginId(loginId).ifPresent(user -> reviews.saveAndFlush(new DocumentReviewEntity(
