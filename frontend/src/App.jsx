@@ -14,7 +14,8 @@ import NotificationsPage from "./pages/NotificationsPage";
 import MovingJourneyPage from "./pages/MovingJourneyPage";
 import { createDemoPlan, demoScenario } from "./pages/MovingJourneyDemo";
 import { listingToHome } from "./features/journey/listingToHome";
-import { areaLocation, pickRecommendedListings } from "./features/journey/recommendListings";
+import { areaLocation, getMaruListings, pickRecommendedListings, RECOMMEND_COUNT } from "./features/journey/recommendListings";
+import { lifestyleFromFacilities, lifestyleTypes, preferencesKey } from "./features/journey/lifestylePreferences";
 import { loadListings } from "./utils/loadListings";
 import { FACILITY_TYPES, fetchNearbyFacilities } from "./utils/nearbyFacilities";
 import PropertyDetailPage from "./pages/PropertyDetailPage";
@@ -213,8 +214,26 @@ function App() {
     window.scrollTo(0, 0);
   };
 
+  const areaFromMaruSearch = (conditions) => {
+    const at = [conditions.latitude, conditions.longitude];
+    return {
+      city: conditions.city,
+      name: conditions.neighborhood,
+      ...(at.every(Number.isFinite) && { at }),
+      conditions: conditions.summary,
+      preferences: conditions.preferences,
+      criteria: {
+        lease: conditions.lease, building: conditions.building, room: conditions.room,
+        budget: conditions.budgetManwon, deposit: conditions.depositManwon,
+        monthlyCostLimitWon: conditions.monthlyCostLimitWon,
+      },
+      maruSearch: conditions,
+    };
+  };
+
   // area.listings: 마루 생활권 화면에서 사용자가 고른 매물([{ listing, note }]). 있으면 그 매물을 집 비교에 담는다.
-  const saveJourneyArea = ({ listings: chosen, ...area }) => {
+  const saveJourneyArea = ({ listings: chosen, maruSearch, ...selection }) => {
+    const area = maruSearch ? areaFromMaruSearch(maruSearch) : selection;
     if (navigationRef.current.demoMode) setDemoPlan(plan => ({ ...plan, area }));
     else {
       setJourneyPlan(plan => ({ ...plan, area }));
@@ -234,7 +253,15 @@ function App() {
     const region = area.city + " " + area.name;
     setRecommendingRegion(region);
     try {
-      const picks = chosen ?? pickRecommendedListings(await loadListings(location), area.criteria);
+      let picks = chosen;
+      if (!picks) {
+        if (area.maruSearch) {
+          picks = getMaruListings(location, area.maruSearch)
+            .slice(0, RECOMMEND_COUNT).map(listing => ({ listing, note: "조건에 맞는 샘플 매물" }));
+        } else {
+          picks = pickRecommendedListings(await loadListings(location), area.criteria);
+        }
+      }
       const subwayOnly = FACILITY_TYPES.filter(type => type.key === "subway");
       const withTimeout = promise => Promise.race([promise, new Promise(resolve => window.setTimeout(() => resolve([]), 8000))]);
       const homes = await Promise.all(picks.map(async ({ listing, note }) => {
@@ -291,6 +318,35 @@ function App() {
     openJourney(2);
   };
 
+  // 집 비교에 담긴 매물마다 마루에서 고른 생활선호(편의점·공원 등)의 가장 가까운 곳을 찾아 둔다.
+  // 매물 검색에서 담아 좌표가 있는 매물만 찾고, 선호가 바뀌면(lifestyleFor가 다르면) 다시 찾는다.
+  const lifestyleRequestsRef = useRef(new Set());
+  useEffect(() => {
+    const area = journeyPlan.area;
+    const forKey = preferencesKey(area?.preferences);
+    if (!area || !forKey) return;
+    const region = area.city + " " + area.name;
+    const types = lifestyleTypes(area.preferences);
+    const pending = (journeyPlan.regions[region]?.homes ?? []).filter(home =>
+      Number.isFinite(home.lat) && Number.isFinite(home.lng) && home.lifestyleFor !== forKey
+      && !lifestyleRequestsRef.current.has(region + "|" + home.id + "|" + forKey));
+    for (const home of pending) {
+      const requestKey = region + "|" + home.id + "|" + forKey;
+      lifestyleRequestsRef.current.add(requestKey);
+      const timeout = new Promise(resolve => window.setTimeout(() => resolve(null), 10000));
+      Promise.race([fetchNearbyFacilities(home, types).catch(() => null), timeout]).then(results => {
+        lifestyleRequestsRef.current.delete(requestKey);
+        setJourneyPlan(plan => {
+          const group = plan.regions[region];
+          if (!group?.homes.some(item => item.id === home.id)) return plan;
+          const lifestyle = results ? lifestyleFromFacilities(results) : [];
+          const homes = group.homes.map(item => item.id === home.id ? { ...item, lifestyle, lifestyleFor: forKey } : item);
+          return { ...plan, regions: { ...plan.regions, [region]: { ...group, homes } } };
+        });
+      });
+    }
+  }, [journeyPlan]);
+
   const notify = (message) => {
     setToast(message);
     window.setTimeout(() => setToast(""), 2400);
@@ -332,11 +388,23 @@ function App() {
     navigate("login", {}, true);
   };
 
+  // 마루 결과 → 매물 찾기 → 집 비교하기: 고른 동네를 이사계획 동네로 저장하고,
+  // 매물 지도에서 고른 매물을 importToJourney로 집 비교에 담는다. 시연 모드는 시연 계획을 건드리지 않게 기존 검색만 연다.
   const openMaruListingSearch = (conditions) => {
+    const region = [conditions.city, conditions.neighborhood].join(" ");
+    const toCompare = !navigationRef.current.demoMode;
+    let journeyImport = null;
+    if (toCompare) {
+      const area = areaFromMaruSearch(conditions);
+      setJourneyPlan(plan => ({ ...plan, area }));
+      const saved = journeyPlanRef.current.regions[region]?.homes?.length ?? 0;
+      journeyImport = { region, regionLabel: region, slots: MAX_JOURNEY_HOMES - saved };
+    }
     navigate("property-map-search", {
-      mapSearchRegion: [conditions.city, conditions.neighborhood].join(" "),
+      mapSearchRegion: region,
       mapCompareRegions: [],
       maruListingSearch: conditions,
+      ...(journeyImport && { journeyImport }),
     });
     window.scrollTo(0, 0);
   };

@@ -34,20 +34,44 @@ class NeighborhoodRecommendationRoutingTest {
     private final KakaoTransitClient kakao = mock(KakaoTransitClient.class);
     private final OdsayTransitClient odsay = mock(OdsayTransitClient.class);
     private final KakaoFacilityClient places = mock(KakaoFacilityClient.class);
+    private final BusanBusStopClient busStops = mock(BusanBusStopClient.class);
     private final KakaoWalkingClient walking = mock(KakaoWalkingClient.class);
-    private final NeighborhoodRecommendationService service =
-            new NeighborhoodRecommendationService(rent, driving, kakao, odsay, places, walking);
+    private final NeighborhoodRecommendationService service;
+
+    NeighborhoodRecommendationRoutingTest() throws IOException {
+        service = new NeighborhoodRecommendationService(rent, driving, kakao, odsay, places, walking, busStops,
+                new ResidentialWalkingSampler(places, walking, busStops, new ObjectMapper()));
+    }
 
     @Test
-    void givesFullScoreWithinTheTargetAndDecaysLinearlyBeyondIt() {
-        // 0점 시점 = 목표 + max(목표, 10분)
-        assertEquals(100, NeighborhoodRanker.itemScore(10, 10));
-        assertEquals(80, NeighborhoodRanker.itemScore(12, 10));
-        assertEquals(0, NeighborhoodRanker.itemScore(20, 10));
-        assertEquals(0, NeighborhoodRanker.itemScore(35, 10));
-        assertEquals(70, NeighborhoodRanker.itemScore(8, 5));
-        assertEquals(0, NeighborhoodRanker.itemScore(15, 5));
-        assertEquals(50, NeighborhoodRanker.itemScore(45, 30));
+    void usesExactSecondsAndBuildingWeightsAndExcludesUnknownPoints() {
+        var point = CentumCandidateCatalog.WORKPLACE;
+        var atLimit = new ResidentialWalkingSampler.Observation("A",
+                new ResidentialWalkingSampler.Sample("a", point, 100), ResidentialWalkingSampler.Status.AVAILABLE,
+                null, new KakaoWalkingClient.WalkingRoute(600, 700));
+        var overLimit = new ResidentialWalkingSampler.Observation("A",
+                new ResidentialWalkingSampler.Sample("b", point, 50), ResidentialWalkingSampler.Status.AVAILABLE,
+                null, new KakaoWalkingClient.WalkingRoute(601, 700));
+        var unknown = new ResidentialWalkingSampler.Observation("A",
+                new ResidentialWalkingSampler.Sample("c", point, 80), ResidentialWalkingSampler.Status.UNAVAILABLE,
+                null, null);
+
+        var summary = NeighborhoodRanker.summarize(List.of(atLimit, overLimit, unknown), 10);
+        assertEquals(3, summary.total());
+        assertEquals(2, summary.measured());
+        assertEquals(1, summary.fulfilled());
+        assertEquals(150, summary.measuredWeight());
+        assertEquals(100, summary.fulfilledWeight());
+
+        var result = NeighborhoodRanker.rank(List.of(new NeighborhoodRanker.RankingCandidate("A",
+                CandidateStatus.MATCHED, 15, Map.of(Preference.PARK, summary))), Set.of(Preference.PARK), List.of());
+        assertTrue(result.confirmed().candidates().isEmpty());
+        assertEquals(List.of("PARK"), result.confirmed().excludedCriteria());
+    }
+
+    private static NeighborhoodRanker.Coverage coverage(int percent, int averageSeconds) {
+        return new NeighborhoodRanker.Coverage(10, 10, percent / 10, 100, percent,
+                (long) percent * averageSeconds, 10);
     }
 
     @Test
@@ -55,42 +79,30 @@ class NeighborhoodRecommendationRoutingTest {
         var matched = CandidateStatus.MATCHED;
         var park = Preference.PARK;
         var store = Preference.CONVENIENCE_STORE;
-        var limits = Map.of(park, 10, store, 5);
         var candidates = List.of(
-                new NeighborhoodRanker.RankingCandidate("우동", matched, Map.of(park, 8, store, 4)),
-                new NeighborhoodRanker.RankingCandidate("재송동", matched, Map.of(park, 12, store, 3)),
-                new NeighborhoodRanker.RankingCandidate("광안동", matched, Map.of(park, 9, store, 8)));
+                new NeighborhoodRanker.RankingCandidate("우동", matched, null, Map.of(park, coverage(100, 480), store, coverage(100, 240))),
+                new NeighborhoodRanker.RankingCandidate("재송동", matched, null, Map.of(park, coverage(20, 360), store, coverage(90, 180))),
+                new NeighborhoodRanker.RankingCandidate("광안동", matched, null, Map.of(park, coverage(80, 360), store, coverage(10, 240))));
 
         // 공원 1순위: 가중치 2/3, 1/3
-        var parkFirst = NeighborhoodRanker.rank(candidates, Set.of(park, store), List.of(park, store), limits)
+        var parkFirst = NeighborhoodRanker.rank(candidates, Set.of(park, store), List.of(park, store))
                 .confirmed().candidates();
         assertEquals(List.of("우동", "광안동", "재송동"), regions(parkFirst));
-        assertEquals(List.of(100, 90, 87), scores(parkFirst));
+        assertEquals(List.of(100, 57, 43), scores(parkFirst));
         assertEquals(List.of(1, 2, 3), ranks(parkFirst));
 
         // 편의점 1순위로 바꾸면 재송동이 광안동을 앞섭니다.
-        var storeFirst = NeighborhoodRanker.rank(candidates, Set.of(park, store), List.of(store, park), limits)
+        var storeFirst = NeighborhoodRanker.rank(candidates, Set.of(park, store), List.of(store, park))
                 .confirmed().candidates();
         assertEquals(List.of("우동", "재송동", "광안동"), regions(storeFirst));
-        assertEquals(List.of(100, 93, 80), scores(storeFirst));
+        assertEquals(List.of(100, 67, 33), scores(storeFirst));
     }
 
     @Test
     void appliesDefaultTargetsWhenNoWalkingLimitIsGiven() {
-        var matched = CandidateStatus.MATCHED;
-        var park = Preference.PARK;
-        var candidates = List.of(
-                new NeighborhoodRanker.RankingCandidate("A", matched, Map.of(park, 15)),
-                new NeighborhoodRanker.RankingCandidate("B", matched, Map.of(park, 4)));
-
-        var ranked = NeighborhoodRanker.rank(candidates, Set.of(park), List.of(park), Map.of())
-                .confirmed().candidates();
-
-        // 기본 목표 10분: 4분은 100점, 15분은 50점이라 더 이상 모두 공동 1위가 되지 않습니다.
-        assertEquals(List.of("B", "A"), regions(ranked));
-        assertEquals(List.of(100, 50), scores(ranked));
-        assertEquals(List.of(1, 2), ranks(ranked));
-        assertTrue(ranked.get(1).reasons().get(0).explanation().contains("(기본)"));
+        assertEquals(10, NeighborhoodRanker.targetMinutes(Preference.PARK, Map.of()));
+        assertEquals(5, NeighborhoodRanker.targetMinutes(Preference.CONVENIENCE_STORE, Map.of()));
+        assertEquals(15, NeighborhoodRanker.targetMinutes(Preference.PARK, Map.of(Preference.PARK, 15)));
     }
 
     @Test
@@ -98,12 +110,12 @@ class NeighborhoodRecommendationRoutingTest {
         var matched = CandidateStatus.MATCHED;
         var park = Preference.PARK;
         var candidates = List.of(
-                new NeighborhoodRanker.RankingCandidate("A", matched, 20, Map.of(park, 3)),
-                new NeighborhoodRanker.RankingCandidate("B", matched, 15, Map.of(park, 5)),
-                new NeighborhoodRanker.RankingCandidate("C", matched, 25, Map.of(park, 5)),
-                new NeighborhoodRanker.RankingCandidate("D", matched, 15, Map.of(park, 5)));
+                new NeighborhoodRanker.RankingCandidate("A", matched, 20, Map.of(park, coverage(100, 180))),
+                new NeighborhoodRanker.RankingCandidate("B", matched, 15, Map.of(park, coverage(100, 300))),
+                new NeighborhoodRanker.RankingCandidate("C", matched, 25, Map.of(park, coverage(100, 300))),
+                new NeighborhoodRanker.RankingCandidate("D", matched, 15, Map.of(park, coverage(100, 300))));
 
-        var ranked = NeighborhoodRanker.rank(candidates, Set.of(park), List.of(park), Map.of(park, 10))
+        var ranked = NeighborhoodRanker.rank(candidates, Set.of(park), List.of(park))
                 .confirmed().candidates();
 
         assertEquals(List.of(100, 100, 100, 100), scores(ranked));
@@ -115,11 +127,11 @@ class NeighborhoodRecommendationRoutingTest {
     void scoresReferenceCandidatesWithoutRankingThem() {
         var park = Preference.PARK;
         var candidates = List.of(
-                new NeighborhoodRanker.RankingCandidate("A", CandidateStatus.MATCHED, 20, Map.of(park, 12)),
-                new NeighborhoodRanker.RankingCandidate("B", CandidateStatus.NEEDS_REVIEW, null, Map.of(park, 4)),
-                new NeighborhoodRanker.RankingCandidate("C", CandidateStatus.NOT_MATCHED, 50, Map.of(park, 1)));
+                new NeighborhoodRanker.RankingCandidate("A", CandidateStatus.MATCHED, 20, Map.of(park, coverage(0, 0))),
+                new NeighborhoodRanker.RankingCandidate("B", CandidateStatus.NEEDS_REVIEW, null, Map.of(park, coverage(100, 240))),
+                new NeighborhoodRanker.RankingCandidate("C", CandidateStatus.NOT_MATCHED, 50, Map.of(park, coverage(100, 60))));
 
-        var ranking = NeighborhoodRanker.rank(candidates, Set.of(park), List.of(park), Map.of(park, 10));
+        var ranking = NeighborhoodRanker.rank(candidates, Set.of(park), List.of(park));
 
         assertEquals(List.of("A"), regions(ranking.confirmed().candidates()));
         assertEquals(List.of(1), ranks(ranking.confirmed().candidates()));
@@ -136,14 +148,13 @@ class NeighborhoodRecommendationRoutingTest {
         var gym = Preference.GYM;
         var order = List.of(park, store, gym);
         var candidates = List.of(
-                new NeighborhoodRanker.RankingCandidate("A", matched, Map.of(store, 10, gym, 11)),
-                new NeighborhoodRanker.RankingCandidate("B", matched, Map.of(park, 1, store, 11, gym, 1)));
+                new NeighborhoodRanker.RankingCandidate("A", matched, null, Map.of(store, coverage(100, 420), gym, coverage(50, 360))),
+                new NeighborhoodRanker.RankingCandidate("B", matched, null, Map.of(park, coverage(100, 60), store, coverage(50, 420), gym, coverage(100, 60))));
 
-        var result = NeighborhoodRanker.rank(candidates, Set.copyOf(order), order, Map.of(store, 10, gym, 10)).confirmed();
+        var result = NeighborhoodRanker.rank(candidates, Set.copyOf(order), order).confirmed();
 
-        // 공원을 뺀 뒤 편의점 2/3, 헬스장 1/3. A = (100×2 + 90)/3, B = (90×2 + 100)/3
         assertEquals(List.of("PARK"), result.excludedCriteria());
-        assertEquals(List.of(97, 93), scores(result.candidates()));
+        assertEquals(List.of(83, 67), scores(result.candidates()));
     }
 
     @Test
@@ -155,9 +166,12 @@ class NeighborhoodRecommendationRoutingTest {
         when(odsay.findRoute(any(), any(), eq(TransportMode.BUS_ONLY))).thenThrow(new IOException("Unavailable"));
         var park = new Facility("Fixture park", CentumCandidateCatalog.WORKPLACE, 300);
         when(places.findNearby(any(), eq(Preference.PARK))).thenReturn(List.of(park));
-        when(walking.findRoute(any(), any()))
-                .thenReturn(Optional.of(new KakaoWalkingClient.WalkingRoute(6 * 60, 400)))
-                .thenReturn(Optional.of(new KakaoWalkingClient.WalkingRoute(12 * 60, 800)));
+        when(walking.findRoute(any(), any())).thenAnswer(call -> {
+            var origin = (CentumCandidateCatalog.Point) call.getArgument(0);
+            return Optional.of(origin.longitude().doubleValue() >= 129.13
+                    ? new KakaoWalkingClient.WalkingRoute(360, 400)
+                    : new KakaoWalkingClient.WalkingRoute(720, 800));
+        });
 
         var work = CentumCandidateCatalog.WORKPLACE;
         var commute = new CommuteConditions("Centum", work.latitude(), work.longitude(),
@@ -188,7 +202,7 @@ class NeighborhoodRecommendationRoutingTest {
         assertEquals(CommuteLookupStatus.UNAVAILABLE, unavailable.commute().lookupStatus());
         assertNull(unavailable.rank());
         assertNull(unavailable.referenceRank());
-        assertEquals(80, unavailable.referenceScore());
+        assertEquals(0, unavailable.referenceScore());
 
         assertEquals(List.of(CandidateStatus.MATCHED, CandidateStatus.NEEDS_REVIEW, CandidateStatus.NOT_MATCHED),
                 result.candidates().stream().map(NeighborhoodRecommendationResponse.Candidate::status).toList());
@@ -233,7 +247,7 @@ class NeighborhoodRecommendationRoutingTest {
                     .noneMatch(reason -> reason.criterion().equals("CONVENIENCE_STORE")));
         }
         verify(kakao, times(3)).findRoute(any(), any(), eq(TransportMode.BUS_ONLY));
-        verify(walking, times(3)).findRoute(any(), any());
+        verify(walking, times(4)).findRoute(any(), any());
         verifyNoInteractions(odsay);
     }
 
@@ -285,6 +299,124 @@ class NeighborhoodRecommendationRoutingTest {
 
     private static List<Integer> ranks(List<NeighborhoodRanker.RankedCandidate> ranked) {
         return ranked.stream().map(NeighborhoodRanker.RankedCandidate::rank).toList();
+    }
+
+    @Test
+    void rechecksWithOdsayWhenKakaoFindsNoRoute() throws Exception {
+        when(kakao.findRoute(any(), any(), eq(TransportMode.BUS_ONLY))).thenReturn(Optional.empty());
+        when(odsay.findRoute(any(), any(), eq(TransportMode.BUS_ONLY)))
+                .thenReturn(Optional.of(new OdsayTransitClient.TransitRoute(21, 1)));
+
+        var result = service.recommend(request(Stage.COMMUTE, null, 30));
+
+        assertTrue(result.candidates().stream().allMatch(row -> row.status() == CandidateStatus.MATCHED
+                && Integer.valueOf(21).equals(row.commute().minutes())));
+    }
+
+    @Test
+    void extendsTheRentWindowToSixMonthsWhenTheSampleIsSmall() throws Exception {
+        when(rent.isConfigured()).thenReturn(true);
+        var twoPerMonth = List.of(new MolitRentClient.RentTransaction("우동", 10_000_000, 500_000),
+                new MolitRentClient.RentTransaction("우동", 20_000_000, 600_000));
+        when(rent.fetch(eq(NeighborhoodRecommendationRequest.BuildingType.APARTMENT), any(), any()))
+                .thenReturn(twoPerMonth);
+
+        var housing = service.recommend(request(Stage.FINAL, null, 30)).candidates().stream()
+                .filter(row -> row.name().equals("우동")).findFirst().orElseThrow().housing();
+
+        // 3개월 6건이라 6개월로 넓히고, 12건이 되어 중앙값을 냅니다.
+        var latest = java.time.YearMonth.now(java.time.ZoneId.of("Asia/Seoul")).minusMonths(1);
+        assertEquals(12, housing.transactionCount());
+        assertEquals(550_000L, housing.medianMonthlyRentWon());
+        assertEquals(latest, housing.transactionMonth());
+        assertEquals(latest.minusMonths(5), housing.firstTransactionMonth());
+    }
+
+    @Test
+    void withholdsTheMedianWhenSixMonthsStillHaveTooFewTransactions() throws Exception {
+        when(rent.isConfigured()).thenReturn(true);
+        when(rent.fetch(eq(NeighborhoodRecommendationRequest.BuildingType.APARTMENT), any(), any()))
+                .thenReturn(List.of(new MolitRentClient.RentTransaction("우동", 10_000_000, 500_000)));
+
+        var candidate = service.recommend(request(Stage.FINAL, null, 30)).candidates().stream()
+                .filter(row -> row.name().equals("우동")).findFirst().orElseThrow();
+
+        assertEquals(6, candidate.housing().transactionCount());
+        assertNull(candidate.housing().medianMonthlyRentWon());
+        assertTrue(candidate.conditionChecks().stream().anyMatch(check ->
+                check.key().equals("AREA_RENT_DATA") && check.explanation().startsWith("시세 자료 부족")));
+    }
+
+    @Test
+    void exposesTheSameCandidateLocationsUsedForRanking() {
+        var catalog = service.candidateCatalog();
+        assertEquals(CentumCandidateCatalog.WORKPLACE.latitude(), catalog.workplace().latitude());
+        assertEquals(CentumCandidateCatalog.NEIGHBORHOODS.stream().map(CentumCandidateCatalog.Neighborhood::name).toList(),
+                catalog.neighborhoods().stream().map(NeighborhoodRecommendationResponse.CandidateLocation::name).toList());
+    }
+
+    @Test
+    void ranksConfirmedBusStopsAndKeepsMissingRoutesOutOfTheScore() throws Exception {
+        when(kakao.findRoute(any(), any(), eq(TransportMode.BUS_ONLY)))
+                .thenReturn(Optional.of(new KakaoTransitClient.TransitRoute(14, 0)));
+        var work = CentumCandidateCatalog.WORKPLACE;
+        var commute = new CommuteConditions("Centum", work.latitude(), work.longitude(),
+                TransportMode.BUS_ONLY, 30, null, null);
+        var housing = new HousingConditions(LeaseType.MONTHLY, null, null, null, 10_000_000L, 500_000L, null, null);
+        var request = new NeighborhoodRecommendationRequest(Stage.FINAL, commute, housing,
+                Set.of(Preference.BUS_STOP), List.of(Preference.BUS_STOP), Map.of(Preference.BUS_STOP, 5),
+                null, Map.of(), "1003");
+
+        Set<String> stopIds = Set.of("BSB100000001");
+        when(busStops.findRouteStopIds("1003")).thenReturn(stopIds);
+        when(busStops.findNearby(any(), eq("1003"), eq(stopIds)))
+                .thenReturn(List.of(new Facility("Bus stop fixture", work, 200)));
+        when(walking.findRoute(any(), any()))
+                .thenReturn(Optional.of(new KakaoWalkingClient.WalkingRoute(180, 240)));
+
+        var found = service.recommend(request);
+        verify(busStops, times(1)).findRouteStopIds("1003");
+        assertTrue(found.candidates().stream().allMatch(candidate -> candidate.totalScore() == 100
+                && candidate.facilities().stream().anyMatch(facility -> facility.preference() == Preference.BUS_STOP
+                        && !facility.includedInScore())));
+
+        when(busStops.findRouteStopIds("1003")).thenReturn(Set.of());
+        when(busStops.findNearby(any(), eq("1003"), eq(Set.of()))).thenReturn(List.of());
+        var missing = service.recommend(request);
+        assertTrue(missing.excludedConfirmedCriteria().contains("BUS_STOP"));
+        assertTrue(missing.candidates().stream().allMatch(candidate -> candidate.facilities().isEmpty()
+                && candidate.conditionChecks().stream().anyMatch(check -> check.key().equals("BUS_ROUTE"))));
+        verify(busStops, never()).findNearby(any(), isNull(), any());
+    }
+
+    @Test
+    void capsFivePreferencesAtOneRoutePerSampleAndCenter() throws Exception {
+        var preferences = List.of(Preference.PARK, Preference.GYM, Preference.LIBRARY,
+                Preference.CAFE, Preference.PHARMACY);
+        var request = request(Stage.FINAL, null, 30);
+        when(kakao.findRoute(any(), any(), eq(TransportMode.BUS_ONLY)))
+                .thenReturn(Optional.of(new KakaoTransitClient.TransitRoute(14, 0)));
+        var place = new Facility("Fixture", CentumCandidateCatalog.WORKPLACE, 100);
+        when(places.findNearby(any(), any(Preference.class))).thenReturn(List.of(place, place, place));
+        when(walking.findRoute(any(), any())).thenReturn(Optional.of(new KakaoWalkingClient.WalkingRoute(60, 75)));
+        var ranked = service.recommend(new NeighborhoodRecommendationRequest(Stage.FINAL, request.commute(),
+                request.housing(), Set.copyOf(preferences), preferences, Map.of(), null));
+
+        verify(walking, times(165)).findRoute(any(), any());
+        assertTrue(ranked.candidates().stream().allMatch(candidate -> candidate.totalScore() == 100
+                && candidate.scoreReasons().size() == 5));
+    }
+
+    @Test
+    void loadsNearbyStopsFromThePublicCoordinateCatalog() {
+        var catalog = new BusanBusStopClient(new ObjectMapper());
+
+        for (var neighborhood : CentumCandidateCatalog.NEIGHBORHOODS) {
+            var nearby = catalog.findNearby(neighborhood.origin(), null, Set.of());
+            assertEquals(3, nearby.size());
+            assertTrue(nearby.stream().allMatch(stop -> stop.straightLineMeters() < 1000));
+            assertTrue(catalog.findNearby(neighborhood.origin(), "1003", Set.of()).isEmpty());
+        }
     }
 
     private NeighborhoodRecommendationRequest request(Stage stage, UUID analysisId, int maxMinutes) {

@@ -1,15 +1,10 @@
-/*
- * 통근 조건으로 걸러진 동네를 생활환경 선호만으로 점수화해 순위를 매깁니다.
- * - 순위 대상(MATCHED): 실제 경로로 통근 상한 이내가 확인된 동네. 순위와 점수를 함께 계산합니다.
- * - 참고 후보(NEEDS_REVIEW): 통근시간을 확인하지 못한 동네. 점수만 계산하고 순위는 붙이지 않습니다.
- * 통근시간은 점수에 넣지 않고, 점수와 도보시간이 모두 같을 때만 동점을 가르는 데 씁니다.
- * 한 그룹 안의 모든 동네에 값이 있는 선호만 그 그룹의 점수에 반영합니다.
- */
 package com.housing.domain.recommendation.service;
 
 import com.housing.domain.recommendation.dto.NeighborhoodRecommendationRequest.Preference;
 import com.housing.domain.recommendation.dto.NeighborhoodRecommendationResponse.CandidateStatus;
 import com.housing.domain.recommendation.dto.NeighborhoodRecommendationResponse.ScoreReason;
+
+import com.housing.domain.recommendation.service.ResidentialWalkingSampler.Observation;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -23,46 +18,41 @@ import static com.housing.domain.recommendation.dto.NeighborhoodRecommendationRe
 
 final class NeighborhoodRanker {
 
-    /** 목표 초과 후 0점이 되기까지 허용하는 최소 구간(분)입니다. */
-    static final int MIN_TOLERANCE_MINUTES = 10;
-
     /** 사용자가 도보 목표를 정하지 않았을 때 적용하는 시설별 기본 목표(분)입니다. */
     static final Map<Preference, Integer> DEFAULT_TARGET_MINUTES = defaultTargets();
 
     private NeighborhoodRanker() {
     }
 
-    static Ranking rank(List<RankingCandidate> candidates, Set<Preference> preferences) {
-        return rank(candidates, preferences, List.of(), Map.of());
-    }
-
     static Ranking rank(List<RankingCandidate> candidates, Set<Preference> preferences,
-                        List<Preference> preferenceOrder, Map<Preference, Integer> maxWalkMinutes) {
-        Set<Preference> selected = preferences == null ? Set.of() : preferences;
-        List<Preference> order = preferenceOrder == null ? List.of() : preferenceOrder;
-        Map<Preference, Integer> targets = maxWalkMinutes == null ? Map.of() : maxWalkMinutes;
-        List<RankingCandidate> matched = candidates.stream()
-                .filter(candidate -> candidate.status() == MATCHED)
-                .toList();
+                        List<Preference> preferenceOrder) {
+        List<RankingCandidate> matched = candidates.stream().filter(candidate -> candidate.status() == MATCHED).toList();
         List<RankingCandidate> needsReview = candidates.stream()
-                .filter(candidate -> candidate.status() == NEEDS_REVIEW)
-                .toList();
-        return new Ranking(
-                rankGroup(matched, selected, order, targets, true),
-                rankGroup(needsReview, selected, order, targets, false));
+                .filter(candidate -> candidate.status() == NEEDS_REVIEW).toList();
+        return new Ranking(rankGroup(matched, preferences, preferenceOrder, true),
+                rankGroup(needsReview, preferences, preferenceOrder, false));
     }
 
-    /**
-     * 목표 이내면 100점, 목표를 넘으면 0점 시점까지 선형으로 감소합니다.
-     * 0점 시점 = 목표 + max(목표, 10분). 예: 목표 10분 → 20분에 0점(12분 80점), 목표 5분 → 15분에 0점(8분 70점).
-     */
-    static double itemScore(int minutes, int targetMinutes) {
-        if (minutes <= targetMinutes) {
-            return 100;
+    static Coverage summarize(List<Observation> observations, int targetMinutes) {
+        int measured = 0;
+        int fulfilled = 0;
+        int measuredWeight = 0;
+        int fulfilledWeight = 0;
+        long fulfilledWeightedSeconds = 0;
+        for (Observation observation : observations) {
+            if (observation.route() == null) continue;
+            int weight = observation.sample().representedBuildings();
+            int seconds = observation.route().seconds();
+            measured++;
+            measuredWeight += weight;
+            if (seconds <= targetMinutes * 60L) {
+                fulfilled++;
+                fulfilledWeight += weight;
+                fulfilledWeightedSeconds += (long) seconds * weight;
+            }
         }
-        int tolerance = Math.max(targetMinutes, MIN_TOLERANCE_MINUTES);
-        double over = minutes - targetMinutes;
-        return Math.max(0, 100 * (tolerance - over) / tolerance);
+        return new Coverage(observations.size(), measured, fulfilled, measuredWeight, fulfilledWeight,
+                fulfilledWeightedSeconds, targetMinutes);
     }
 
     static int targetMinutes(Preference preference, Map<Preference, Integer> maxWalkMinutes) {
@@ -74,8 +64,7 @@ final class NeighborhoodRanker {
     }
 
     private static RankedGroup rankGroup(List<RankingCandidate> candidates, Set<Preference> preferences,
-                                         List<Preference> preferenceOrder, Map<Preference, Integer> maxWalkMinutes,
-                                         boolean assignRanks) {
+                                         List<Preference> preferenceOrder, boolean assignRanks) {
         if (candidates.isEmpty()) {
             return new RankedGroup(List.of(), List.of());
         }
@@ -86,7 +75,7 @@ final class NeighborhoodRanker {
                 .toList();
         List<Preference> comparablePreferences = scoringPreferences.stream()
                 .filter(preference -> candidates.stream().allMatch(
-                        candidate -> isKnown(candidate.walkingMinutes().get(preference))))
+                        candidate -> isComparable(candidate.coverage().get(preference))))
                 .toList();
         List<String> excludedCriteria = scoringPreferences.stream()
                 .filter(preference -> !comparablePreferences.contains(preference))
@@ -111,28 +100,31 @@ final class NeighborhoodRanker {
         for (RankingCandidate candidate : candidates) {
             List<ScoreReason> reasons = new ArrayList<>();
             double weightedScore = 0;
-            double weightedWalkMinutes = 0;
+            double weightedWalkSeconds = 0;
+            double walkedWeight = 0;
             for (Preference preference : comparablePreferences) {
-                int minutes = candidate.walkingMinutes().get(preference);
-                int target = targetMinutes(preference, maxWalkMinutes);
-                boolean defaultTarget = !maxWalkMinutes.containsKey(preference);
-                double score = itemScore(minutes, target);
+                Coverage coverage = candidate.coverage().get(preference);
+                double score = 100.0 * coverage.fulfilledWeight() / coverage.measuredWeight();
                 int orderIndex = comparableOrder.indexOf(preference);
                 double weight = orderIndex < 0 ? unrankedWeight : criteriaCount - orderIndex;
                 weightedScore += score * weight;
-                weightedWalkMinutes += minutes * weight;
+                if (coverage.fulfilledWeight() > 0) {
+                    weightedWalkSeconds += (double) coverage.fulfilledWeightedSeconds() / coverage.fulfilledWeight() * weight;
+                    walkedWeight += weight;
+                }
                 reasons.add(new ScoreReason(preference.name(), (int) Math.round(score),
-                        explanation(minutes, target, defaultTarget)));
+                        "도보 %d분 이내 · 확인 %d/%d곳 · 충족 %d곳 · 건물 수 가중"
+                                .formatted(coverage.targetMinutes(), coverage.measured(), coverage.total(), coverage.fulfilled())));
             }
             int totalScore = (int) Math.round(weightedScore / weightSum);
-            double averageWalkMinutes = weightedWalkMinutes / weightSum;
-            scored.add(new ScoredCandidate(candidate.regionCode(), totalScore, averageWalkMinutes,
+            double averageWalkSeconds = walkedWeight == 0 ? Double.POSITIVE_INFINITY : weightedWalkSeconds / walkedWeight;
+            scored.add(new ScoredCandidate(candidate.regionCode(), totalScore, averageWalkSeconds,
                     candidate.commuteMinutes(), List.copyOf(reasons)));
         }
 
         // 동점 처리: ① 화면에 보이는 정수 점수 ② 가중 평균 도보시간 ③ 편도 통근시간. 모두 같으면 공동 순위입니다.
         Comparator<ScoredCandidate> rankingOrder = Comparator.comparingInt(ScoredCandidate::totalScore).reversed()
-                .thenComparingDouble(ScoredCandidate::averageWalkMinutes)
+                .thenComparingDouble(ScoredCandidate::averageWalkSeconds)
                 .thenComparing(ScoredCandidate::commuteMinutes, Comparator.nullsLast(Comparator.naturalOrder()));
         scored.sort(rankingOrder.thenComparing(ScoredCandidate::regionCode));
         List<RankedCandidate> ranked = new ArrayList<>(scored.size());
@@ -148,16 +140,8 @@ final class NeighborhoodRanker {
         return new RankedGroup(List.copyOf(ranked), excludedCriteria);
     }
 
-    private static String explanation(int minutes, int target, boolean defaultTarget) {
-        String goal = "목표 " + target + "분" + (defaultTarget ? "(기본)" : "");
-        if (minutes <= target) {
-            return "선호 시설까지 도보 " + minutes + "분 · " + goal + " 이내";
-        }
-        return "선호 시설까지 도보 " + minutes + "분 · " + goal + "보다 " + (minutes - target) + "분 초과";
-    }
-
-    private static boolean isKnown(Integer minutes) {
-        return minutes != null && minutes >= 0;
+    private static boolean isComparable(Coverage coverage) {
+        return coverage != null && coverage.total() > 0 && coverage.measured() * 5 >= coverage.total() * 4;
     }
 
     private static Map<Preference, Integer> defaultTargets() {
@@ -165,24 +149,25 @@ final class NeighborhoodRanker {
         targets.put(Preference.CONVENIENCE_STORE, 5);
         targets.put(Preference.PHARMACY, 5);
         targets.put(Preference.STATION_ACCESS, 10);
+        targets.put(Preference.BUS_STOP, 10);
         targets.put(Preference.HOUSEHOLD_GOODS_STORE, 10);
         targets.put(Preference.GROCERY_STORE, 10);
         targets.put(Preference.LAUNDROMAT, 10);
         targets.put(Preference.CLINIC, 10);
         targets.put(Preference.PARK, 10);
         targets.put(Preference.GYM, 10);
+        targets.put(Preference.CAFE, 10);
+        targets.put(Preference.RESTAURANT, 10);
         targets.put(Preference.LIBRARY, 15);
         targets.put(Preference.CULTURAL_FACILITY, 15);
         return Map.copyOf(targets);
     }
 
-    /** commuteMinutes는 점수에 쓰지 않고 동점 처리에만 씁니다. 확인하지 못했으면 null입니다. */
+    record Coverage(int total, int measured, int fulfilled, int measuredWeight, int fulfilledWeight,
+                    long fulfilledWeightedSeconds, int targetMinutes) {}
+
     record RankingCandidate(String regionCode, CandidateStatus status, Integer commuteMinutes,
-                            Map<Preference, Integer> walkingMinutes) {
-        RankingCandidate(String regionCode, CandidateStatus status, Map<Preference, Integer> walkingMinutes) {
-            this(regionCode, status, null, walkingMinutes);
-        }
-    }
+                            Map<Preference, Coverage> coverage) {}
 
     record Ranking(RankedGroup confirmed, RankedGroup reference) {
     }
@@ -194,7 +179,7 @@ final class NeighborhoodRanker {
     record RankedCandidate(String regionCode, Integer rank, int totalScore, List<ScoreReason> reasons) {
     }
 
-    private record ScoredCandidate(String regionCode, int totalScore, double averageWalkMinutes,
+    private record ScoredCandidate(String regionCode, int totalScore, double averageWalkSeconds,
                                    Integer commuteMinutes, List<ScoreReason> reasons) {
     }
 }

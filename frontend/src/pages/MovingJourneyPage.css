@@ -272,6 +272,34 @@
 .journey-maru-columns h3 { font-size: .95rem; }
 .journey-maru-columns ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; color: var(--journey-ink); font-size: .9rem; }
 .journey-maru-columns article > p { margin-top: 6px; font-size: .86rem; }
+.journey-maru-summary > header.journey-compare-glance-head { display: grid; gap: 3px; }
+.journey-compare-glance-head h2 { font-size: 1.05rem; margin: 0; }
+.journey-maru-columns article { display: grid; align-content: start; gap: 8px; }
+.journey-maru-columns .journey-badges { display: flex; flex-wrap: wrap; gap: 5px; }
+.journey-tag[data-tone="lifestyle"] { background: #e6f6ee; color: #1f7a4d; border-color: #b7e3cb; }
+.journey-maru-columns ul.journey-glance-facts {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none;
+}
+.journey-glance-facts li { display: grid; gap: 1px; padding: 6px 8px; border-radius: 8px; background: #f5f9ff; }
+.journey-glance-facts span { font-size: .74rem; color: var(--journey-muted); }
+.journey-glance-facts b { font-size: .86rem; color: var(--journey-ink); }
+.journey-lifestyle { border-top: 1px dashed #d9e5f8; padding-top: 8px; }
+.journey-lifestyle h4 { margin: 0 0 6px; font-size: .86rem; }
+.journey-maru-columns .journey-lifestyle ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.journey-lifestyle li {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 8px;
+  padding: 6px 8px; border: 1px solid #e3ebf7; border-radius: 8px; font-size: .86rem;
+}
+.journey-lifestyle li[data-status="best"] { border-color: #8fd1ac; background: #f0faf4; }
+.journey-lifestyle li[data-status="tie"] { border-color: #bfd7f7; background: #f5f9ff; }
+.journey-lifestyle li[data-status="missing"], .journey-lifestyle li[data-status="nolocation"] { color: var(--journey-muted); }
+.journey-lifestyle-name small { color: var(--journey-muted); font-weight: 700; }
+.journey-lifestyle-value { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; white-space: nowrap; }
+.journey-lifestyle-value em {
+  font-style: normal; font-size: .72rem; padding: 1px 6px; border-radius: 999px; background: #1f7a4d; color: #fff;
+}
+.journey-lifestyle li[data-status="tie"] em { background: #3b6fd8; }
+.journey-lifestyle-place { grid-column: 1 / -1; color: var(--journey-muted); font-size: .76rem; }
 
 /* 집 비교하기 · 비교 카드 4개 지표와 선택 상태 */
 .journey-compare-card { cursor: pointer; position: relative; }

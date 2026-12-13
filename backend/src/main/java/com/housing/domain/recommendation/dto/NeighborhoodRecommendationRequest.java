@@ -12,6 +12,7 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
@@ -33,12 +34,26 @@ public record NeighborhoodRecommendationRequest(
         List<@NotNull Preference> preferenceOrder,
         Map<Preference, @NotNull @Positive @Max(999) Integer> maxWalkMinutes,
         UUID analysisId,
-        Map<@NotNull Preference, @NotNull PreferenceContext> preferenceContexts
+        Map<@NotNull Preference, @NotNull PreferenceContext> preferenceContexts,
+        @Pattern(regexp = "[0-9]{1,4}(?:-[0-9]{1,2})?(?:\\(심야\\))?") String busRouteNumber
 ) {
     public NeighborhoodRecommendationRequest(Stage stage, CommuteConditions commute, HousingConditions housing,
                                              Set<Preference> preferences, List<Preference> preferenceOrder,
                                              Map<Preference, Integer> maxWalkMinutes, UUID analysisId) {
         this(stage, commute, housing, preferences, preferenceOrder, maxWalkMinutes, analysisId, Map.of());
+    }
+
+    public NeighborhoodRecommendationRequest(Stage stage, CommuteConditions commute, HousingConditions housing,
+                                             Set<Preference> preferences, List<Preference> preferenceOrder,
+                                             Map<Preference, Integer> maxWalkMinutes, UUID analysisId,
+                                             Map<Preference, PreferenceContext> preferenceContexts) {
+        this(stage, commute, housing, preferences, preferenceOrder, maxWalkMinutes, analysisId, preferenceContexts, null);
+    }
+
+    @AssertTrue(message = "버스 노선은 버스정류장을 선택한 최종 추천에서 사용할 수 있어요.")
+    public boolean isBusRouteNumberValid() {
+        return busRouteNumber == null || (stage == Stage.FINAL && preferences != null
+                && preferences.contains(Preference.BUS_STOP));
     }
 
     public NeighborhoodRecommendationRequest {
@@ -180,6 +195,6 @@ public record NeighborhoodRecommendationRequest(
         STATION_ACCESS, CONVENIENCE_STORE, HOUSEHOLD_GOODS_STORE,
         GROCERY_STORE, LAUNDROMAT, CLINIC, PHARMACY,
         PARK, RUNNING_ROUTE, GYM, QUIET_AT_NIGHT,
-        NIGHT_WALK, AIR_QUALITY, LIBRARY, CULTURAL_FACILITY
+        NIGHT_WALK, AIR_QUALITY, LIBRARY, CULTURAL_FACILITY, CAFE, RESTAURANT, BUS_STOP
     }
 }

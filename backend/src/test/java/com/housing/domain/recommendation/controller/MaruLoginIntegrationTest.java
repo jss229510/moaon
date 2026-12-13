@@ -11,6 +11,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.housing.domain.recommendation.dto.NeighborhoodRecommendationRequest.TransportMode;
 import com.housing.domain.recommendation.service.MaruOpenAiClient;
 import com.housing.domain.recommendation.service.MaruOpenAiClient.CommuteInput;
+import com.housing.domain.recommendation.service.MaruOpenAiClient.CommuteContext;
+import com.housing.domain.recommendation.service.MaruOpenAiClient.CommuteField;
 import jakarta.servlet.Filter;
 import java.util.Map;
 import java.util.Optional;
@@ -73,5 +75,18 @@ class MaruLoginIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("event:commute")))
                 .andExpect(content().string(containsString("BUS_ONLY")));
+
+        String followup = "전철을 이용할 것 같아요";
+        var confirmed = new CommuteContext(CommuteField.MODE, null, 30);
+        when(openAi.interpretCommute(followup, confirmed))
+                .thenReturn(Optional.of(new CommuteInput(TransportMode.SUBWAY_ONLY, null)));
+        String contextualBody = json.writeValueAsString(Map.of("message", followup, "commuteContext", confirmed));
+        var contextualStream = mvc.perform(post(chatPath).servletPath(chatPath).contentType(MediaType.APPLICATION_JSON)
+                        .header("Authorization", "Bearer " + token).content(contextualBody))
+                .andExpect(request().asyncStarted()).andReturn();
+        mvc.perform(asyncDispatch(contextualStream))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("SUBWAY_ONLY")))
+                .andExpect(content().string(containsString("30")));
     }
 }

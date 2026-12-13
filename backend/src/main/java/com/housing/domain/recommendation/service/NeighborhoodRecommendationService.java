@@ -16,6 +16,8 @@ import com.housing.domain.recommendation.dto.NeighborhoodRecommendationRequest.S
 import com.housing.domain.recommendation.dto.NeighborhoodRecommendationRequest.TransportMode;
 import com.housing.domain.recommendation.dto.NeighborhoodRecommendationResponse;
 import com.housing.domain.recommendation.dto.NeighborhoodRecommendationResponse.Candidate;
+import com.housing.domain.recommendation.dto.NeighborhoodRecommendationResponse.CandidateCatalog;
+import com.housing.domain.recommendation.dto.NeighborhoodRecommendationResponse.CandidateLocation;
 import com.housing.domain.recommendation.dto.NeighborhoodRecommendationResponse.CandidateStatus;
 import com.housing.domain.recommendation.dto.NeighborhoodRecommendationResponse.CommuteLookupStatus;
 import com.housing.domain.recommendation.dto.NeighborhoodRecommendationResponse.CommuteSummary;
@@ -72,6 +74,9 @@ public class NeighborhoodRecommendationService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(NeighborhoodRecommendationService.class);
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
+    static final int RENT_BASE_MONTHS = 3;
+    static final int RENT_EXTENDED_MONTHS = 6;
+    static final int MIN_RENT_SAMPLE = 10;
     private static final Duration ROUTE_REUSE_DURATION = Duration.ofMinutes(15);
     private static final Duration ROUTE_FAILURE_REUSE_DURATION = Duration.ofSeconds(15);
     private static final int MAX_REUSABLE_ROUTES = 256;
@@ -85,16 +90,32 @@ public class NeighborhoodRecommendationService {
     private final OdsayTransitClient odsayTransitClient;
     private final KakaoFacilityClient facilityClient;
     private final KakaoWalkingClient walkingClient;
+    private final BusanBusStopClient busStops;
+    private final ResidentialWalkingSampler residentialWalking;
 
     NeighborhoodRecommendationService(MolitRentClient rentClient, KakaoDrivingClient drivingClient,
                                       KakaoTransitClient kakaoTransitClient, OdsayTransitClient odsayTransitClient,
-                                      KakaoFacilityClient facilityClient, KakaoWalkingClient walkingClient) {
+                                      KakaoFacilityClient facilityClient, KakaoWalkingClient walkingClient,
+                                      BusanBusStopClient busStops, ResidentialWalkingSampler residentialWalking) {
         this.rentClient = rentClient;
         this.drivingClient = drivingClient;
         this.kakaoTransitClient = kakaoTransitClient;
         this.odsayTransitClient = odsayTransitClient;
         this.facilityClient = facilityClient;
         this.walkingClient = walkingClient;
+        this.busStops = busStops;
+        this.residentialWalking = residentialWalking;
+    }
+
+    /** 통근 조회 전 미리보기 지도에 쓸 후보 동네와 근무지 위치입니다. 추천 계산과 같은 목록을 씁니다. */
+    public CandidateCatalog candidateCatalog() {
+        var workplace = CentumCandidateCatalog.WORKPLACE;
+        return new CandidateCatalog(
+                new CandidateLocation(null, "센텀시티역", workplace.latitude(), workplace.longitude()),
+                CentumCandidateCatalog.NEIGHBORHOODS.stream()
+                        .map(neighborhood -> new CandidateLocation(neighborhood.regionCode(), neighborhood.name(),
+                                neighborhood.origin().latitude(), neighborhood.origin().longitude()))
+                        .toList());
     }
 
     public NeighborhoodRecommendationResponse recommend(NeighborhoodRecommendationRequest request) {
@@ -108,15 +129,21 @@ public class NeighborhoodRecommendationService {
             Instant now = Instant.now();
             reusableRoutes.entrySet().removeIf(entry -> !entry.getValue().expiresAt().isAfter(now));
         }
-        Map<String, HousingEstimate> estimates = request.stage() == Stage.FINAL
-                ? loadRentEstimates(request.housing()) : Map.of();
         Set<Preference> orderedPreferences = new LinkedHashSet<>(request.preferenceOrder());
         if (request.preferences() != null) {
             request.preferences().stream().sorted().forEach(orderedPreferences::add);
         }
+        if (orderedPreferences.size() > 5) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "생활환경 선호는 최대 5개까지 비교할 수 있어요.");
+        }
+        Map<String, HousingEstimate> estimates = request.stage() == Stage.FINAL
+                ? loadRentEstimates(request.housing()) : Map.of();
+        String busRouteNumber = orderedPreferences.contains(Preference.BUS_STOP) && request.stage() == Stage.FINAL
+                ? request.busRouteNumber() : null;
+        Set<String> busRouteStopIds = busRouteNumber == null ? Set.of() : busStops.findRouteStopIds(busRouteNumber);
         List<EvaluatedNeighborhood> evaluated = CentumCandidateCatalog.NEIGHBORHOODS.stream()
                 .map(neighborhood -> evaluate(request, neighborhood, estimates.get(neighborhood.regionCode()),
-                        orderedPreferences, onFacility))
+                        orderedPreferences, busRouteNumber, busRouteStopIds, onFacility))
                 .toList();
 
         if (request.stage() == Stage.COMMUTE) {
@@ -127,12 +154,12 @@ public class NeighborhoodRecommendationService {
             return new NeighborhoodRecommendationResponse(Stage.COMMUTE, candidates, List.of(), List.of());
         }
 
-        // 통근 확인(MATCHED)은 순위 대상, 통근 미확인(NEEDS_REVIEW)은 점수만 보여주는 참고 후보입니다.
-        // 제외(NOT_MATCHED)된 동네는 랭커가 무시합니다. 통근시간은 동점 처리에만 쓰입니다.
+        Map<String, Map<Preference, NeighborhoodRanker.Coverage>> coverage = measureCoverage(
+                request, orderedPreferences, evaluated, busRouteNumber, busRouteStopIds);
         var ranking = NeighborhoodRanker.rank(evaluated.stream()
                 .map(result -> new RankingCandidate(result.neighborhood().regionCode(), result.status(),
-                        result.commute().minutes(), result.walkingMinutes()))
-                .toList(), request.preferences(), request.preferenceOrder(), request.maxWalkMinutes());
+                        result.commute().minutes(), coverage.getOrDefault(result.neighborhood().regionCode(), Map.of())))
+                .toList(), orderedPreferences, request.preferenceOrder());
         Map<String, RankedCandidate> confirmed = indexRanks(ranking.confirmed().candidates());
         Map<String, RankedCandidate> reference = indexRanks(ranking.reference().candidates());
         List<Candidate> candidates = evaluated.stream()
@@ -143,6 +170,32 @@ public class NeighborhoodRecommendationService {
 
         return new NeighborhoodRecommendationResponse(Stage.FINAL, candidates,
                 ranking.confirmed().excludedCriteria(), ranking.reference().excludedCriteria());
+    }
+
+    private Map<String, Map<Preference, NeighborhoodRanker.Coverage>> measureCoverage(
+            NeighborhoodRecommendationRequest request, Set<Preference> preferences,
+            List<EvaluatedNeighborhood> candidates, String busRouteNumber, Set<String> busRouteStopIds) {
+        var eligible = candidates.stream().filter(candidate -> candidate.status() != NOT_MATCHED)
+                .map(candidate -> candidate.neighborhood().regionCode()).toList();
+        Map<String, Map<Preference, NeighborhoodRanker.Coverage>> coverage = new HashMap<>();
+        var budget = new ResidentialWalkingSampler.QueryBudget();
+        for (Preference preference : preferences) {
+            var context = request.preferenceContexts().get(preference);
+            if (eligible.isEmpty() || !residentialWalking.supports(preference, context)) continue;
+            try {
+                String route = preference == Preference.BUS_STOP ? busRouteNumber : null;
+                var observations = residentialWalking.measure(eligible, 10, preference, context, route,
+                        busRouteStopIds, budget);
+                var groups = observations.stream().collect(Collectors.groupingBy(ResidentialWalkingSampler.Observation::regionCode));
+                int target = NeighborhoodRanker.targetMinutes(preference, request.maxWalkMinutes());
+                groups.forEach((region, points) -> coverage.computeIfAbsent(region, ignored -> new EnumMap<>(Preference.class))
+                        .put(preference, NeighborhoodRanker.summarize(points, target)));
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
+        return coverage;
     }
 
     static Map<String, MajorRoadProximity> loadMajorRoadProximity(InputStream source) {
@@ -184,7 +237,9 @@ public class NeighborhoodRecommendationService {
             return Map.of();
         }
 
-        YearMonth month = YearMonth.now(SEOUL).minusMonths(1);
+        // 신고 기한(계약 후 30일) 때문에 전월 자료가 덜 들어왔을 수 있어 최근 3개월을 묶어 봅니다.
+        // 동네 표본이 MIN_RENT_SAMPLE건보다 적으면 6개월로 넓히고, 그래도 적으면 중앙값을 내지 않습니다.
+        YearMonth latest = YearMonth.now(SEOUL).minusMonths(1);
         List<BuildingType> buildingTypes = housing.buildingType() == null
                 ? List.of(BuildingType.values()) : List.of(housing.buildingType());
         var byDistrict = CentumCandidateCatalog.NEIGHBORHOODS.stream()
@@ -193,17 +248,38 @@ public class NeighborhoodRecommendationService {
         for (var district : byDistrict.entrySet()) {
             try {
                 List<RentTransaction> transactions = new ArrayList<>();
-                for (BuildingType buildingType : buildingTypes) {
-                    transactions.addAll(rentClient.fetch(buildingType, district.getKey(), month));
+                for (int offset = 0; offset < RENT_BASE_MONTHS; offset++) {
+                    for (BuildingType buildingType : buildingTypes) {
+                        transactions.addAll(rentClient.fetch(buildingType, district.getKey(), latest.minusMonths(offset)));
+                    }
                 }
-                var byNeighborhood = NeighborhoodRentAggregator.summarize(transactions, housing.leaseType());
+                Map<String, HousingEstimate> byNeighborhood =
+                        NeighborhoodRentAggregator.summarize(transactions, housing.leaseType());
+                int months = RENT_BASE_MONTHS;
+                boolean sparse = false;
+                for (Neighborhood neighborhood : district.getValue()) {
+                    sparse |= transactionCount(byNeighborhood.get(neighborhood.name())) < MIN_RENT_SAMPLE;
+                }
+                if (sparse) {
+                    for (int offset = RENT_BASE_MONTHS; offset < RENT_EXTENDED_MONTHS; offset++) {
+                        for (BuildingType buildingType : buildingTypes) {
+                            transactions.addAll(rentClient.fetch(buildingType, district.getKey(), latest.minusMonths(offset)));
+                        }
+                    }
+                    byNeighborhood = NeighborhoodRentAggregator.summarize(transactions, housing.leaseType());
+                    months = RENT_EXTENDED_MONTHS;
+                }
+                YearMonth first = latest.minusMonths(months - 1L);
                 for (Neighborhood neighborhood : district.getValue()) {
                     HousingEstimate estimate = byNeighborhood.get(neighborhood.name());
-                    if (estimate != null) {
-                        estimates.put(neighborhood.regionCode(), new HousingEstimate(
-                                estimate.medianDepositWon(), estimate.medianMonthlyRentWon(),
-                                estimate.transactionCount(), estimate.source(), month));
+                    if (estimate == null) {
+                        continue;
                     }
+                    boolean enough = estimate.transactionCount() >= MIN_RENT_SAMPLE;
+                    estimates.put(neighborhood.regionCode(), new HousingEstimate(
+                            enough ? estimate.medianDepositWon() : null,
+                            enough ? estimate.medianMonthlyRentWon() : null,
+                            estimate.transactionCount(), estimate.source(), latest, first));
                 }
             } catch (IOException exception) {
                 LOGGER.warn("MOLIT rent lookup failed for district {}", district.getKey());
@@ -213,6 +289,17 @@ public class NeighborhoodRecommendationService {
             }
         }
         return estimates;
+    }
+
+    private static String period(HousingEstimate estimate) {
+        YearMonth first = estimate.firstTransactionMonth();
+        return first == null || first.equals(estimate.transactionMonth())
+                ? estimate.transactionMonth().toString()
+                : first + "~" + estimate.transactionMonth();
+    }
+
+    private static int transactionCount(HousingEstimate estimate) {
+        return estimate == null ? 0 : estimate.transactionCount();
     }
 
     private void requireSupportedWorkplace(CommuteConditions commute) {
@@ -225,6 +312,7 @@ public class NeighborhoodRecommendationService {
 
     private EvaluatedNeighborhood evaluate(NeighborhoodRecommendationRequest request, Neighborhood neighborhood,
                                            HousingEstimate estimate, Set<Preference> orderedPreferences,
+                                           String busRouteNumber, Set<String> busRouteStopIds,
                                            Consumer<FacilityProgress> onFacility) {
         RouteTiming route = findCommute(neighborhood, request.commute().mode(), request.analysisId());
         DataSource routeSource = route.minutes() == null ? null : DataSource.ROUTE_API;
@@ -248,6 +336,9 @@ public class NeighborhoodRecommendationService {
             var housing = request.housing();
             if (estimate == null) {
                 checks.add(new ConditionCheck("AREA_RENT_DATA", NEEDS_REVIEW, "이 동네의 해당 유형 실거래 시세를 확인하지 못했어요."));
+            } else if (estimate.medianDepositWon() == null) {
+                checks.add(new ConditionCheck("AREA_RENT_DATA", NEEDS_REVIEW, "시세 자료 부족: 최근 "
+                        + RENT_EXTENDED_MONTHS + "개월 실거래가 " + estimate.transactionCount() + "건뿐이라 중앙값을 내지 않았어요."));
             } else {
                 addMarketComparison(checks, "AREA_DEPOSIT", "보증금", estimate, estimate.medianDepositWon(),
                         housing.maxDepositWon());
@@ -260,8 +351,8 @@ public class NeighborhoodRecommendationService {
             checks.add(new ConditionCheck("MONTHLY_COST", NEEDS_REVIEW,
                     housing.maxMonthlyCostWon() == null
                             ? "월 지출 상한을 입력하고 개별 매물의 월세와 관리비를 확인해야 해요."
-                            : "월 지출 상한 " + housing.maxMonthlyCostWon()
-                                    + "원과 비교하려면 개별 매물의 월세와 관리비가 필요해요."));
+                            : "월 지출 상한 %,d원과 비교하려면 개별 매물의 월세와 관리비가 필요해요."
+                                    .formatted(housing.maxMonthlyCostWon())));
         }
 
         MajorRoadProximity majorRoadProximity = null;
@@ -274,7 +365,14 @@ public class NeighborhoodRecommendationService {
         }
 
         Map<Preference, FacilityAccess> facilities = request.stage() == Stage.FINAL && status != NOT_MATCHED
-                ? findFacilityAccess(neighborhood, orderedPreferences, request.preferenceContexts(), onFacility) : Map.of();
+                ? findFacilityAccess(neighborhood, orderedPreferences, request.preferenceContexts(),
+                        busRouteNumber, busRouteStopIds, onFacility) : Map.of();
+        if (busRouteNumber != null && status != NOT_MATCHED && !facilities.containsKey(Preference.BUS_STOP)) {
+            String explanation = busRouteStopIds.isEmpty()
+                    ? busRouteNumber + "번의 경유 정류장 정보를 확인하지 못했어요."
+                    : busRouteNumber + "번이 서는 정류장을 동네 기준점 3km 안의 좌표 자료에서 확인하지 못했어요.";
+            checks.add(new ConditionCheck("BUS_ROUTE", NEEDS_REVIEW, explanation));
+        }
         return new EvaluatedNeighborhood(neighborhood, status,
                 new CommuteSummary(route.minutes(), commute.straightLineDistanceMeters(), route.transfers(),
                         routeSource, route.status()),
@@ -289,13 +387,14 @@ public class NeighborhoodRecommendationService {
         String comparison = median > limit ? "예산 상한보다 높아요" : "예산 상한 이내예요";
         String basis = estimate.transactionMonth() == null
                 ? "거래 " + estimate.transactionCount() + "건"
-                : estimate.transactionMonth() + " 거래 " + estimate.transactionCount() + "건";
+                : period(estimate) + " 거래 " + estimate.transactionCount() + "건";
         checks.add(new ConditionCheck(key, NEEDS_REVIEW,
                 "시세 참고: 실거래 " + label + " 중앙값이 " + comparison + " (" + basis + ")."));
     }
 
     private Map<Preference, FacilityAccess> findFacilityAccess(Neighborhood neighborhood, Set<Preference> preferences,
                                                                Map<Preference, PreferenceContext> preferenceContexts,
+                                                               String busRouteNumber, Set<String> busRouteStopIds,
                                                                Consumer<FacilityProgress> onFacility) {
         if (preferences.isEmpty()) {
             return Map.of();
@@ -307,30 +406,25 @@ public class NeighborhoodRecommendationService {
             }
             try {
                 PreferenceContext context = preferenceContexts.get(preference);
-                List<Facility> facilities = context == null
-                        ? facilityClient.findNearby(neighborhood.origin(), preference)
-                        : facilityClient.findNearby(neighborhood.origin(), preference, context);
-                FacilityAccess best = null;
-                for (Facility facility : facilities) {
+                List<Facility> facilities = switch (preference) {
+                    case BUS_STOP -> busStops.findNearby(neighborhood.origin(), busRouteNumber, busRouteStopIds);
+                    default -> context == null ? facilityClient.findNearby(neighborhood.origin(), preference)
+                            : facilityClient.findNearby(neighborhood.origin(), preference, context);
+                };
+                if (!facilities.isEmpty()) {
+                    Facility facility = facilities.get(0);
+                    WalkingRoute route = null;
                     try {
-                        WalkingRoute route = walkingClient.findRoute(neighborhood.origin(), facility.position()).orElse(null);
-                        if (route != null && (best == null || route.seconds() < best.route().seconds())) {
-                            best = new FacilityAccess(facility, route);
-                        }
+                        route = walkingClient.findRoute(neighborhood.origin(), facility.position()).orElse(null);
                     } catch (QuotaExceededException limit) {
-                        break;
+                        // Keep the marker even when the route quota is exhausted.
                     } catch (IOException exception) {
                         LOGGER.warn("Walking route lookup failed for {} in {}", preference, neighborhood.regionCode());
                     }
-                }
-                // Keep the closest verified location when walking routes are unavailable.
-                if (best == null && !facilities.isEmpty()) {
-                    best = new FacilityAccess(facilities.get(0), null);
-                }
-                if (best != null) {
-                    accessByPreference.put(preference, best);
+                    FacilityAccess access = new FacilityAccess(facility, route);
+                    accessByPreference.put(preference, access);
                     onFacility.accept(new FacilityProgress(neighborhood.regionCode(), neighborhood.name(),
-                            best.toEvidence(preference, false)));
+                            access.toEvidence(preference, false)));
                 }
             } catch (IOException exception) {
                 LOGGER.warn("Facility lookup failed for {} in {}", preference, neighborhood.regionCode());
@@ -387,8 +481,19 @@ public class NeighborhoodRecommendationService {
     private Optional<RouteTiming> lookupTransit(Neighborhood neighborhood, TransportMode mode)
             throws IOException, InterruptedException {
         try {
-            return kakaoTransitClient.findRoute(neighborhood.origin(), CentumCandidateCatalog.WORKPLACE, mode)
+            Optional<RouteTiming> kakao = kakaoTransitClient.findRoute(
+                            neighborhood.origin(), CentumCandidateCatalog.WORKPLACE, mode)
                     .map(route -> RouteTiming.available(route.minutes(), route.transfers()));
+            if (kakao.isPresent()) {
+                return kakao;
+            }
+            // 카카오가 경로 없음으로 답해도 ODsay로 한 번 더 확인합니다. ODsay 장애는 카카오 판정을 유지합니다.
+            try {
+                return odsayTransitClient.findRoute(neighborhood.origin(), CentumCandidateCatalog.WORKPLACE, mode)
+                        .map(route -> RouteTiming.available(route.minutes(), route.transfers()));
+            } catch (IOException odsayFailure) {
+                return Optional.empty();
+            }
         } catch (IOException kakaoFailure) {
             try {
                 return odsayTransitClient.findRoute(neighborhood.origin(), CentumCandidateCatalog.WORKPLACE, mode)
@@ -407,10 +512,9 @@ public class NeighborhoodRecommendationService {
         Neighborhood neighborhood = result.neighborhood();
         RankedCandidate ranking = confirmed != null ? confirmed : reference;
         List<ScoreReason> reasons = ranking == null ? List.of() : ranking.reasons();
-        Set<String> scoredCriteria = reasons.stream().map(ScoreReason::criterion).collect(Collectors.toSet());
         List<FacilityEvidence> facilities = result.facilities().entrySet().stream()
                 .sorted(Map.Entry.comparingByKey())
-                .map(entry -> entry.getValue().toEvidence(entry.getKey(), scoredCriteria.contains(entry.getKey().name())))
+                .map(entry -> entry.getValue().toEvidence(entry.getKey(), false))
                 .toList();
 
         return new Candidate(neighborhood.regionCode(), neighborhood.name(),
@@ -465,15 +569,5 @@ public class NeighborhoodRecommendationService {
                                          CommuteSummary commute, HousingEstimate housing,
                                          List<ConditionCheck> checks, Map<Preference, FacilityAccess> facilities,
                                          MajorRoadProximity majorRoadProximity) {
-        Map<Preference, Integer> walkingMinutes() {
-            Map<Preference, Integer> minutes = new EnumMap<>(Preference.class);
-            facilities.forEach((preference, access) -> {
-                Integer walkingMinutes = access.walkingMinutes();
-                if (walkingMinutes != null) {
-                    minutes.put(preference, walkingMinutes);
-                }
-            });
-            return minutes;
-        }
     }
 }

@@ -1,6 +1,9 @@
 // 집 비교하기: 매물별 비교 지표(초기 필요 자금·월 고정 주거비·통근 거리·전용 면적)를 한 번에 계산하고,
 // 같은 계산 결과로 추천 배지와 매물별 장점, 마루의 비교 요약 문구를 만든다.
 // 금액 단위는 모두 "만 원". 값이 없으면(null/undefined/NaN) 0으로 보지 않고 "정보 없음"으로 다룬다.
+// 마루에서 고른 생활환경 선호가 있으면 선호별 가장 가까운 시설의 도보 시간도 비교해 라벨을 붙인다.
+import { comparablePreferences } from "./lifestylePreferences.js";
+import { distinctTitles } from "./distinctTitles.js";
 
 const numberFormat = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 1 });
 export const SQM_PER_PYEONG = 3.3058;
@@ -9,7 +12,11 @@ export const BADGE = {
   cost: "비용 우선 추천",
   commute: "통근 우선 추천",
   both: "비용·통근 모두 우선 추천",
+  lifestyle: "생활선호 우선 추천",
 };
+
+/** 선호별 상태: best(가장 가까움) · tie(공동 1위) · other · missing(반경 안에 없음) · pending(확인 중) · nolocation(매물 위치 없음) */
+export const LIFESTYLE_LABEL = { best: "가장 가까움", tie: "공동 1위" };
 
 const isMissing = value => value == null || value === "" || Number.isNaN(Number(value));
 const valueOrNull = value => (isMissing(value) ? null : Number(value));
@@ -66,9 +73,11 @@ export function formatArea({ sqm, pyeong }) {
 
 // 마지막 글자의 받침 유무로 조사를 고른다. 영문·숫자는 읽는 소리 기준.
 function hasFinalConsonant(word) {
-  const last = word.trim().slice(-1);
+  // "이름 (월세 49만)"처럼 닫는 괄호로 끝나면 괄호 안 마지막 글자로 판단한다.
+  const last = word.trim().replace(/[)\]」』"'’”]+$/, "").slice(-1);
   const code = last.charCodeAt(0);
   if (code >= 0xac00 && code <= 0xd7a3) return (code - 0xac00) % 28 !== 0;
+  if (last === "㎡") return false; // 제곱미터
   if (/[lmnr]/i.test(last)) return true;
   if (/[a-z]/i.test(last)) return false;
   if (/\d/.test(last)) return "013678".includes(last);
@@ -127,17 +136,54 @@ function missingNote(missing, what) {
   return `${withParticle(nameList(missing), ["은", "는"])} ${what} 정보가 없어 비교하지 못했어요. 정보를 입력하면 추천에 반영돼요.`;
 }
 
+/** 매물에 저장된 선호 시설. 아직 찾는 중이면 undefined, 찾았는데 없으면 { walk: null } */
+function lifestyleItem(home, key) {
+  if (!Array.isArray(home.lifestyle)) return undefined;
+  return home.lifestyle.find(item => item.key === key) ?? { key, name: null, walk: null };
+}
+
+/**
+ * 선호 순서대로 매물별 도보 시간을 비교한다. 앞 순위 선호일수록 가중치가 크다(상세설계서와 같은 n-r+1).
+ * 가장 가까운 매물이 하나면 best, 여럿이면 tie. 비교하려면 두 매물 이상에 값이 있어야 한다.
+ */
+function compareLifestyle(entries, preferences) {
+  const rows = new Map(entries.map(entry => [entry, []]));
+  const weights = new Map(entries.map(entry => [entry, 0]));
+  preferences.forEach(({ key, label }, index) => {
+    const items = entries.map(entry => [entry, lifestyleItem(entry.home, key)]);
+    const known = items.filter(([, item]) => item?.walk != null);
+    const best = known.length >= 2 ? Math.min(...known.map(([, item]) => item.walk)) : null;
+    const winners = best == null ? [] : known.filter(([, item]) => item.walk === best);
+    for (const [entry, item] of items) {
+      const status = item === undefined ? (entry.home.lat == null ? "nolocation" : "pending")
+        : item.walk == null ? "missing"
+          : winners.some(([winner]) => winner === entry) ? (winners.length > 1 ? "tie" : "best") : "other";
+      rows.get(entry).push({ key, label, rank: index + 1, name: item?.name ?? null, minutes: item?.walk ?? null, status });
+      if (status === "best") weights.set(entry, weights.get(entry) + preferences.length - index);
+    }
+  });
+  const top = Math.max(0, ...weights.values());
+  const leaders = entries.filter(entry => top > 0 && weights.get(entry) === top);
+  return { rows, leader: leaders.length === 1 ? leaders[0] : null };
+}
+
 /**
  * @param homes 비교 중인 매물 목록 (개수 제한 없음)
- * @returns { count, perHome: [{ home, metrics, badge, advantages }], summary, notes }
+ * @param preferences 마루에서 고른 생활환경 선호 [{ key, label }] (순위 순서)
+ * @returns { count, perHome: [{ home, metrics, badge, lifestyleBadge, advantages, lifestyle }], preferences, summary, notes }
  */
-export function compareHomes(homes = []) {
-  const entries = homes.map(home => ({ home, metrics: homeMetrics(home) }));
+export function compareHomes(homes = [], preferences = []) {
+  // 이름이 같은 매물은 비교 화면에서만 "이름 (월세 49만)"처럼 구분한다. 저장된 매물 이름은 바꾸지 않는다.
+  const entries = distinctTitles(homes).map(home => ({ home, metrics: homeMetrics(home) }));
   const count = entries.length;
+  const lifestylePreferences = comparablePreferences(preferences);
+  const lifestyle = compareLifestyle(entries, lifestylePreferences);
+  const lifestyleOf = entry => lifestyle.rows.get(entry) ?? [];
   if (count < 2) {
     return {
       count,
-      perHome: entries.map(entry => ({ ...entry, badge: null, advantages: [] })),
+      perHome: entries.map(entry => ({ ...entry, badge: null, lifestyleBadge: null, advantages: [], lifestyle: lifestyleOf(entry) })),
+      preferences: lifestylePreferences,
       summary: count === 1 ? "비교할 매물을 하나 더 추가해 보세요." : "",
       notes: [],
     };
@@ -185,9 +231,17 @@ export function compareHomes(homes = []) {
   if (commute.status === "tie") notes.push(`${tieSubject(commute.tied, count)}의 역까지 거리가 비슷해요.`);
   if (commute.status === "missing") notes.push(missingNote(commute.missing, "역까지 도보 시간"));
 
+  if (lifestylePreferences.length && entries.every(entry => entry.home.lat == null)) {
+    notes.push("생활선호 비교는 매물 검색에서 담은 매물부터 확인돼요. 직접 입력한 매물은 위치 정보가 없어요.");
+  }
+
   return {
     count,
-    perHome: entries.map(entry => ({ ...entry, badge: badgeOf(entry), advantages: advantageOf(entry) })),
+    perHome: entries.map(entry => ({
+      ...entry, badge: badgeOf(entry), advantages: advantageOf(entry), lifestyle: lifestyleOf(entry),
+      lifestyleBadge: lifestyle.leader === entry ? BADGE.lifestyle : null,
+    })),
+    preferences: lifestylePreferences,
     summary: summarize(costWinner, commuteWinner, cost),
     notes,
   };

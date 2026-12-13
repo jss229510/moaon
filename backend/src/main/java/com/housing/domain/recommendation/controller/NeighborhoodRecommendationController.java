@@ -7,8 +7,10 @@ package com.housing.domain.recommendation.controller;
 
 import com.housing.domain.recommendation.dto.NeighborhoodRecommendationRequest;
 import com.housing.domain.recommendation.dto.NeighborhoodRecommendationResponse;
+import com.housing.domain.recommendation.dto.NeighborhoodRecommendationResponse.CandidateCatalog;
 import com.housing.domain.recommendation.service.NeighborhoodRecommendationService;
 import jakarta.annotation.PreDestroy;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,6 +21,7 @@ import org.springframework.http.ResponseEntity;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.RejectedExecutionException;
@@ -27,6 +30,7 @@ import java.util.concurrent.SynchronousQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -40,6 +44,9 @@ public class NeighborhoodRecommendationController {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(NeighborhoodRecommendationController.class);
     private static final int REQUESTS_PER_MINUTE = 24;
+    // 한 사용자가 전체 한도를 다 쓰지 않도록 접속 주소별 한도를 따로 둡니다.
+    private static final int REQUESTS_PER_CLIENT_PER_MINUTE = 8;
+    private static final long WINDOW_NANOS = TimeUnit.MINUTES.toNanos(1);
     private static final int MAX_IN_FLIGHT = 4;
     private static final long STREAM_TIMEOUT_MILLIS = 120_000L;
 
@@ -49,16 +56,22 @@ public class NeighborhoodRecommendationController {
             0, MAX_IN_FLIGHT, 60, TimeUnit.SECONDS, new SynchronousQueue<>());
     private long windowStart = System.nanoTime();
     private int requestsInWindow;
+    private final Map<String, ClientWindow> clientWindows = new HashMap<>();
+
+    @GetMapping("/candidates")
+    public CandidateCatalog candidates() {
+        return recommendationService.candidateCatalog();
+    }
 
     @PostMapping
     public ResponseEntity<NeighborhoodRecommendationResponse> recommend(
-            @Valid @RequestBody NeighborhoodRecommendationRequest request
+            @Valid @RequestBody NeighborhoodRecommendationRequest request, HttpServletRequest http
     ) {
         if (!inFlight.tryAcquire()) {
             return ResponseEntity.status(503).header(HttpHeaders.RETRY_AFTER, "2").build();
         }
         try {
-            if (!reserveRequest()) {
+            if (!reserveRequest(http.getRemoteAddr())) {
                 return ResponseEntity.status(429).header(HttpHeaders.RETRY_AFTER, "60").build();
             }
             return ResponseEntity.ok(recommendationService.recommend(request));
@@ -68,14 +81,15 @@ public class NeighborhoodRecommendationController {
     }
 
     @PostMapping(path = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public ResponseEntity<SseEmitter> stream(@Valid @RequestBody NeighborhoodRecommendationRequest request) {
+    public ResponseEntity<SseEmitter> stream(@Valid @RequestBody NeighborhoodRecommendationRequest request,
+                                             HttpServletRequest http) {
         if (request.stage() != NeighborhoodRecommendationRequest.Stage.FINAL) {
             return ResponseEntity.badRequest().build();
         }
         if (!inFlight.tryAcquire()) {
             return ResponseEntity.status(503).header(HttpHeaders.RETRY_AFTER, "2").build();
         }
-        if (!reserveRequest()) {
+        if (!reserveRequest(http.getRemoteAddr())) {
             inFlight.release();
             return ResponseEntity.status(429).header(HttpHeaders.RETRY_AFTER, "60").build();
         }
@@ -152,16 +166,32 @@ public class NeighborhoodRecommendationController {
         streamWorkers.shutdownNow();
     }
 
-    private synchronized boolean reserveRequest() {
+    private synchronized boolean reserveRequest(String client) {
         long now = System.nanoTime();
-        if (now - windowStart >= TimeUnit.MINUTES.toNanos(1)) {
+        if (now - windowStart >= WINDOW_NANOS) {
             windowStart = now;
             requestsInWindow = 0;
+            clientWindows.values().removeIf(window -> now - window.startedAt >= WINDOW_NANOS);
         }
-        if (requestsInWindow >= REQUESTS_PER_MINUTE) {
+        ClientWindow window = clientWindows.computeIfAbsent(client == null ? "" : client, key -> new ClientWindow(now));
+        if (now - window.startedAt >= WINDOW_NANOS) {
+            window.startedAt = now;
+            window.requests = 0;
+        }
+        if (requestsInWindow >= REQUESTS_PER_MINUTE || window.requests >= REQUESTS_PER_CLIENT_PER_MINUTE) {
             return false;
         }
         requestsInWindow++;
+        window.requests++;
         return true;
+    }
+
+    private static final class ClientWindow {
+        private long startedAt;
+        private int requests;
+
+        private ClientWindow(long startedAt) {
+            this.startedAt = startedAt;
+        }
     }
 }

@@ -5,6 +5,8 @@ package com.housing.domain.recommendation.controller;
 
 import com.housing.domain.recommendation.service.MaruOpenAiClient;
 import com.housing.domain.recommendation.service.MaruOpenAiClient.CommuteInput;
+import com.housing.domain.recommendation.service.MaruOpenAiClient.CommuteContext;
+import com.housing.domain.recommendation.service.MaruOpenAiClient.CommuteField;
 import com.housing.domain.recommendation.service.MaruOpenAiClient.HousingContext;
 import com.housing.domain.recommendation.service.MaruOpenAiClient.HousingDecision;
 import java.io.IOException;
@@ -13,6 +15,7 @@ import java.security.Principal;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.concurrent.FutureTask;
@@ -40,12 +43,16 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 @RestController
 @RequestMapping("/api/maru/chat")
 public class MaruChatController {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(MaruChatController.class);
+    private static final ObjectMapper FACTS_READER = new ObjectMapper();
     private static final Executor NEXT_FRAGMENT =
             CompletableFuture.delayedExecutor(400, TimeUnit.MILLISECONDS);
 
@@ -79,6 +86,10 @@ public class MaruChatController {
 
         String message = request.message().strip();
         if (Boolean.TRUE.equals(request.explainRecommendation())) {
+            // 설명용 요청은 추천 결과 요약 JSON만 받습니다. 다른 문장을 OpenAI로 보내는 통로가 되지 않게 합니다.
+            if (!validExplanationFacts(message)) {
+                return ResponseEntity.badRequest().build();
+            }
             return streamReply(emitter -> sendRecommendationExplanation(emitter, message));
         }
         if (message.length() > 140) {
@@ -91,7 +102,63 @@ public class MaruChatController {
             return streamReply(emitter -> sendWalkingReply(emitter, message));
         }
         return "시작하기".equals(message) ? greeting()
-                : streamReply(emitter -> sendCommuteReply(emitter, message));
+                : streamReply(emitter -> sendCommuteReply(emitter, message, request.commuteContext()));
+    }
+
+    private static final Set<String> FACT_KEYS = Set.of("rankType", "primary", "comparison", "walkingTieBreak", "criteria");
+    private static final Set<String> CANDIDATE_KEYS = Set.of("name", "score", "rank");
+    private static final Set<String> CRITERION_KEYS = Set.of("name", "primary", "other", "higher");
+    private static final int MAX_FACT_TEXT = 120;
+
+    static boolean validExplanationFacts(String message) {
+        JsonNode facts;
+        try {
+            facts = FACTS_READER.readTree(message);
+        } catch (JacksonException | IllegalArgumentException invalid) {
+            return false;
+        }
+        if (facts == null || !facts.isObject() || !onlyKeys(facts, FACT_KEYS)
+                || !shortText(facts.path("rankType")) || !candidate(facts.path("primary"), false)
+                || !candidate(facts.path("comparison"), true)) {
+            return false;
+        }
+        JsonNode tieBreak = facts.path("walkingTieBreak");
+        if (!tieBreak.isMissingNode() && !tieBreak.isBoolean()) {
+            return false;
+        }
+        JsonNode criteria = facts.path("criteria");
+        if (!criteria.isArray() || criteria.size() > 3) {
+            return false;
+        }
+        for (JsonNode criterion : criteria) {
+            if (!criterion.isObject() || !onlyKeys(criterion, CRITERION_KEYS) || !shortText(criterion.path("name"))
+                    || !optionalText(criterion.path("primary")) || !optionalText(criterion.path("other"))
+                    || !optionalText(criterion.path("higher"))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean candidate(JsonNode node, boolean optional) {
+        if (optional && (node.isMissingNode() || node.isNull())) {
+            return true;
+        }
+        return node.isObject() && onlyKeys(node, CANDIDATE_KEYS) && shortText(node.path("name"))
+                && (node.path("score").isNull() || node.path("score").isInt())
+                && (node.path("rank").isNull() || node.path("rank").isInt());
+    }
+
+    private static boolean onlyKeys(JsonNode node, Set<String> allowed) {
+        return node.properties().stream().allMatch(entry -> allowed.contains(entry.getKey()));
+    }
+
+    private static boolean shortText(JsonNode node) {
+        return node.isString() && !node.asString().isBlank() && node.asString().length() <= MAX_FACT_TEXT;
+    }
+
+    private static boolean optionalText(JsonNode node) {
+        return node.isMissingNode() || node.isNull() || (node.isString() && node.asString().length() <= MAX_FACT_TEXT);
     }
 
     private ResponseEntity<SseEmitter> greeting() throws IOException {
@@ -202,13 +269,17 @@ public class MaruChatController {
         }
     }
 
-    private void sendCommuteReply(SseEmitter emitter, String message) {
+    private void sendCommuteReply(SseEmitter emitter, String message, CommuteContext context) {
         Optional<CommuteInput> commute;
         String reply;
         try {
-            commute = openAi.interpretCommute(message);
-            reply = commute.map(MaruChatController::confirmation)
-                    .orElse("교통수단과 편도 시간을 다시 알려주세요. 예를 들어, 버스로 40분까지 괜찮아요.");
+            commute = context == null ? openAi.interpretCommute(message) : openAi.interpretCommute(message, context);
+            reply = commute.map(input -> confirmation(context == null ? input : new CommuteInput(
+                            input.transportMode() == null ? context.transportMode() : input.transportMode(),
+                            input.maxCommuteMinutes() == null ? context.maxCommuteMinutes() : input.maxCommuteMinutes())))
+                    .orElse(context == null ? "교통수단과 편도 시간을 다시 알려주세요."
+                            : context.field() == CommuteField.TIME ? "편도 시간만 알려주세요. 예를 들어 30분이에요."
+                            : "주로 이용할 교통수단을 알려주세요. 예를 들어 버스예요.");
         } catch (IllegalStateException | IllegalArgumentException unavailable) {
             if (Thread.currentThread().isInterrupted()) {
                 return;
@@ -325,9 +396,10 @@ public class MaruChatController {
     }
 
     public record ChatRequest(@NotBlank @Size(max = 480) String message, Boolean walkingLimit,
-                              Boolean explainRecommendation, @Valid HousingContext housingContext) {
+                              Boolean explainRecommendation, @Valid HousingContext housingContext,
+                              @Valid CommuteContext commuteContext) {
         public ChatRequest(String message) {
-            this(message, null, null, null);
+            this(message, null, null, null, null);
         }
     }
 }

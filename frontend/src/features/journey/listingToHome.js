@@ -28,6 +28,9 @@ export function listingToHome(listing, facilities = []) {
     stationName: subway ? stationNameOf(subway.name) : null,
     stationMinutes: subway?.walk ?? null,
     area: listing.area ?? null,
+    // 집 비교하기에서 생활선호 시설(편의점·공원 등)을 매물 기준으로 찾을 때 쓴다.
+    lat: Number.isFinite(listing.lat) ? listing.lat : null,
+    lng: Number.isFinite(listing.lng) ? listing.lng : null,
     available: "",
     question: "",
   };

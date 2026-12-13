@@ -93,4 +93,44 @@ test("받침에 맞춰 조사를 고른다", () => {
   assert.equal(withParticle("오피스텔 B", ["을", "를"]), "오피스텔 B를");
   assert.equal(withParticle("원룸", ["을", "를"]), "원룸을");
   assert.equal(withParticle("101호 M", ["은", "는"]), "101호 M은");
+  assert.equal(withParticle("광안동 원룸 (월세 49만)", ["은", "는"]), "광안동 원룸 (월세 49만)은");
+  assert.equal(withParticle("광안동 원룸 (31㎡)", ["이", "가"]), "광안동 원룸 (31㎡)가");
+});
+
+test("마루 생활선호별로 가장 가까운 매물에 라벨을 붙이고 앞 순위 선호를 더 크게 본다", () => {
+  const preferences = [{ key: "CONVENIENCE_STORE", label: "편의점" }, { key: "PARK", label: "공원·산책" }, { key: "NIGHT_WALK", label: "밤길" }];
+  const near = { ...a, lat: 35.1, lng: 129.1, lifestyle: [{ key: "CONVENIENCE_STORE", name: "GS25", walk: 2 }, { key: "PARK", name: "공원", walk: 9 }] };
+  const far = { ...b, lat: 35.1, lng: 129.1, lifestyle: [{ key: "CONVENIENCE_STORE", name: "CU", walk: 6 }, { key: "PARK", name: "공원", walk: 4 }] };
+  const result = compareHomes([near, far], preferences);
+  assert.deepEqual(result.preferences.map(item => item.key), ["CONVENIENCE_STORE", "PARK"]); // 밤길은 매물 단위로 찾을 수 없어 뺀다
+  const [first, second] = result.perHome;
+  assert.deepEqual(first.lifestyle.map(item => item.status), ["best", "other"]);
+  assert.deepEqual(second.lifestyle.map(item => item.status), ["other", "best"]);
+  assert.equal(first.lifestyleBadge, BADGE.lifestyle); // 1순위(편의점)에서 이긴 쪽
+  assert.equal(second.lifestyleBadge, null);
+});
+
+test("생활선호 시설이 같거나 아직 찾는 중이거나 위치가 없으면 상태를 나눠 보여 준다", () => {
+  const preferences = [{ key: "PARK", label: "공원·산책" }];
+  const one = { ...a, lat: 35.1, lng: 129.1, lifestyle: [{ key: "PARK", name: "공원", walk: 5 }] };
+  const two = { ...b, lat: 35.1, lng: 129.1, lifestyle: [{ key: "PARK", name: "공원", walk: 5 }] };
+  assert.deepEqual(compareHomes([one, two], preferences).perHome.map(entry => entry.lifestyle[0].status), ["tie", "tie"]);
+  const pending = { ...b, lat: 35.1, lng: 129.1 };
+  const manual = { ...b, id: "m" };
+  const result = compareHomes([one, pending, manual], preferences);
+  // 값이 하나뿐이면 비교할 상대가 없어 라벨을 붙이지 않는다(other).
+  assert.deepEqual(result.perHome.map(entry => entry.lifestyle[0].status), ["other", "pending", "nolocation"]);
+  assert.equal(compareHomes([a, b], preferences).notes.at(-1), "생활선호 비교는 매물 검색에서 담은 매물부터 확인돼요. 직접 입력한 매물은 위치 정보가 없어요.");
+});
+
+test("이름이 같은 매물은 비교 화면에서 월세·면적 등으로 구분한다", () => {
+  const one = { ...a, id: "p", title: "광안동 넓은 1.5룸 · 오피스텔", rent: 49, area: 31 };
+  const two = { ...a, id: "q", title: "광안동 넓은 1.5룸 · 오피스텔", rent: 55, area: 30 };
+  const titles = compareHomes([one, two]).perHome.map(entry => entry.home.title);
+  assert.deepEqual(titles, ["광안동 넓은 1.5룸 · 오피스텔 (월세 49만)", "광안동 넓은 1.5룸 · 오피스텔 (월세 55만)"]);
+  const sameRent = compareHomes([one, { ...two, rent: 49 }]).perHome.map(entry => entry.home.title);
+  assert.deepEqual(sameRent, ["광안동 넓은 1.5룸 · 오피스텔 (31㎡)", "광안동 넓은 1.5룸 · 오피스텔 (30㎡)"]);
+  const twin = compareHomes([one, { ...one, id: "r" }]).perHome.map(entry => entry.home.title);
+  assert.deepEqual(twin, ["광안동 넓은 1.5룸 · 오피스텔 (매물 1)", "광안동 넓은 1.5룸 · 오피스텔 (매물 2)"]);
+  assert.equal(compareHomes([a, b]).perHome[0].home, a); // 겹치지 않으면 원래 객체 그대로
 });

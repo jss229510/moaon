@@ -52,6 +52,13 @@ public record NeighborhoodRecommendationResponse(
         }
     }
 
+    /** 화면이 통근 조회 전에도 같은 후보 위치를 그릴 수 있도록 후보 동네와 근무지 좌표를 전달합니다. */
+    public record CandidateCatalog(CandidateLocation workplace, List<CandidateLocation> neighborhoods) {
+    }
+
+    public record CandidateLocation(String regionCode, String name, BigDecimal latitude, BigDecimal longitude) {
+    }
+
     /** Reference data for quiet-at-night preferences, based on a 100-meter straight-line distance. */
     public record MajorRoadProximity(int residentialBuildingsWithin100Meters, int totalResidentialBuildings) {
         public MajorRoadProximity {
@@ -87,12 +94,21 @@ public record NeighborhoodRecommendationResponse(
     }
 
     /** 비교용 보증금·월세 중앙값(원)과 시세 집계에 사용한 거래 건수를 전달합니다. */
+    /**
+     * firstTransactionMonth~transactionMonth 기간의 실거래 중앙값입니다.
+     * 표본이 기준보다 적으면 중앙값은 null이고 transactionCount만 전달합니다.
+     */
     public record HousingEstimate(
             Long medianDepositWon, Long medianMonthlyRentWon, int transactionCount,
-            DataSource source, YearMonth transactionMonth
+            DataSource source, YearMonth transactionMonth, YearMonth firstTransactionMonth
     ) {
         public HousingEstimate(Long medianDepositWon, Long medianMonthlyRentWon, int transactionCount, DataSource source) {
-            this(medianDepositWon, medianMonthlyRentWon, transactionCount, source, null);
+            this(medianDepositWon, medianMonthlyRentWon, transactionCount, source, null, null);
+        }
+
+        public HousingEstimate(Long medianDepositWon, Long medianMonthlyRentWon, int transactionCount,
+                               DataSource source, YearMonth transactionMonth) {
+            this(medianDepositWon, medianMonthlyRentWon, transactionCount, source, transactionMonth, transactionMonth);
         }
     }
 

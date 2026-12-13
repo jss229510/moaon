@@ -69,11 +69,12 @@ final class MolitRentClient {
             throw new IllegalArgumentException("Expected a five-digit district code");
         }
 
-        DistrictMarket market = new DistrictMarket(buildingType, districtCode);
+        // 여러 달을 함께 조회하므로 달마다 따로 캐시합니다.
+        DistrictMarket market = new DistrictMarket(buildingType, districtCode, month);
         CachedRent result;
         try {
             result = cache.compute(market, (key, previous) -> {
-                if (previous != null && previous.month().equals(month) && clock.instant().isBefore(previous.expiresAt())) {
+                if (previous != null && clock.instant().isBefore(previous.expiresAt())) {
                     return previous;
                 }
                 try {
@@ -201,7 +202,7 @@ final class MolitRentClient {
     }
 
     // Keep only the latest requested month for each district and building type.
-    private record DistrictMarket(BuildingType buildingType, String districtCode) {
+    private record DistrictMarket(BuildingType buildingType, String districtCode, YearMonth month) {
     }
 
     private record CachedRent(YearMonth month, Instant expiresAt, List<RentTransaction> transactions, String failure) {

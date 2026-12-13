@@ -9,6 +9,7 @@ import com.housing.domain.recommendation.dto.NeighborhoodRecommendationRequest.R
 import com.housing.domain.recommendation.dto.NeighborhoodRecommendationRequest.TransportMode;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.PositiveOrZero;
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -99,6 +100,29 @@ public class MaruOpenAiClient {
     public Optional<CommuteInput> interpretCommute(String message) {
         return interpretDuration(message, INSTRUCTIONS);
     }
+
+    public Optional<CommuteInput> interpretCommute(String message, CommuteContext context) {
+        if (context == null) return interpretCommute(message);
+        try {
+            String input = mapper.writeValueAsString(Map.of("reply", message, "confirmed", context,
+                    "question", context.field() == CommuteField.MODE ? "출근할 때 어떤 교통수단을 타세요?"
+                            : "편도 통근 시간은 최대 몇 분까지 괜찮아요?"));
+            return requestText(input, INSTRUCTIONS + """
+                    The input is a JSON object. Read reply as an answer to question.
+                    Use the confirmed fields to understand references and explicit changes.
+                    Return only fields explicitly supplied or changed in reply.
+                    A bare number can be minutes when answering the TIME question.
+                    Never repeat confirmed fields or bring back values that the reply negates.
+                    """, Map.of("format", COMMUTE_FORMAT)).flatMap(json -> readCommute(mapper.readTree(json)));
+        } catch (JacksonException invalid) {
+            throw new IllegalStateException("OpenAI returned invalid structured output");
+        }
+    }
+
+    public enum CommuteField { MODE, TIME }
+
+    public record CommuteContext(@NotNull CommuteField field, TransportMode transportMode,
+                                 @Positive @Max(180) Integer maxCommuteMinutes) {}
 
     public Optional<Integer> interpretWalkingLimit(String message) {
         return interpretDuration(message, """

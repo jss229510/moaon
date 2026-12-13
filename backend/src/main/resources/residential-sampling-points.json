@@ -1,0 +1,863 @@
+{
+  "schemaVersion": 1,
+  "generatedOn": "2026-12-12",
+  "source": {
+    "url": "https://www.arcgis.com/home/item.html?id=b2c7a37bac8d4e40a85435b3f3d96d05",
+    "layer": "https://portal.esrikr.com/arcgis/rest/services/MOIS_KR_Buildings_v2/FeatureServer/0",
+    "provider": "MOIS / Esri Korea"
+  },
+  "residentialBuildingUseCodes": [
+    "01000",
+    "01001",
+    "01002",
+    "01003",
+    "02000",
+    "02001",
+    "02002",
+    "02003"
+  ],
+  "buildingSectionCode": "0",
+  "analysisCrs": "EPSG:5179",
+  "outputCrs": "EPSG:4326",
+  "method": "Recursively split residential centroids along the wider projected axis into 10 nearly equal groups, then split each group in two for the 20-point sample. Use the actual building centroid closest to each group's mean position.",
+  "weightBasis": "Represented residential buildings. Household counts are not available in this layer.",
+  "candidates": {
+    "2635010500": {
+      "name": "우동",
+      "sourceFeatureCount": 1685,
+      "residentialBuildingCount": 1685,
+      "baselinePoints": [
+        {
+          "id": "2635010500-01",
+          "latitude": 35.1692044,
+          "longitude": 129.139859,
+          "buildingUseCode": "01001",
+          "representedBuildings": 168,
+          "p90DistanceMeters": 710,
+          "maxDistanceMeters": 1567
+        },
+        {
+          "id": "2635010500-02",
+          "latitude": 35.1739383,
+          "longitude": 129.1363814,
+          "buildingUseCode": "02001",
+          "representedBuildings": 168,
+          "p90DistanceMeters": 577,
+          "maxDistanceMeters": 707
+        },
+        {
+          "id": "2635010500-03",
+          "latitude": 35.1605696,
+          "longitude": 129.1502842,
+          "buildingUseCode": "01001",
+          "representedBuildings": 168,
+          "p90DistanceMeters": 658,
+          "maxDistanceMeters": 904
+        },
+        {
+          "id": "2635010500-04",
+          "latitude": 35.1659034,
+          "longitude": 129.1490814,
+          "buildingUseCode": "01001",
+          "representedBuildings": 169,
+          "p90DistanceMeters": 807,
+          "maxDistanceMeters": 1022
+        },
+        {
+          "id": "2635010500-05",
+          "latitude": 35.1676964,
+          "longitude": 129.1560573,
+          "buildingUseCode": "01001",
+          "representedBuildings": 169,
+          "p90DistanceMeters": 393,
+          "maxDistanceMeters": 458
+        },
+        {
+          "id": "2635010500-06",
+          "latitude": 35.1644457,
+          "longitude": 129.159332,
+          "buildingUseCode": "01001",
+          "representedBuildings": 168,
+          "p90DistanceMeters": 296,
+          "maxDistanceMeters": 446
+        },
+        {
+          "id": "2635010500-07",
+          "latitude": 35.1664175,
+          "longitude": 129.1592489,
+          "buildingUseCode": "01001",
+          "representedBuildings": 169,
+          "p90DistanceMeters": 233,
+          "maxDistanceMeters": 333
+        },
+        {
+          "id": "2635010500-08",
+          "latitude": 35.1680342,
+          "longitude": 129.1588772,
+          "buildingUseCode": "01001",
+          "representedBuildings": 168,
+          "p90DistanceMeters": 202,
+          "maxDistanceMeters": 273
+        },
+        {
+          "id": "2635010500-09",
+          "latitude": 35.1680211,
+          "longitude": 129.1616635,
+          "buildingUseCode": "01001",
+          "representedBuildings": 169,
+          "p90DistanceMeters": 119,
+          "maxDistanceMeters": 156
+        },
+        {
+          "id": "2635010500-10",
+          "latitude": 35.1697543,
+          "longitude": 129.1621572,
+          "buildingUseCode": "01001",
+          "representedBuildings": 169,
+          "p90DistanceMeters": 135,
+          "maxDistanceMeters": 180
+        }
+      ],
+      "points": [
+        {
+          "id": "2635010500-01-1",
+          "latitude": 35.1662818,
+          "longitude": 129.1407318,
+          "buildingUseCode": "02001",
+          "representedBuildings": 84,
+          "p90DistanceMeters": 464,
+          "maxDistanceMeters": 1235
+        },
+        {
+          "id": "2635010500-01-2",
+          "latitude": 35.1713555,
+          "longitude": 129.1386726,
+          "buildingUseCode": "02001",
+          "representedBuildings": 84,
+          "p90DistanceMeters": 544,
+          "maxDistanceMeters": 700
+        },
+        {
+          "id": "2635010500-02-1",
+          "latitude": 35.1739853,
+          "longitude": 129.1327119,
+          "buildingUseCode": "01001",
+          "representedBuildings": 84,
+          "p90DistanceMeters": 131,
+          "maxDistanceMeters": 387
+        },
+        {
+          "id": "2635010500-02-2",
+          "latitude": 35.1749283,
+          "longitude": 129.1397255,
+          "buildingUseCode": "02001",
+          "representedBuildings": 84,
+          "p90DistanceMeters": 554,
+          "maxDistanceMeters": 579
+        },
+        {
+          "id": "2635010500-03-1",
+          "latitude": 35.1613065,
+          "longitude": 129.1458332,
+          "buildingUseCode": "02001",
+          "representedBuildings": 84,
+          "p90DistanceMeters": 502,
+          "maxDistanceMeters": 764
+        },
+        {
+          "id": "2635010500-03-2",
+          "latitude": 35.1610419,
+          "longitude": 129.1524656,
+          "buildingUseCode": "01001",
+          "representedBuildings": 84,
+          "p90DistanceMeters": 398,
+          "maxDistanceMeters": 456
+        },
+        {
+          "id": "2635010500-04-1",
+          "latitude": 35.1659034,
+          "longitude": 129.1490814,
+          "buildingUseCode": "01001",
+          "representedBuildings": 84,
+          "p90DistanceMeters": 594,
+          "maxDistanceMeters": 636
+        },
+        {
+          "id": "2635010500-04-2",
+          "latitude": 35.1705482,
+          "longitude": 129.1537587,
+          "buildingUseCode": "02001",
+          "representedBuildings": 85,
+          "p90DistanceMeters": 966,
+          "maxDistanceMeters": 1028
+        },
+        {
+          "id": "2635010500-05-1",
+          "latitude": 35.1661166,
+          "longitude": 129.1561886,
+          "buildingUseCode": "01001",
+          "representedBuildings": 84,
+          "p90DistanceMeters": 259,
+          "maxDistanceMeters": 285
+        },
+        {
+          "id": "2635010500-05-2",
+          "latitude": 35.1691543,
+          "longitude": 129.1556137,
+          "buildingUseCode": "01001",
+          "representedBuildings": 85,
+          "p90DistanceMeters": 123,
+          "maxDistanceMeters": 283
+        },
+        {
+          "id": "2635010500-06-1",
+          "latitude": 35.1628119,
+          "longitude": 129.1592458,
+          "buildingUseCode": "01001",
+          "representedBuildings": 84,
+          "p90DistanceMeters": 283,
+          "maxDistanceMeters": 346
+        },
+        {
+          "id": "2635010500-06-2",
+          "latitude": 35.1654176,
+          "longitude": 129.15877,
+          "buildingUseCode": "02002",
+          "representedBuildings": 84,
+          "p90DistanceMeters": 312,
+          "maxDistanceMeters": 326
+        },
+        {
+          "id": "2635010500-07-1",
+          "latitude": 35.166487,
+          "longitude": 129.1577474,
+          "buildingUseCode": "01001",
+          "representedBuildings": 84,
+          "p90DistanceMeters": 116,
+          "maxDistanceMeters": 133
+        },
+        {
+          "id": "2635010500-07-2",
+          "latitude": 35.1665224,
+          "longitude": 129.1608464,
+          "buildingUseCode": "01001",
+          "representedBuildings": 85,
+          "p90DistanceMeters": 136,
+          "maxDistanceMeters": 188
+        },
+        {
+          "id": "2635010500-08-1",
+          "latitude": 35.1680461,
+          "longitude": 129.1579575,
+          "buildingUseCode": "01001",
+          "representedBuildings": 84,
+          "p90DistanceMeters": 166,
+          "maxDistanceMeters": 222
+        },
+        {
+          "id": "2635010500-08-2",
+          "latitude": 35.168141,
+          "longitude": 129.1603169,
+          "buildingUseCode": "01001",
+          "representedBuildings": 84,
+          "p90DistanceMeters": 124,
+          "maxDistanceMeters": 161
+        },
+        {
+          "id": "2635010500-09-1",
+          "latitude": 35.1680526,
+          "longitude": 129.1612,
+          "buildingUseCode": "01001",
+          "representedBuildings": 84,
+          "p90DistanceMeters": 98,
+          "maxDistanceMeters": 120
+        },
+        {
+          "id": "2635010500-09-2",
+          "latitude": 35.1680203,
+          "longitude": 129.1624315,
+          "buildingUseCode": "01001",
+          "representedBuildings": 85,
+          "p90DistanceMeters": 110,
+          "maxDistanceMeters": 130
+        },
+        {
+          "id": "2635010500-10-1",
+          "latitude": 35.16965,
+          "longitude": 129.1615902,
+          "buildingUseCode": "01001",
+          "representedBuildings": 84,
+          "p90DistanceMeters": 98,
+          "maxDistanceMeters": 166
+        },
+        {
+          "id": "2635010500-10-2",
+          "latitude": 35.1698031,
+          "longitude": 129.1627124,
+          "buildingUseCode": "01001",
+          "representedBuildings": 85,
+          "p90DistanceMeters": 123,
+          "maxDistanceMeters": 153
+        }
+      ]
+    },
+    "2635010400": {
+      "name": "재송동",
+      "sourceFeatureCount": 1621,
+      "residentialBuildingCount": 1621,
+      "baselinePoints": [
+        {
+          "id": "2635010400-01",
+          "latitude": 35.1830166,
+          "longitude": 129.1240212,
+          "buildingUseCode": "02001",
+          "representedBuildings": 162,
+          "p90DistanceMeters": 432,
+          "maxDistanceMeters": 741
+        },
+        {
+          "id": "2635010400-02",
+          "latitude": 35.1865808,
+          "longitude": 129.1231939,
+          "buildingUseCode": "01001",
+          "representedBuildings": 162,
+          "p90DistanceMeters": 186,
+          "maxDistanceMeters": 526
+        },
+        {
+          "id": "2635010400-03",
+          "latitude": 35.181427,
+          "longitude": 129.1269264,
+          "buildingUseCode": "02002",
+          "representedBuildings": 162,
+          "p90DistanceMeters": 211,
+          "maxDistanceMeters": 692
+        },
+        {
+          "id": "2635010400-04",
+          "latitude": 35.1839044,
+          "longitude": 129.1268947,
+          "buildingUseCode": "01001",
+          "representedBuildings": 162,
+          "p90DistanceMeters": 174,
+          "maxDistanceMeters": 211
+        },
+        {
+          "id": "2635010400-05",
+          "latitude": 35.1866261,
+          "longitude": 129.1270686,
+          "buildingUseCode": "01001",
+          "representedBuildings": 162,
+          "p90DistanceMeters": 197,
+          "maxDistanceMeters": 337
+        },
+        {
+          "id": "2635010400-06",
+          "latitude": 35.1900084,
+          "longitude": 129.1211548,
+          "buildingUseCode": "01001",
+          "representedBuildings": 162,
+          "p90DistanceMeters": 413,
+          "maxDistanceMeters": 620
+        },
+        {
+          "id": "2635010400-07",
+          "latitude": 35.189811,
+          "longitude": 129.1234749,
+          "buildingUseCode": "01001",
+          "representedBuildings": 162,
+          "p90DistanceMeters": 341,
+          "maxDistanceMeters": 469
+        },
+        {
+          "id": "2635010400-08",
+          "latitude": 35.1902889,
+          "longitude": 129.1257379,
+          "buildingUseCode": "02001",
+          "representedBuildings": 162,
+          "p90DistanceMeters": 295,
+          "maxDistanceMeters": 433
+        },
+        {
+          "id": "2635010400-09",
+          "latitude": 35.190555,
+          "longitude": 129.1311084,
+          "buildingUseCode": "01001",
+          "representedBuildings": 162,
+          "p90DistanceMeters": 361,
+          "maxDistanceMeters": 436
+        },
+        {
+          "id": "2635010400-10",
+          "latitude": 35.1927631,
+          "longitude": 129.1320258,
+          "buildingUseCode": "02001",
+          "representedBuildings": 163,
+          "p90DistanceMeters": 222,
+          "maxDistanceMeters": 357
+        }
+      ],
+      "points": [
+        {
+          "id": "2635010400-01-1",
+          "latitude": 35.1814466,
+          "longitude": 129.1239519,
+          "buildingUseCode": "01001",
+          "representedBuildings": 81,
+          "p90DistanceMeters": 405,
+          "maxDistanceMeters": 570
+        },
+        {
+          "id": "2635010400-01-2",
+          "latitude": 35.1846218,
+          "longitude": 129.1235024,
+          "buildingUseCode": "02002",
+          "representedBuildings": 81,
+          "p90DistanceMeters": 170,
+          "maxDistanceMeters": 197
+        },
+        {
+          "id": "2635010400-02-1",
+          "latitude": 35.1867312,
+          "longitude": 129.1221475,
+          "buildingUseCode": "01001",
+          "representedBuildings": 81,
+          "p90DistanceMeters": 129,
+          "maxDistanceMeters": 430
+        },
+        {
+          "id": "2635010400-02-2",
+          "latitude": 35.1864744,
+          "longitude": 129.1245619,
+          "buildingUseCode": "01001",
+          "representedBuildings": 81,
+          "p90DistanceMeters": 144,
+          "maxDistanceMeters": 173
+        },
+        {
+          "id": "2635010400-03-1",
+          "latitude": 35.180431,
+          "longitude": 129.1271395,
+          "buildingUseCode": "01001",
+          "representedBuildings": 81,
+          "p90DistanceMeters": 229,
+          "maxDistanceMeters": 603
+        },
+        {
+          "id": "2635010400-03-2",
+          "latitude": 35.1822117,
+          "longitude": 129.1268665,
+          "buildingUseCode": "01001",
+          "representedBuildings": 81,
+          "p90DistanceMeters": 149,
+          "maxDistanceMeters": 170
+        },
+        {
+          "id": "2635010400-04-1",
+          "latitude": 35.1836107,
+          "longitude": 129.1258637,
+          "buildingUseCode": "02002",
+          "representedBuildings": 81,
+          "p90DistanceMeters": 134,
+          "maxDistanceMeters": 161
+        },
+        {
+          "id": "2635010400-04-2",
+          "latitude": 35.1836392,
+          "longitude": 129.1278506,
+          "buildingUseCode": "01001",
+          "representedBuildings": 81,
+          "p90DistanceMeters": 117,
+          "maxDistanceMeters": 150
+        },
+        {
+          "id": "2635010400-05-1",
+          "latitude": 35.1863445,
+          "longitude": 129.1263138,
+          "buildingUseCode": "01001",
+          "representedBuildings": 81,
+          "p90DistanceMeters": 154,
+          "maxDistanceMeters": 173
+        },
+        {
+          "id": "2635010400-05-2",
+          "latitude": 35.1868707,
+          "longitude": 129.1278399,
+          "buildingUseCode": "01001",
+          "representedBuildings": 81,
+          "p90DistanceMeters": 205,
+          "maxDistanceMeters": 262
+        },
+        {
+          "id": "2635010400-06-1",
+          "latitude": 35.1909841,
+          "longitude": 129.1186147,
+          "buildingUseCode": "02001",
+          "representedBuildings": 81,
+          "p90DistanceMeters": 366,
+          "maxDistanceMeters": 405
+        },
+        {
+          "id": "2635010400-06-2",
+          "latitude": 35.1894383,
+          "longitude": 129.1220396,
+          "buildingUseCode": "01001",
+          "representedBuildings": 81,
+          "p90DistanceMeters": 328,
+          "maxDistanceMeters": 372
+        },
+        {
+          "id": "2635010400-07-1",
+          "latitude": 35.1884263,
+          "longitude": 129.1232423,
+          "buildingUseCode": "02003",
+          "representedBuildings": 81,
+          "p90DistanceMeters": 86,
+          "maxDistanceMeters": 120
+        },
+        {
+          "id": "2635010400-07-2",
+          "latitude": 35.1912398,
+          "longitude": 129.1235805,
+          "buildingUseCode": "02001",
+          "representedBuildings": 81,
+          "p90DistanceMeters": 226,
+          "maxDistanceMeters": 311
+        },
+        {
+          "id": "2635010400-08-1",
+          "latitude": 35.1888955,
+          "longitude": 129.125824,
+          "buildingUseCode": "01003",
+          "representedBuildings": 81,
+          "p90DistanceMeters": 147,
+          "maxDistanceMeters": 179
+        },
+        {
+          "id": "2635010400-08-2",
+          "latitude": 35.1916434,
+          "longitude": 129.1259388,
+          "buildingUseCode": "02002",
+          "representedBuildings": 81,
+          "p90DistanceMeters": 220,
+          "maxDistanceMeters": 284
+        },
+        {
+          "id": "2635010400-09-1",
+          "latitude": 35.1901919,
+          "longitude": 129.1285252,
+          "buildingUseCode": "02001",
+          "representedBuildings": 81,
+          "p90DistanceMeters": 264,
+          "maxDistanceMeters": 326
+        },
+        {
+          "id": "2635010400-09-2",
+          "latitude": 35.1909358,
+          "longitude": 129.132627,
+          "buildingUseCode": "02001",
+          "representedBuildings": 81,
+          "p90DistanceMeters": 223,
+          "maxDistanceMeters": 351
+        },
+        {
+          "id": "2635010400-10-1",
+          "latitude": 35.1926713,
+          "longitude": 129.1309888,
+          "buildingUseCode": "01001",
+          "representedBuildings": 81,
+          "p90DistanceMeters": 131,
+          "maxDistanceMeters": 263
+        },
+        {
+          "id": "2635010400-10-2",
+          "latitude": 35.193019,
+          "longitude": 129.1331869,
+          "buildingUseCode": "01001",
+          "representedBuildings": 82,
+          "p90DistanceMeters": 151,
+          "maxDistanceMeters": 195
+        }
+      ]
+    },
+    "2650010400": {
+      "name": "광안동",
+      "sourceFeatureCount": 4405,
+      "residentialBuildingCount": 4405,
+      "baselinePoints": [
+        {
+          "id": "2650010400-01",
+          "latitude": 35.1545065,
+          "longitude": 129.1104183,
+          "buildingUseCode": "02002",
+          "representedBuildings": 440,
+          "p90DistanceMeters": 510,
+          "maxDistanceMeters": 565
+        },
+        {
+          "id": "2650010400-02",
+          "latitude": 35.1601072,
+          "longitude": 129.1084454,
+          "buildingUseCode": "02003",
+          "representedBuildings": 440,
+          "p90DistanceMeters": 338,
+          "maxDistanceMeters": 379
+        },
+        {
+          "id": "2650010400-03",
+          "latitude": 35.153003,
+          "longitude": 129.1143425,
+          "buildingUseCode": "01001",
+          "representedBuildings": 440,
+          "p90DistanceMeters": 402,
+          "maxDistanceMeters": 538
+        },
+        {
+          "id": "2650010400-04",
+          "latitude": 35.1587455,
+          "longitude": 129.1152619,
+          "buildingUseCode": "01001",
+          "representedBuildings": 441,
+          "p90DistanceMeters": 260,
+          "maxDistanceMeters": 345
+        },
+        {
+          "id": "2650010400-05",
+          "latitude": 35.159245,
+          "longitude": 129.118451,
+          "buildingUseCode": "01003",
+          "representedBuildings": 441,
+          "p90DistanceMeters": 201,
+          "maxDistanceMeters": 352
+        },
+        {
+          "id": "2650010400-06",
+          "latitude": 35.1650379,
+          "longitude": 129.1083538,
+          "buildingUseCode": "02001",
+          "representedBuildings": 440,
+          "p90DistanceMeters": 390,
+          "maxDistanceMeters": 501
+        },
+        {
+          "id": "2650010400-07",
+          "latitude": 35.1693617,
+          "longitude": 129.1075117,
+          "buildingUseCode": "01003",
+          "representedBuildings": 441,
+          "p90DistanceMeters": 241,
+          "maxDistanceMeters": 281
+        },
+        {
+          "id": "2650010400-08",
+          "latitude": 35.1623394,
+          "longitude": 129.1156639,
+          "buildingUseCode": "02003",
+          "representedBuildings": 440,
+          "p90DistanceMeters": 408,
+          "maxDistanceMeters": 493
+        },
+        {
+          "id": "2650010400-09",
+          "latitude": 35.166372,
+          "longitude": 129.1114543,
+          "buildingUseCode": "01001",
+          "representedBuildings": 441,
+          "p90DistanceMeters": 310,
+          "maxDistanceMeters": 429
+        },
+        {
+          "id": "2650010400-10",
+          "latitude": 35.1650973,
+          "longitude": 129.1160418,
+          "buildingUseCode": "02003",
+          "representedBuildings": 441,
+          "p90DistanceMeters": 308,
+          "maxDistanceMeters": 463
+        }
+      ],
+      "points": [
+        {
+          "id": "2650010400-01-1",
+          "latitude": 35.15201,
+          "longitude": 129.1098237,
+          "buildingUseCode": "01001",
+          "representedBuildings": 220,
+          "p90DistanceMeters": 268,
+          "maxDistanceMeters": 320
+        },
+        {
+          "id": "2650010400-01-2",
+          "latitude": 35.1568015,
+          "longitude": 129.110041,
+          "buildingUseCode": "01001",
+          "representedBuildings": 220,
+          "p90DistanceMeters": 326,
+          "maxDistanceMeters": 402
+        },
+        {
+          "id": "2650010400-02-1",
+          "latitude": 35.1599224,
+          "longitude": 129.1063479,
+          "buildingUseCode": "02001",
+          "representedBuildings": 220,
+          "p90DistanceMeters": 148,
+          "maxDistanceMeters": 210
+        },
+        {
+          "id": "2650010400-02-2",
+          "latitude": 35.1600136,
+          "longitude": 129.1103921,
+          "buildingUseCode": "01001",
+          "representedBuildings": 220,
+          "p90DistanceMeters": 203,
+          "maxDistanceMeters": 241
+        },
+        {
+          "id": "2650010400-03-1",
+          "latitude": 35.1516942,
+          "longitude": 129.11349,
+          "buildingUseCode": "02002",
+          "representedBuildings": 220,
+          "p90DistanceMeters": 207,
+          "maxDistanceMeters": 368
+        },
+        {
+          "id": "2650010400-03-2",
+          "latitude": 35.1545114,
+          "longitude": 129.114855,
+          "buildingUseCode": "02002",
+          "representedBuildings": 220,
+          "p90DistanceMeters": 306,
+          "maxDistanceMeters": 403
+        },
+        {
+          "id": "2650010400-04-1",
+          "latitude": 35.1574949,
+          "longitude": 129.115373,
+          "buildingUseCode": "01001",
+          "representedBuildings": 220,
+          "p90DistanceMeters": 151,
+          "maxDistanceMeters": 280
+        },
+        {
+          "id": "2650010400-04-2",
+          "latitude": 35.1599269,
+          "longitude": 129.1151556,
+          "buildingUseCode": "01003",
+          "representedBuildings": 221,
+          "p90DistanceMeters": 204,
+          "maxDistanceMeters": 251
+        },
+        {
+          "id": "2650010400-05-1",
+          "latitude": 35.1582244,
+          "longitude": 129.1184086,
+          "buildingUseCode": "02003",
+          "representedBuildings": 220,
+          "p90DistanceMeters": 179,
+          "maxDistanceMeters": 248
+        },
+        {
+          "id": "2650010400-05-2",
+          "latitude": 35.1602274,
+          "longitude": 129.1183296,
+          "buildingUseCode": "01001",
+          "representedBuildings": 221,
+          "p90DistanceMeters": 143,
+          "maxDistanceMeters": 210
+        },
+        {
+          "id": "2650010400-06-1",
+          "latitude": 35.1632754,
+          "longitude": 129.1079417,
+          "buildingUseCode": "01001",
+          "representedBuildings": 220,
+          "p90DistanceMeters": 235,
+          "maxDistanceMeters": 326
+        },
+        {
+          "id": "2650010400-06-2",
+          "latitude": 35.1668624,
+          "longitude": 129.1089136,
+          "buildingUseCode": "02002",
+          "representedBuildings": 220,
+          "p90DistanceMeters": 274,
+          "maxDistanceMeters": 393
+        },
+        {
+          "id": "2650010400-07-1",
+          "latitude": 35.169133,
+          "longitude": 129.1061527,
+          "buildingUseCode": "01001",
+          "representedBuildings": 220,
+          "p90DistanceMeters": 147,
+          "maxDistanceMeters": 231
+        },
+        {
+          "id": "2650010400-07-2",
+          "latitude": 35.1695918,
+          "longitude": 129.1086598,
+          "buildingUseCode": "01001",
+          "representedBuildings": 221,
+          "p90DistanceMeters": 164,
+          "maxDistanceMeters": 221
+        },
+        {
+          "id": "2650010400-08-1",
+          "latitude": 35.1623706,
+          "longitude": 129.1133282,
+          "buildingUseCode": "02002",
+          "representedBuildings": 220,
+          "p90DistanceMeters": 267,
+          "maxDistanceMeters": 300
+        },
+        {
+          "id": "2650010400-08-2",
+          "latitude": 35.1622632,
+          "longitude": 129.1180682,
+          "buildingUseCode": "01001",
+          "representedBuildings": 220,
+          "p90DistanceMeters": 141,
+          "maxDistanceMeters": 192
+        },
+        {
+          "id": "2650010400-09-1",
+          "latitude": 35.164874,
+          "longitude": 129.1115136,
+          "buildingUseCode": "02003",
+          "representedBuildings": 220,
+          "p90DistanceMeters": 180,
+          "maxDistanceMeters": 210
+        },
+        {
+          "id": "2650010400-09-2",
+          "latitude": 35.1679069,
+          "longitude": 129.1114902,
+          "buildingUseCode": "01003",
+          "representedBuildings": 221,
+          "p90DistanceMeters": 160,
+          "maxDistanceMeters": 266
+        },
+        {
+          "id": "2650010400-10-1",
+          "latitude": 35.1651312,
+          "longitude": 129.1143431,
+          "buildingUseCode": "02001",
+          "representedBuildings": 220,
+          "p90DistanceMeters": 241,
+          "maxDistanceMeters": 354
+        },
+        {
+          "id": "2650010400-10-2",
+          "latitude": 35.1650571,
+          "longitude": 129.1174993,
+          "buildingUseCode": "01001",
+          "representedBuildings": 221,
+          "p90DistanceMeters": 204,
+          "maxDistanceMeters": 388
+        }
+      ]
+    }
+  }
+}

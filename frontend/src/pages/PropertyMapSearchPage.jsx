@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { FiCrosshair, FiMapPin, FiSearch, FiX } from "react-icons/fi";
 import { MdAccountBalance, MdDirectionsCar, MdDirectionsWalk, MdExpandMore, MdFitnessCenter, MdLocalGroceryStore, MdLocalHospital, MdLocalLaundryService, MdPark, MdSchool, MdShoppingBag, MdStore, MdSubway } from "react-icons/md";
 import PropertyPinMap from "../components/PropertyPinMap";
-import { MAX_COMPARE, distanceMeters, formatManwon, generateListings, getFallbackLocation } from "../data/mapListingData";
+import { MAX_COMPARE, distanceMeters, formatManwon, getFallbackLocation } from "../data/mapListingData";
 import { cities, noPreference } from "../data/maruRecommendation";
 import { findRegionLabel } from "../utils/kakaoRegion";
 import { loadKakaoMaps } from "../utils/loadKakaoMaps";
@@ -10,6 +10,8 @@ import { FACILITY_TYPES, LIFESTYLE_FACILITY_TYPES, SEARCH_RADIUS, fetchNearbyFac
 import { recordRecentRegion, recordRegionComparison } from "../utils/recentRegionsStore";
 import { loadListings } from "../utils/loadListings";
 import { listingToHome } from "../features/journey/listingToHome";
+import { getMaruListings } from "../features/journey/recommendListings";
+import { distinctTitles } from "../features/journey/distinctTitles";
 import "./PropertyMapSearchPage.css";
 
 const facilityIcons = {
@@ -132,44 +134,13 @@ function JourneyImportBar({ journeyImport, selected, facilitiesById, onImport, o
   );
 }
 
-const sampleBuildingTypes = ["빌라", "아파트", "단독·다가구", "오피스텔"];
-
 function getMaruLocation(query, search) {
   const area = cities.find(city => city.name === search?.city)?.areas.find(([name]) => name === search.neighborhood);
   if (!search) return null;
   const lat = search.latitude ?? area?.[1];
   const lng = search.longitude ?? area?.[2];
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-  return { lat, lng, query, address: query, placeName: query, maruSearch: search, jeonseReference: area?.[6] };
-}
-
-function getMaruListings(location) {
-  const { lease, building, room, budgetManwon, depositManwon } = location.maruSearch;
-  const jeonse = lease === "전세";
-  if (!Number.isFinite(budgetManwon) || budgetManwon <= 0) return [];
-  return generateListings(location, 160)
-    .map((item, index) => {
-      const officetelTemplate = item.roomType === "오피스텔";
-      const buildingType = officetelTemplate ? "오피스텔" : sampleBuildingTypes[index % sampleBuildingTypes.length];
-      const roomType = officetelTemplate ? "원룸" : item.roomType;
-      const reference = location.jeonseReference ?? item.deposit * 10;
-      const priceFactor = 0.72 + (index % 13) * 0.022;
-      const deposit = jeonse
-        ? Math.round(Math.min(reference, budgetManwon) * priceFactor)
-        : Number.isFinite(depositManwon)
-          ? Math.round(Math.min(item.deposit, depositManwon * priceFactor))
-          : item.deposit;
-      const rent = jeonse ? 0 : Math.max(1, Math.min(item.rent, Math.floor(budgetManwon * priceFactor)));
-      return {
-        ...item, id: "maru-" + (jeonse ? "jeonse-" : "monthly-") + item.id, lease, buildingType, roomType, deposit, rent,
-        title: officetelTemplate ? item.title : item.title + " · " + buildingType,
-      };
-    })
-    .filter(item => (!building || building === noPreference || item.buildingType === building)
-      && (!room || room === noPreference || item.roomType === room)
-      && (jeonse ? item.deposit <= budgetManwon
-        : item.rent <= budgetManwon && (!Number.isFinite(depositManwon) || item.deposit <= depositManwon)))
-    .slice(0, 10);
+  return { lat, lng, query, address: query, placeName: query, maruSearch: search };
 }
 
 function listingPriceText(item) {
@@ -210,12 +181,13 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
       return undefined;
     }
     if (location.maruSearch) {
-      setListings(getMaruListings(location));
+      setListings(distinctTitles(getMaruListings(location, location.maruSearch)));
       return undefined;
     }
     let cancelled = false;
     loadListings({ ...location, query: location.query || query }).then((items) => {
-      if (!cancelled) setListings(items);
+      // 이름이 같은 매물은 월세·면적 등으로 구분해 목록·선택·집 비교에서 헷갈리지 않게 한다.
+      if (!cancelled) setListings(distinctTitles(items));
     });
     return () => { cancelled = true; };
   }, [location, query]);
@@ -349,16 +321,18 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
 
   const maruSearch = location?.maruSearch;
   const selectedIds = useMemo(() => selected.map((item) => item.id), [selected]);
-  const visibleListings = useMemo(() => listings.filter((item) => {
+  const matchesFilters = (item, appliedFilters, location) => {
     const lease = item.lease ?? (item.rent === 0 ? "전세" : "월세");
-    const roomType = item.roomType === "오피스텔" ? "오피스텔" : item.roomType;
+    const roomType = item.roomType;
+    const matchesOfficetel = appliedFilters.roomType === "오피스텔" && item.buildingType === "오피스텔";
     return (appliedFilters.lease === "전체" || lease === appliedFilters.lease)
-      && (appliedFilters.roomType === "전체" || roomType === appliedFilters.roomType
+      && (appliedFilters.roomType === "전체" || roomType === appliedFilters.roomType || matchesOfficetel
         || (appliedFilters.roomType === "원룸·투룸" && ["원룸", "투룸"].includes(roomType)))
       && item.deposit <= appliedFilters.maxDeposit
       && item.rent <= appliedFilters.maxRent
       && (!location || distanceMeters(location, item) <= appliedFilters.radius);
-  }), [listings, appliedFilters, location]);
+  };
+  const visibleListings = listings.filter(item => matchesFilters(item, appliedFilters, location));
   const pins = useMemo(() => [...visibleListings, ...selected.filter((item) => !visibleListings.some((listing) => listing.id === item.id))], [visibleListings, selected]);
   const activeListing = selected.find((item) => item.id === activeId) ?? null;
   const activeFacilities = activeListing && facilitiesById[activeListing.id]?.status === "done"
@@ -504,7 +478,17 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
   const orderOf = (id) => selectedIds.indexOf(id) + 1;
   const areaLabel = listings[0]?.location ?? query;
   const updateFilter = (key, value) => setFilters((current) => ({ ...current, [key]: value }));
-  const applyFilters = () => setAppliedFilters({ ...filters });
+  const applyFilters = () => {
+    setAppliedFilters({ ...filters });
+    if (maruSearch) {
+      const eligible = selected.filter(item => matchesFilters(item, filters, location));
+      setSelected(eligible);
+      if (!eligible.some(item => item.id === activeId)) {
+        setActiveId(null);
+        setFocusRequest(null);
+      }
+    }
+  };
   const resetFilters = () => {
     const defaults = { radius: 1000, lease: "전체", roomType: "전체", maxDeposit: 30000, maxRent: 100 };
     setFilters(defaults);
@@ -553,7 +537,7 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
           <div className="map-filter-group"><b>기준 주소</b><div className="map-filter-address"><FiMapPin aria-hidden="true" /><span>{location?.address ?? areaLabel}</span><button type="button" onClick={() => document.querySelector('.map-search-form input')?.focus()}>변경</button></div></div>
           <div className="map-filter-group"><b>검색 반경</b><div className="map-filter-options">{[500, 1000, 3000].map((radius) => <button type="button" key={radius} className={filters.radius === radius ? "active" : ""} onClick={() => updateFilter("radius", radius)}>{radius < 1000 ? `${radius}m` : `${radius / 1000}km`}</button>)}</div></div>
           <div className="map-filter-group"><b>거래 유형</b><div className="map-filter-options">{["전체", "월세", "전세"].map((lease) => <button type="button" key={lease} className={filters.lease === lease ? "active" : ""} onClick={() => updateFilter("lease", lease)}>{lease}</button>)}</div></div>
-          <div className="map-filter-group"><b>매물 유형</b><div className="map-filter-options">{["전체", "원룸", "투룸", "오피스텔"].map((roomType) => <button type="button" key={roomType} className={filters.roomType === roomType ? "active" : ""} onClick={() => updateFilter("roomType", roomType)}>{roomType}</button>)}</div></div>
+          <div className="map-filter-group"><b>매물 유형</b><div className="map-filter-options">{["전체", "원룸", "1.5룸", "투룸", "오피스텔"].map((roomType) => <button type="button" key={roomType} className={filters.roomType === roomType ? "active" : ""} onClick={() => updateFilter("roomType", roomType)}>{roomType}</button>)}</div></div>
           <div className="map-filter-group"><label htmlFor="map-filter-deposit">보증금 <span>최대 {formatManwon(filters.maxDeposit)}</span></label><input id="map-filter-deposit" type="range" min="0" max="30000" step="500" value={filters.maxDeposit} onChange={(event) => updateFilter("maxDeposit", Number(event.target.value))} /></div>
           <div className="map-filter-group"><label htmlFor="map-filter-rent">월세 <span>최대 {filters.maxRent}만</span></label><input id="map-filter-rent" type="range" min="0" max="100" step="5" value={filters.maxRent} onChange={(event) => updateFilter("maxRent", Number(event.target.value))} /></div>
           <button type="button" className="map-filter-submit" onClick={applyFilters}>이 조건으로 검색</button>
@@ -571,11 +555,14 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
                 .filter(value => value && value !== noPreference).join(" · ")}</b>
             </div>
             <p>선택한 동네와 예산 범위로 만든 샘플이에요. 매물을 고르면 지도에서 예시 위치를 볼 수 있어요.</p>
-            {listings.length ? <ul className="selected-facility-cards">{listings.map(item => (
+            {maruSearch.monthlyCostLimitWon != null && <p>
+              {maruSearch.lease === "전세" ? "월 관리비" : "관리비 포함 월 지출"} 상한 {maruSearch.monthlyCostLimitWon.toLocaleString("ko-KR")}원
+            </p>}
+            {visibleListings.length ? <ul className="selected-facility-cards">{visibleListings.map(item => (
               <li key={item.id}>
                 <button type="button" className="selected-facility-toggle" aria-pressed={selectedIds.includes(item.id)}
                   onClick={() => toggleListing(item, { focus: true })}>
-                  <span><b>{item.title}</b><small>{listingPriceText(item)} · {item.area}㎡</small></span>
+                  <span><b>{item.title}</b><small>{listingPriceText(item)} · 관리비 {formatManwon(item.maintenance)} · {item.area}㎡</small></span>
                 </button>
               </li>
             ))}</ul> : <p>이 조건에 맞는 샘플 매물이 없어요. 뒤로 가서 예산이나 주택 조건을 조정해 보세요.</p>}

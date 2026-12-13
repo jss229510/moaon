@@ -205,7 +205,8 @@ export default function MovingJourneyPage({
   const homes = group?.homes ?? [];
   const selected = homes.find(home => home.id === group?.selectedId);
   const checked = (selected && group?.progress?.[selected.id]) || [];
-  const comparison = compareHomes(homes);
+  // 마루에서 고른 생활선호가 있으면 매물별 가까운 시설도 함께 비교한다.
+  const comparison = compareHomes(homes, demo ? [] : area?.preferences);
   // 집 비교하기에서 카드로 고른 매물. 이동 버튼을 누르기 전까지는 계약 대상(selectedId)을 바꾸지 않는다.
   const [pickId, setPickId] = useState(null);
   const picked = homes.find(home => home.id === (pickId ?? group?.selectedId));
