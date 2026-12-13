@@ -1,3 +1,4 @@
+// 지역 추천 관련 공통 기능을 제공합니다.
 import { useEffect, useMemo, useState } from "react";
 import { formatRegionShort, loadMoveConditions, subscribeMoveConditions } from "./conditionsStore";
 import { fetchMarketPrices } from "./marketPrices";

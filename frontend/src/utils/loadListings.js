@@ -1,3 +1,4 @@
+// 불러오기 매물 관련 공통 기능을 제공합니다.
 import { generateListings } from "../data/mapListingData";
 import { apiRequest } from "./apiClient";
 import { snapListingsToBuildings } from "./snapListingsToBuildings";

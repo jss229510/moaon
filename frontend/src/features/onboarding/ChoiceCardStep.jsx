@@ -1,3 +1,4 @@
+// 선택 카드 단계 컴포넌트를 표시합니다.
 import React, { useEffect, useRef } from "react";
 import { TERNARY_LABELS } from "../../utils/conditionsStore";
 import { ChoiceCard, Question, StepActions, useNumberKeys } from "./fields";

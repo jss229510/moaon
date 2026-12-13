@@ -1,3 +1,4 @@
+// 생년월일 날짜 단계 컴포넌트를 표시합니다.
 import React, { useId, useRef } from "react";
 import { validateBirthDate } from "../../utils/ageUtils";
 import { FieldError, Question, StepActions, inputClass } from "./fields";

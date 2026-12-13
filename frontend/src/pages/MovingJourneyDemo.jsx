@@ -1,3 +1,4 @@
+// 이사 이사 여정 시연 화면을 표시합니다.
 import React, { useEffect, useRef, useState } from "react";
 import contractA from "../assets/journey-contract-a.png";
 import contractB from "../assets/journey-contract-b.png";

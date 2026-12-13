@@ -1,3 +1,4 @@
+// 이사 여정 서류 업로드 컴포넌트를 표시합니다.
 import React, { useEffect, useRef, useState } from "react";
 import { formatManwon } from "./compareHomes";
 import { UPLOAD_ACCEPT, UPLOAD_NOTICE, UPLOAD_TYPES_LABEL, fileExtension, guessDocument, rejectionMessage, splitUploads, uploadKind } from "../../utils/uploadFiles";

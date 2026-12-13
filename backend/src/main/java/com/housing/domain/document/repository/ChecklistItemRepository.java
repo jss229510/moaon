@@ -1,3 +1,4 @@
+/** 체크리스트 항목 데이터를 조회하고 저장합니다. */
 package com.housing.domain.document.repository;
 
 import com.housing.domain.document.entity.ChecklistItemEntity;

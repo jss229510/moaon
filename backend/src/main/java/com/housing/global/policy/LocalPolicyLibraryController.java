@@ -1,3 +1,4 @@
+/** 로컬 정책 목록 HTTP 요청을 처리합니다. */
 package com.housing.global.policy;
 
 import com.housing.domain.policy.dto.PolicyLibraryResponse;

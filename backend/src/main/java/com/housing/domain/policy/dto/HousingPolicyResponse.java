@@ -1,3 +1,4 @@
+/** 주거 정책 응답 데이터를 전달합니다. */
 package com.housing.domain.policy.dto;
 
 import com.housing.domain.policy.entity.HousingPolicyEntity;

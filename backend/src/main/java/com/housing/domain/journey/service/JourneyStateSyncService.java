@@ -1,3 +1,4 @@
+/** 이사 여정 상태를 동기화합니다. */
 package com.housing.domain.journey.service;
 
 import com.housing.domain.journey.entity.JourneyHomeEntity;

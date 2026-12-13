@@ -1,3 +1,4 @@
+// 정책 목록 도구 데이터를 정의합니다.
 const regionAliases = { 충북: "충청북도", 충남: "충청남도", 전북: "전라북도", 전남: "전라남도", 경북: "경상북도", 경남: "경상남도" };
 
 export function safeExternalUrl(value) {

@@ -1,3 +1,4 @@
+/** 커뮤니티 댓글 데이터를 조회하고 저장합니다. */
 package com.housing.domain.community.repository;
 
 import com.housing.domain.community.entity.CommunityCommentEntity;

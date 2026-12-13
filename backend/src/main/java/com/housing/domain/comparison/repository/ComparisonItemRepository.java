@@ -1,3 +1,4 @@
+/** 비교 항목 데이터를 조회하고 저장합니다. */
 package com.housing.domain.comparison.repository;
 
 import com.housing.domain.comparison.entity.ComparisonItemEntity;

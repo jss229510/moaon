@@ -1,3 +1,4 @@
+// 마루 조건 흐름 컴포넌트를 표시합니다.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { FaBus, FaCoins, FaHome, FaInfoCircle, FaMapMarkerAlt, FaSlidersH, FaTimes, FaTrain } from "react-icons/fa";
 import maruImage from "../../assets/maru-beaver.png";

@@ -1,3 +1,4 @@
+/** 문의 비즈니스 로직을 처리합니다. */
 package com.housing.domain.inquiry.service;
 
 import com.housing.domain.inquiry.dto.InquiryCreateRequest;

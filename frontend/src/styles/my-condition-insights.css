@@ -1,3 +1,4 @@
+/* 내 정보 조건 분석 결과 화면의 스타일을 정의합니다. */
 .my-condition-insights{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}
 .my-condition-insights article,.my-condition-recommend{padding:14px;border:1px solid #d9e5f8;border-radius:10px;background:#f7faff}
 .my-condition-insights span,.my-condition-insights b,.my-condition-insights small,.my-condition-recommend span,.my-condition-recommend b,.my-condition-recommend small{display:block}

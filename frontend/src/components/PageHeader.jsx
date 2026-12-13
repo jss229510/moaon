@@ -1,3 +1,4 @@
+// 화면 헤더 컴포넌트를 표시합니다.
 import React from "react";
 import "./PageHeader.css";
 

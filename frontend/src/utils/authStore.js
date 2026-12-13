@@ -1,3 +1,4 @@
+// 인증 저장 관련 공통 기능을 제공합니다.
 import {
   apiRequest,
   clearServerSession,

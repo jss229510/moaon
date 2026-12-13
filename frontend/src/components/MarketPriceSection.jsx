@@ -1,13 +1,14 @@
+// 시세 가격 영역 컴포넌트를 표시합니다.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { fetchMarketPrices, findMarketRegion, formatPrice, sparklinePoints } from "../utils/marketPrices";
 import { loadRecentRegions, subscribeRecentRegions } from "../utils/recentRegionsStore";
 import { loadUserState, saveUserState } from "../utils/userStateSync";
 import "./MarketPriceSection.css";
 
-// 카드 구성: AI 추천 3곳 → 직접 추가한 지역 → 마루·지역 검색에서 최근 본 지역 순으로, 겹치지 않게 최대 7곳.
+// 카드 구성: AI 추천 3곳 → 직접 추가한 지역 → 마루·지역 검색에서 최근 본 지역 순으로, 겹치지 않게 최대 12곳.
 // 한 화면에 5장이 보이므로, 자리가 남으면 표본이 많은(많이 찾는) 지역으로 채워 빈 공간 없이 넘어가게 한다.
 const PREFS_STORAGE_KEY = "housingMarketRegionPrefs";
-const MAX_REGIONS = 7;
+const MAX_REGIONS = 12;
 const MAX_HIDDEN = 30;
 const ROOM_TYPES = ["원룸", "1.5룸", "투룸"];
 const DEAL_TYPES = ["월세", "전세"];
@@ -74,30 +75,60 @@ function usePrefersReducedMotion() {
 
 /** 카드를 일정 간격으로 한 장씩 오른쪽에서 왼쪽으로 넘기고, 맨 앞 카드는 뒤로 보낸다. */
 function AutoSlider({ items, getKey, renderItem, playing }) {
-  const viewportRef = useRef(null);
   const trackRef = useRef(null);
   const [start, setStart] = useState(0);
   const [shift, setShift] = useState(0);
+  const [leftSlide, setLeftSlide] = useState(null);
   const [isHovering, setIsHovering] = useState(false);
   const count = items.length;
   const isActive = playing && !isHovering && count > 1;
   const signature = items.map(getKey).join("|");
   const offset = count ? start % count : 0;
   const ordered = count ? [...items.slice(offset), ...items.slice(0, offset)] : [];
+  const visibleItems = leftSlide ? [items[(offset - 1 + count) % count], ...ordered] : ordered;
 
   useEffect(() => {
     setStart(0);
     setShift(0);
+    setLeftSlide(null);
   }, [signature]);
 
+  const moveCard = (direction) => {
+    if (count < 2 || shift || leftSlide) return;
+    const track = trackRef.current;
+    const first = track?.firstElementChild;
+    if (!first) return;
+    const gap = parseFloat(window.getComputedStyle(track).columnGap) || 0;
+    const distance = first.getBoundingClientRect().width + gap;
+    if (direction > 0) setShift(distance);
+    else setLeftSlide({ distance, moving: false });
+  };
+
   useEffect(() => {
-    if (playing && viewportRef.current) viewportRef.current.scrollLeft = 0;
-  }, [playing]);
+    if (!leftSlide || leftSlide.moving) return undefined;
+    let secondFrame;
+    const firstFrame = window.requestAnimationFrame(() => {
+      secondFrame = window.requestAnimationFrame(() => setLeftSlide((value) => value && { ...value, moving: true }));
+    });
+    return () => {
+      window.cancelAnimationFrame(firstFrame);
+      window.cancelAnimationFrame(secondFrame);
+    };
+  }, [leftSlide]);
+
+  useEffect(() => {
+    if (!leftSlide?.moving) return undefined;
+    const timer = window.setTimeout(() => {
+      setStart((value) => (value - 1 + count) % count);
+      setLeftSlide(null);
+    }, SLIDE_DURATION);
+    return () => window.clearTimeout(timer);
+  }, [leftSlide, count]);
 
   useEffect(() => {
     if (!isActive) return undefined;
     const timer = window.setInterval(() => {
-      if (document.hidden) return;
+      if (document.hidden || shift || leftSlide) return;
       const track = trackRef.current;
       const first = track?.firstElementChild;
       if (!first) return;
@@ -105,7 +136,7 @@ function AutoSlider({ items, getKey, renderItem, playing }) {
       setShift(first.getBoundingClientRect().width + gap);
     }, SLIDE_INTERVAL);
     return () => window.clearInterval(timer);
-  }, [isActive]);
+  }, [isActive, shift, leftSlide]);
 
   useEffect(() => {
     if (!shift) return undefined;
@@ -117,8 +148,9 @@ function AutoSlider({ items, getKey, renderItem, playing }) {
   }, [shift]);
 
   return (
+    <div className={`market-slider-shell${playing ? "" : " is-paused"}`}>
+    {!playing && <button type="button" className="market-slide-arrow" aria-label="이전 지역 카드" disabled={count < 2} onClick={() => moveCard(-1)}>‹</button>}
     <div
-      ref={viewportRef}
       className={`market-card-viewport${playing ? "" : " is-paused"}`}
       onMouseEnter={() => setIsHovering(true)}
       onMouseLeave={() => setIsHovering(false)}
@@ -131,12 +163,14 @@ function AutoSlider({ items, getKey, renderItem, playing }) {
         ref={trackRef}
         className="market-card-list"
         style={{
-          transform: shift ? `translateX(-${shift}px)` : "translateX(0)",
-          transition: shift ? `transform ${SLIDE_DURATION}ms ease-in-out` : "none",
+          transform: leftSlide ? `translateX(-${leftSlide.moving ? 0 : leftSlide.distance}px)` : shift ? `translateX(-${shift}px)` : "translateX(0)",
+          transition: (shift || leftSlide?.moving) ? `transform ${SLIDE_DURATION}ms ease-in-out` : "none",
         }}
       >
-        {ordered.map((item) => <React.Fragment key={getKey(item)}>{renderItem(item)}</React.Fragment>)}
+        {visibleItems.map((item, index) => <React.Fragment key={leftSlide && index === 0 ? `previous-${getKey(item)}` : getKey(item)}>{renderItem(item)}</React.Fragment>)}
       </div>
+    </div>
+    {!playing && <button type="button" className="market-slide-arrow" aria-label="다음 지역 카드" disabled={count < 2} onClick={() => moveCard(1)}>›</button>}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+// 지출 단계 컴포넌트를 표시합니다.
 import React, { useEffect, useId, useRef, useState } from "react";
 import { EXPENSE_ITEM_LABELS, sumExpenseDetail } from "../../utils/conditionsStore";
 import { AmountInput, Question, StepActions, buttonClass } from "./fields";

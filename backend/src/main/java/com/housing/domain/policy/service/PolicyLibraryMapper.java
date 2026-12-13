@@ -1,3 +1,4 @@
+/** 정책 목록 데이터를 다른 모델로 변환합니다. */
 package com.housing.domain.policy.service;
 
 import com.housing.domain.policy.dto.PolicyLibraryResponse.Item;

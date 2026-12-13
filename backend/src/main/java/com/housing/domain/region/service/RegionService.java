@@ -1,3 +1,4 @@
+/** 지역 비즈니스 로직을 처리합니다. */
 package com.housing.domain.region.service;
 
 import com.housing.domain.region.dto.RegionResponse;

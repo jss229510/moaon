@@ -1,3 +1,4 @@
+// 화면 이동 링크를 정의합니다.
 export const links = {
   contractAnalysis: (id) => {
     void id;

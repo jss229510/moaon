@@ -1,3 +1,4 @@
+/** JWT 토큰 비즈니스 로직을 처리합니다. */
 package com.housing.global.auth;
 
 import io.jsonwebtoken.Claims;

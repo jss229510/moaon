@@ -1,3 +1,4 @@
+// 시세 가격 관련 공통 기능을 제공합니다.
 import { buildMarketPrices } from "../data/marketPriceData";
 import { apiRequest } from "./apiClient";
 

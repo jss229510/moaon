@@ -1,3 +1,4 @@
+// 위치 보정 매물 변환 건물 관련 공통 기능을 제공합니다.
 import { distanceMeters } from "../data/mapListingData";
 import { loadKakaoMaps } from "./loadKakaoMaps";
 

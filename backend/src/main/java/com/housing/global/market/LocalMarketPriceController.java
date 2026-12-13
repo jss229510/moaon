@@ -1,3 +1,4 @@
+/** 로컬 시세 가격 HTTP 요청을 처리합니다. */
 package com.housing.global.market;
 
 import java.util.ArrayList;

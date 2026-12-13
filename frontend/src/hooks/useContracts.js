@@ -1,3 +1,4 @@
+// 계약서 상태와 효과를 관리합니다.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { contractSamples } from "../mocks/contracts";
 import { apiRequest } from "../utils/apiClient";

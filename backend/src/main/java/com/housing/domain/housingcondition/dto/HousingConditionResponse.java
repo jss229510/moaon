@@ -1,3 +1,4 @@
+/** 주거 조건 응답 데이터를 전달합니다. */
 package com.housing.domain.housingcondition.dto;
 
 import com.housing.domain.housingcondition.entity.HousingConditionEntity;

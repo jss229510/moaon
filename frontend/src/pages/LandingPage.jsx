@@ -1,8 +1,77 @@
-import React from "react";
+// 메인 화면을 표시합니다.
+import React, { useEffect, useRef, useState } from "react";
 import MarketPriceSection from "../components/MarketPriceSection";
 import maruImage from "../assets/maru-beaver.png";
+import maruMotion from "../assets/maru-motion.mp4";
 import { formatPrice } from "../utils/marketPrices";
 import { useRegionRecommendations } from "../utils/regionRecommendations";
+
+function LandingMaruMotion() {
+  const videoRef = useRef(null);
+  const canvasRef = useRef(null);
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    if (!video || !canvas) return undefined;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (!context) return undefined;
+    let stopped = false;
+    let frameId;
+    const drawFrame = () => {
+      if (stopped) return;
+      try {
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const frame = context.getImageData(0, 0, canvas.width, canvas.height);
+        const pixels = frame.data;
+        for (let index = 0; index < pixels.length; index += 4) {
+          const opacity = Math.min(1, Math.max(0, (Math.max(255 - pixels[index], 255 - pixels[index + 1], 255 - pixels[index + 2]) - 12) / 42));
+          if (opacity < 1) {
+            for (let color = 0; color < 3; color += 1) {
+              pixels[index + color] = opacity ? Math.max(0, Math.min(255, (pixels[index + color] - 255 * (1 - opacity)) / opacity)) : 0;
+            }
+            pixels[index + 3] = Math.round(opacity * 255);
+          }
+        }
+        context.putImageData(frame, 0, 0);
+        setReady(true);
+      } catch {
+        setFailed(true);
+        return;
+      }
+      frameId = video.requestVideoFrameCallback
+        ? video.requestVideoFrameCallback(drawFrame)
+        : window.requestAnimationFrame(drawFrame);
+    };
+    const start = () => {
+      if (stopped || frameId !== undefined) return;
+      frameId = video.requestVideoFrameCallback
+        ? video.requestVideoFrameCallback(drawFrame)
+        : window.requestAnimationFrame(drawFrame);
+    };
+    video.addEventListener("loadeddata", start);
+    if (video.readyState >= 2) start();
+    video.play().catch(() => setFailed(true));
+    return () => {
+      stopped = true;
+      video.removeEventListener("loadeddata", start);
+      if (frameId !== undefined) {
+        if (video.cancelVideoFrameCallback) video.cancelVideoFrameCallback(frameId);
+        else window.cancelAnimationFrame(frameId);
+      }
+    };
+  }, []);
+
+  return <div className={`landing-maru-media${ready ? " is-ready" : ""}${failed ? " is-fallback" : ""}`}>
+    <video ref={videoRef} muted loop playsInline preload="auto" aria-hidden="true" onError={() => setFailed(true)}>
+      <source src={maruMotion} type="video/mp4" />
+    </video>
+    <canvas ref={canvasRef} width="640" height="640" role="img" aria-label="움직이는 마루" />
+    <img src={maruImage} alt="이사 여정을 안내하는 마루" />
+  </div>;
+}
 
 function RecommendedRegions({ recommendations, onNavigate, onOpenRegionSearch }) {
   if (!recommendations) {
@@ -70,6 +139,12 @@ function LandingPage({ onStartAnalysis, onNavigate, onOpenRegionSearch }) {
         .landing-journey-hero .hero-actions .start { background: var(--color-primary-strong); border-color: var(--color-primary-strong); }
         .landing-maru { display: grid; justify-items: center; align-self: stretch; align-content: center; min-width: 0; }
         .landing-maru img { display: block; width: min(100%, 310px); height: clamp(145px, 28vw, 325px); object-fit: contain; filter: drop-shadow(0 10px 14px rgb(var(--color-primary-rgb) / .22)); }
+        .landing-maru-media { position: relative; width: min(100%, 310px); height: clamp(145px, 28vw, 325px); }
+        .landing-maru-media video { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+        .landing-maru-media canvas, .landing-maru-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 10px 14px rgb(var(--color-primary-rgb) / .22)); }
+        .landing-maru-media canvas { opacity: 0; }
+        .landing-maru-media.is-ready:not(.is-fallback) canvas { opacity: 1; }
+        .landing-maru-media.is-ready:not(.is-fallback) img { opacity: 0; }
         .landing-maru-card {
           width: min(100%, 380px); text-align: left; padding: 16px 18px; border: 1px solid var(--color-primary-tint);
           border-radius: 14px; background: #fff; box-shadow: 0 8px 25px rgb(var(--color-primary-rgb) / .08);
@@ -99,7 +174,7 @@ function LandingPage({ onStartAnalysis, onNavigate, onOpenRegionSearch }) {
           <span className="landing-maru-glow" aria-hidden="true" />
           <span className="landing-maru-sparkle sparkle-one" aria-hidden="true">✦</span>
           <span className="landing-maru-sparkle sparkle-two" aria-hidden="true">✧</span>
-          <img src={maruImage} alt="이사 여정을 안내하는 마루" />
+          <LandingMaruMotion />
           <div className="landing-maru-card">
             <span className="landing-maru-card-icon" aria-hidden="true">✦</span>
             <h2>마루의 AI 맞춤 분석</h2>

@@ -1,3 +1,4 @@
+/** 동네 추천 경로 탐색 동작을 검증합니다. */
 package com.housing.domain.recommendation.service;
 
 import com.housing.domain.recommendation.dto.NeighborhoodRecommendationRequest;

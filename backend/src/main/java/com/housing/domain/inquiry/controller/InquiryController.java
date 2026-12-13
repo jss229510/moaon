@@ -1,3 +1,4 @@
+/** 문의 HTTP 요청을 처리합니다. */
 package com.housing.domain.inquiry.controller;
 
 import com.housing.domain.inquiry.dto.InquiryCreateRequest;

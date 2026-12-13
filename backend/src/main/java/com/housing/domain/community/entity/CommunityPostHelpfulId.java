@@ -1,3 +1,4 @@
+/** 커뮤니티 게시글 도움돼요 레코드의 식별자를 정의합니다. */
 package com.housing.domain.community.entity;
 
 import jakarta.persistence.Column;

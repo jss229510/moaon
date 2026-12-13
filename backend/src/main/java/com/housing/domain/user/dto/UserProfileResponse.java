@@ -1,3 +1,4 @@
+/** 회원 프로필 응답 데이터를 전달합니다. */
 package com.housing.domain.user.dto;
 
 import com.housing.domain.user.entity.UserEntity;

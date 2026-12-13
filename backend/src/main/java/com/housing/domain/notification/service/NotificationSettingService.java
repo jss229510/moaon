@@ -1,3 +1,4 @@
+/** 알림 설정 비즈니스 로직을 처리합니다. */
 package com.housing.domain.notification.service;
 import com.housing.domain.notification.dto.NotificationSettingRequest;
 import com.housing.domain.notification.dto.NotificationSettingResponse;

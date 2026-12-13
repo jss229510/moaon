@@ -1,3 +1,4 @@
+// React 앱을 브라우저에 연결합니다.
 import React, { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles/index.css";

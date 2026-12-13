@@ -1,3 +1,4 @@
+/** 주거 조건 데이터를 DB 테이블에 매핑합니다. */
 package com.housing.domain.housingcondition.entity;
 
 import jakarta.persistence.Column;

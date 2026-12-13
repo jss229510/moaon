@@ -1,3 +1,4 @@
+// 매물 지도 검색 화면을 표시합니다.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FiCrosshair, FiMapPin, FiSearch, FiX } from "react-icons/fi";
 import { MdAccountBalance, MdDirectionsCar, MdDirectionsWalk, MdExpandMore, MdFitnessCenter, MdLocalGroceryStore, MdLocalHospital, MdLocalLaundryService, MdPark, MdSchool, MdShoppingBag, MdStore, MdSubway } from "react-icons/md";

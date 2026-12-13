@@ -1,3 +1,4 @@
+/** 회원 데이터를 조회하고 저장합니다. */
 package com.housing.domain.user.repository;
 
 import com.housing.domain.user.entity.UserEntity;

@@ -1,3 +1,4 @@
+/** 동네 임대료 데이터를 집계합니다. */
 package com.housing.domain.recommendation.service;
 
 import com.housing.domain.recommendation.dto.NeighborhoodRecommendationRequest.LeaseType;

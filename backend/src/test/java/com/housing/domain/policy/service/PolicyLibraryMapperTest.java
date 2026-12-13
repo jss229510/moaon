@@ -1,3 +1,4 @@
+/** 정책 목록 변환 동작을 검증합니다. */
 package com.housing.domain.policy.service;
 
 import static org.junit.jupiter.api.Assertions.*;

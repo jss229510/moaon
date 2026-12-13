@@ -1,3 +1,4 @@
+/** 소셜 계정 데이터를 DB 테이블에 매핑합니다. */
 package com.housing.domain.social.entity;
 
 import jakarta.persistence.Column;

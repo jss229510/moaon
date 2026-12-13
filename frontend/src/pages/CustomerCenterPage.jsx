@@ -1,3 +1,4 @@
+// 고객 센터 화면을 표시합니다.
 import React, { useState } from "react";
 import PageHeader from "../components/PageHeader";
 import { FaFileAlt, FaHeadset, FaShieldAlt, FaUserCircle } from "react-icons/fa";

@@ -1,3 +1,4 @@
+// 매물 핀 지도 컴포넌트를 표시합니다.
 import React, { useEffect, useRef, useState } from "react";
 import { formatPriceLabel } from "../data/mapListingData";
 import { findRegionLabel } from "../utils/kakaoRegion";

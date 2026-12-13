@@ -1,3 +1,4 @@
+// 빠른 지도 패널 컴포넌트를 표시합니다.
 import React, { useState } from "react";
 import KakaoMap from "./KakaoMap";
 

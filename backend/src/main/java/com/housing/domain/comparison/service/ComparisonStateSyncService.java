@@ -1,3 +1,4 @@
+/** 비교 상태를 동기화합니다. */
 package com.housing.domain.comparison.service;
 
 import com.housing.domain.comparison.entity.ComparisonHistoryEntity;

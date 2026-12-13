@@ -1,3 +1,4 @@
+// 화면 경로와 공통 화면 상태를 관리합니다.
 import React, { useEffect, useRef, useState } from "react";
 import Header from "./components/Header";
 import { properties } from "./data/housingData";

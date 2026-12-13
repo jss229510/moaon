@@ -1,3 +1,4 @@
+// 인증 화면을 표시합니다.
 import React, { useEffect, useRef, useState } from "react";
 
 // 개발 모드: 메일이 도착한 것처럼 잠시 뒤 인증번호를 자동으로 채운다.

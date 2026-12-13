@@ -1,3 +1,4 @@
+/** 조건 대상 지역 데이터를 DB 테이블에 매핑합니다. */
 package com.housing.domain.housingcondition.entity;
 
 import jakarta.persistence.EmbeddedId;

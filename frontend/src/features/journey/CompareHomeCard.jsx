@@ -1,3 +1,4 @@
+// 비교 집 카드 컴포넌트를 표시합니다.
 import React from "react";
 import { CompareBadge } from "./MaruCompareSummary";
 import { formatArea, formatBreakdown, formatManwon, formatStation } from "./compareHomes";

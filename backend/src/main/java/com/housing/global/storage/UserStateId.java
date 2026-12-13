@@ -1,3 +1,4 @@
+/** 회원 상태 레코드의 식별자를 정의합니다. */
 package com.housing.global.storage;
 
 import jakarta.persistence.Column;

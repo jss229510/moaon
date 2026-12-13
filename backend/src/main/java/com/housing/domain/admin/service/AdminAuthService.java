@@ -1,3 +1,4 @@
+/** 관리자 인증 비즈니스 로직을 처리합니다. */
 package com.housing.domain.admin.service;
 
 import com.housing.domain.admin.entity.AdminAccountEntity;

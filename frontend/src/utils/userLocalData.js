@@ -1,3 +1,4 @@
+// r 로컬 데이터 상태와 효과를 관리합니다.
 import { MOVE_CONDITIONS_EVENT, STORAGE_KEYS } from "./conditionsStore";
 import { RECENT_REGIONS_EVENT } from "./recentRegionsStore";
 

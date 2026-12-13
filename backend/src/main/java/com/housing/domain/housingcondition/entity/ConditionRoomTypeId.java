@@ -1,3 +1,4 @@
+/** 조건 방 유형 레코드의 식별자를 정의합니다. */
 package com.housing.domain.housingcondition.entity;
 
 import jakarta.persistence.Column;

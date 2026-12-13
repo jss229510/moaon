@@ -1,3 +1,4 @@
+/** 마루 로그인 통합 동작을 검증합니다. */
 package com.housing.domain.recommendation.controller;
 
 import static org.hamcrest.Matchers.containsString;

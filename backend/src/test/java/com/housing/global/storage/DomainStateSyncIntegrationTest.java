@@ -1,3 +1,4 @@
+/** 도메인 상태 동기화 통합 동작을 검증합니다. */
 package com.housing.global.storage;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

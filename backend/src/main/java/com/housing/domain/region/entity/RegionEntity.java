@@ -1,3 +1,4 @@
+/** 지역 데이터를 DB 테이블에 매핑합니다. */
 package com.housing.domain.region.entity;
 
 import jakarta.persistence.Column;

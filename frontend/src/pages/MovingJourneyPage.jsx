@@ -1,3 +1,4 @@
+// 이사 이사 여정 화면을 표시합니다.
 import React, { useEffect, useRef, useState } from "react";
 import maruImage from "../assets/maru-beaver.png";
 import maruMotion from "../assets/maru-motion.mp4";

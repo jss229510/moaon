@@ -1,3 +1,4 @@
+/** 지역 HTTP 요청을 처리합니다. */
 package com.housing.domain.region.controller;
 
 import com.housing.domain.region.dto.RegionResponse;

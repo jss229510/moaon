@@ -1,3 +1,4 @@
+/** 이메일 인증 요청 기능을 제공합니다. */
 package com.housing.domain.user.dto;
 
 import jakarta.validation.constraints.Email;

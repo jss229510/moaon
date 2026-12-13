@@ -1,3 +1,4 @@
+// 알림 메뉴 컴포넌트를 표시합니다.
 import React, { useEffect, useRef, useState } from "react";
 import { FaRegBell } from "react-icons/fa";
 import { FiFileText, FiGift, FiHome, FiTrendingUp } from "react-icons/fi";

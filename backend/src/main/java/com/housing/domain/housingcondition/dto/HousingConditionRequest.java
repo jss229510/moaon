@@ -1,3 +1,4 @@
+/** 주거 조건 요청 데이터를 전달합니다. */
 package com.housing.domain.housingcondition.dto;
 
 import jakarta.validation.constraints.Pattern;

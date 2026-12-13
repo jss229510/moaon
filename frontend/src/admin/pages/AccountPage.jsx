@@ -1,3 +1,4 @@
+// 계정 화면을 표시합니다.
 import React, { useState } from "react";
 
 export default function AccountPage({ onLogout }) {

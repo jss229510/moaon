@@ -1,3 +1,4 @@
+/** 주거 정책 데이터를 DB 테이블에 매핑합니다. */
 package com.housing.domain.policy.entity;
 
 import jakarta.persistence.Column;

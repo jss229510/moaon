@@ -1,3 +1,4 @@
+// 추천 매물 동작을 검증합니다.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { areaLocation, pickRecommendedListings } from "./recommendListings.js";

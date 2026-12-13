@@ -1,3 +1,4 @@
+/** 관심 비즈니스 로직을 처리합니다. */
 package com.housing.domain.favorite.service;
 
 import com.housing.domain.favorite.dto.FavoriteResponse;

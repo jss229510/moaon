@@ -1,3 +1,4 @@
+/** 로컬 추천 HTTP 요청을 처리합니다. */
 package com.housing.global.recommendation;
 
 import java.text.DecimalFormat;

@@ -1,3 +1,4 @@
+// 지역 입력 항목 컴포넌트를 표시합니다.
 import React, { useId, useMemo, useState } from "react";
 import { SIDO_NAMES, getSigunguList, hasSigungu, searchRegions } from "../../data/regions";
 import { regionKey } from "../../utils/conditionsStore";

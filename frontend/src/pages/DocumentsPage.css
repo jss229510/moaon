@@ -1,3 +1,4 @@
+/* 서류 화면 화면의 스타일을 정의합니다. */
 .doc-page { width: min(100%, 1540px); margin: 0 auto; color: #172033; }
 .doc-page button { font: inherit; cursor: pointer; }
 .doc-page button:disabled { cursor: wait; opacity: .65; }

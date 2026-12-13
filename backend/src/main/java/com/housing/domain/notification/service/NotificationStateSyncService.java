@@ -1,3 +1,4 @@
+/** 알림 상태를 동기화합니다. */
 package com.housing.domain.notification.service;
 
 import com.housing.domain.notification.entity.NotificationSettingEntity;

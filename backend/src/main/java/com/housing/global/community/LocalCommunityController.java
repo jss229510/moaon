@@ -1,3 +1,4 @@
+/** 로컬 커뮤니티 HTTP 요청을 처리합니다. */
 package com.housing.global.community;
 
 import com.housing.domain.community.entity.CommunityPostEntity;

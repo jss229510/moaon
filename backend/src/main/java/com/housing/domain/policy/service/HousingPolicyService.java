@@ -1,3 +1,4 @@
+/** 주거 정책 비즈니스 로직을 처리합니다. */
 package com.housing.domain.policy.service;
 
 import com.housing.domain.policy.dto.HousingPolicyResponse;

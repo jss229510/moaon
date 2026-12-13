@@ -1,3 +1,4 @@
+// 대시보드 화면을 표시합니다.
 import React from "react";
 
 const metrics = [

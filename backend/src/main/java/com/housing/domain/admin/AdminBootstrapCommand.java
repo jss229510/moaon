@@ -1,3 +1,4 @@
+/** 관리자 초기화 초기화 작업을 실행합니다. */
 package com.housing.domain.admin;
 
 import java.io.BufferedReader;

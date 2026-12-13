@@ -1,3 +1,4 @@
+/** 지역 응답 데이터를 전달합니다. */
 package com.housing.domain.region.dto;
 
 import com.housing.domain.region.entity.RegionEntity;

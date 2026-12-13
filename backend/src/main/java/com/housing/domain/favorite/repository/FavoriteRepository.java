@@ -1,3 +1,4 @@
+/** 관심 데이터를 조회하고 저장합니다. */
 package com.housing.domain.favorite.repository;
 
 import com.housing.domain.favorite.entity.FavoriteEntity;

@@ -1,3 +1,4 @@
+// 계약서 행 컴포넌트를 표시합니다.
 import React, { useState } from "react";
 import {
   FaCheckCircle,

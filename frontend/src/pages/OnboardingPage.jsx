@@ -1,3 +1,4 @@
+// 기본정보 입력 화면을 표시합니다.
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import OnboardingShell, { prefersReducedMotion } from "../features/onboarding/OnboardingShell";
 import BirthDateStep from "../features/onboarding/BirthDateStep";

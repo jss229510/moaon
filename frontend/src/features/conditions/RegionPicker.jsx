@@ -1,3 +1,4 @@
+// 지역 선택기 컴포넌트를 표시합니다.
 import React, { useMemo, useState } from "react";
 
 const regionOptions = {

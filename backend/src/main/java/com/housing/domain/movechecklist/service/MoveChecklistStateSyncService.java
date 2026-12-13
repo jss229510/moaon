@@ -1,3 +1,4 @@
+/** 이사 체크리스트 상태를 동기화합니다. */
 package com.housing.domain.movechecklist.service;
 
 import com.housing.domain.movechecklist.entity.MoveChecklistItemEntity;

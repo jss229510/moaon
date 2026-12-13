@@ -1,3 +1,4 @@
+/** 문의 응답 데이터를 전달합니다. */
 package com.housing.domain.inquiry.dto;
 
 import com.housing.domain.inquiry.entity.InquiryEntity;

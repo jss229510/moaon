@@ -1,3 +1,4 @@
+/** 로컬 상태 HTTP 요청을 처리합니다. */
 package com.housing.global.storage;
 
 import tools.jackson.databind.JsonNode;

@@ -1,3 +1,4 @@
+// 관리자 앱 컴포넌트를 표시합니다.
 import React, { useState } from "react";
 import "./admin.css";
 import DashboardPage from "./pages/DashboardPage";

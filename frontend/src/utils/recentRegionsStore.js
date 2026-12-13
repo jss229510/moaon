@@ -1,3 +1,4 @@
+// 최근 지역 저장 관련 공통 기능을 제공합니다.
 import { apiRequest } from "./apiClient";
 
 const STORAGE_KEY = "housingRecentRegions";

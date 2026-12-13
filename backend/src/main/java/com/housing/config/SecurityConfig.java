@@ -1,3 +1,4 @@
+/** 보안 기능을 설정합니다. */
 package com.housing.config;
 
 import com.housing.domain.admin.service.AdminAuthService;

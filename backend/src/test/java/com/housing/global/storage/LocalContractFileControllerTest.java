@@ -1,3 +1,4 @@
+/** 로컬 계약서 파일 컨트롤러 동작을 검증합니다. */
 package com.housing.global.storage;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
