@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
-import { FaCheckCircle, FaClipboardCheck, FaFileAlt, FaHome, FaIdCard, FaMoneyCheck, FaRegAddressCard } from "react-icons/fa";
+import { FiCalendar, FiHome, FiMapPin } from "react-icons/fi";
 import maruImage from "../assets/maru-beaver.png";
+import maruMotion from "../assets/maru-motion.mp4";
+import PageHeader from "../components/PageHeader";
 import { compareHomes } from "../features/journey/compareHomes";
 import CompareHomeCard, { CompareFooter } from "../features/journey/CompareHomeCard";
-import JourneyDocumentUpload from "../features/journey/JourneyDocumentUpload";
 import MaruCompareSummary from "../features/journey/MaruCompareSummary";
 import { DemoCompare, DemoContract, DemoMoving, DemoMoveIn, demoScenario, demoStageTasks } from "./MovingJourneyDemo";
 import "./MovingJourneyPage.css";
@@ -14,13 +15,72 @@ const tasks = {
   4: ["이사업체 예약 및 배상 범위 확인", "관리실과 공과금 이전 일정 확인", "잔금과 열쇠 인수 시간 확정"],
   5: ["입주 상태와 계량기 기록", "전입신고와 확정일자 확인", "보증 신청과 발급 상태 확인"],
 };
-const contractDocuments = [
-  ["신분 확인 서류", "신분증 등 본인 확인 자료", FaIdCard],
-  ["주민등록등본", "주소와 세대원 확인 자료", FaRegAddressCard],
-  ["임대차계약서", "주소·보증금·월세·계약기간 확인", FaFileAlt],
-  ["소득 증빙 서류", "소득금액증명이나 원천징수영수증", FaClipboardCheck],
-  ["통장 사본", "지원금 수령 계좌 확인용", FaMoneyCheck],
-];
+
+function TransparentMaruVideo() {
+  const videoRef = useRef(null);
+  const canvasRef = useRef(null);
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    if (!video || !canvas || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (!context) return;
+    let stopped = false;
+    let frameId;
+    let firstFrame = true;
+    const schedule = () => {
+      frameId = video.requestVideoFrameCallback
+        ? video.requestVideoFrameCallback(drawFrame)
+        : window.requestAnimationFrame(drawFrame);
+    };
+    const drawFrame = () => {
+      if (stopped) return;
+      try {
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const frame = context.getImageData(0, 0, canvas.width, canvas.height);
+        const pixels = frame.data;
+        for (let index = 0; index < pixels.length; index += 4) {
+          const opacity = Math.min(1, Math.max(0, (Math.max(255 - pixels[index], 255 - pixels[index + 1], 255 - pixels[index + 2]) - 12) / 42));
+          if (opacity < 1) {
+            for (let color = 0; color < 3; color += 1) {
+              pixels[index + color] = opacity ? Math.max(0, Math.min(255, (pixels[index + color] - 255 * (1 - opacity)) / opacity)) : 0;
+            }
+            pixels[index + 3] = Math.round(opacity * 255);
+          }
+        }
+        context.putImageData(frame, 0, 0);
+        if (firstFrame) { firstFrame = false; setReady(true); }
+      } catch {
+        setFailed(true);
+        return;
+      }
+      schedule();
+    };
+    const start = () => { if (!stopped) schedule(); };
+    video.addEventListener("loadeddata", start);
+    if (video.readyState >= 2) start();
+    video.play().catch(() => setFailed(true));
+    return () => {
+      stopped = true;
+      video.removeEventListener("loadeddata", start);
+      if (frameId !== undefined) {
+        if (video.cancelVideoFrameCallback) video.cancelVideoFrameCallback(frameId);
+        else window.cancelAnimationFrame(frameId);
+      }
+    };
+  }, []);
+
+  return <div className={`journey-maru-media${ready ? " is-ready" : ""}${failed ? " is-fallback" : ""}`}>
+    <video ref={videoRef} muted loop playsInline preload="metadata" aria-hidden="true" onError={() => setFailed(true)}>
+      <source src={maruMotion} type="video/mp4" />
+    </video>
+    <canvas ref={canvasRef} width="640" height="640" role="img" aria-label="통나무를 들고 움직이는 마루" />
+    <img className="journey-maru-static" src={maruImage} alt="통나무를 들고 있는 마루" />
+  </div>;
+}
 const dateFields = [["contract", "계약 예정일"], ["balance", "잔금 예정일"], ["move", "입주 예정일"]];
 const policies = {
   lh: {
@@ -90,30 +150,7 @@ function PolicyCard({ kind, region, policy = policies[kind] }) {
 }
 
 function ContractHeading({ home }) {
-  return <header className="journey-contract-hero">
-    <div>
-      <p className="journey-kicker">계약·보증 확인</p>
-      <h1>계약서와 신청 서류를<br />계약 전에 <em>점검하세요.</em></h1>
-      <p>{home ? "검토할 집 · " + home.title : "매물을 선택하면 해당 계약서와 준비 서류를 확인할 수 있어요."}</p>
-    </div>
-    <div className="journey-contract-art" aria-hidden="true"><FaHome /><FaClipboardCheck /><FaCheckCircle /></div>
-  </header>;
-}
-
-function ContractChecklist({ selected, checked, onToggle }) {
-  const count = contractDocuments.filter(([name]) => checked.includes(name)).length;
-  return <section className="journey-documents">
-    <header><h2>계약·청년지원 준비 서류</h2><span className="journey-tag">{count}/{contractDocuments.length}</span></header>
-    <p>공고와 계약 조건에 따라 필요한 서류가 달라요.</p>
-    {contractDocuments.map(([name, description, Icon]) => (
-      <label key={name}>
-        <input type="checkbox" checked={checked.includes(name)} disabled={!selected} onChange={() => onToggle(name)} />
-        <Icon aria-hidden="true" />
-        <span><strong>{name}</strong><small>{description}</small></span>
-      </label>
-    ))}
-    <p className="journey-meta">{selected ? "체크한 항목은 이 집의 이사계획에 반영돼요." : "집을 선택하면 준비 상태를 체크할 수 있어요."}</p>
-  </section>;
+  return <PageHeader title="이사 여정" description={home ? `${home.title}의 계약서와 준비 서류를 확인할 수 있어요.` : "매물을 선택하고 계약서와 준비 서류를 확인할 수 있어요."} />;
 }
 
 /** 관심 매물 추가·수정 폼. initial이 있으면 그 매물을 고친다. */
@@ -193,7 +230,7 @@ function HomeCard({ entry, picked, onPick, onEdit, onRemove }) {
 }
 
 export default function MovingJourneyPage({
-  view, onViewChange, onBack, plan, onUpdate, onMaru, onSupport,
+  view, onViewChange, onBack, plan, onUpdate, onMaru, onSupport, onDocuments,
   demo, onStart, onExitDemo, onImportListings, recommendingRegion, onRecommendHomes,
 }) {
   const stageTasks = demo ? demoStageTasks : tasks;
@@ -273,13 +310,6 @@ export default function MovingJourneyPage({
       };
     });
   }
-  // 서류를 올리면 체크만 켠다. (이미 체크돼 있으면 그대로 둔다)
-  function checkTask(task) {
-    updateGroup(current => {
-      const saved = current.progress[selected.id] ?? [];
-      return saved.includes(task) ? current : { ...current, progress: { ...current.progress, [selected.id]: [...saved, task] } };
-    });
-  }
   function toggleTask(task) {
     updateGroup(current => {
       const saved = current.progress[selected.id] ?? [];
@@ -291,15 +321,23 @@ export default function MovingJourneyPage({
   if (view === -1) {
     return (
       <section className="journey journey-intro" aria-labelledby="journey-welcome">
-        <img src={maruImage} alt="지도를 들고 인사하는 마루" />
         <div className="journey-welcome-card">
-          <strong>마루</strong>
+          <strong>이사 여정 시작하기</strong>
           <h1 id="journey-welcome">안녕하세요, 마루예요!</h1>
-          <p>새 직장 근처에서 살 동네를 찾고 계신가요? 이음에서 마루와 함께 통근과 예산에 맞는 동네를 찾아봐요.</p>
+          <p>새 직장 근처에서 살 동네를 찾고 계신가요? 마루와 함께 통근과 예산에 맞는 동네를 찾아봐요.</p>
           <p>관심 있는 집을 비교하고, 계약과 보증 확인부터 이사 예약과 입주 후 할 일까지 한 곳에서 챙길 수 있어요. 지역의 청년 월세·이사비 지원과 LH 공공임대 공고도 필요한 때에 살펴봐요.</p>
           <div className="journey-actions">
             <button className="journey-primary" type="button" onClick={onStart}>자, 그럼 시작해볼까요?</button>
           </div>
+          <small className="journey-welcome-note">동네 찾기부터 입주 준비까지 한곳에서</small>
+          <div className="journey-welcome-steps" aria-label="이사 여정 단계">
+            <span><FiMapPin aria-hidden="true" /> 동네 찾기</span>
+            <span><FiHome aria-hidden="true" /> 집 비교하기</span>
+            <span><FiCalendar aria-hidden="true" /> 이사 준비하기</span>
+          </div>
+        </div>
+        <div className="journey-maru-stage">
+          <TransparentMaruVideo />
         </div>
       </section>
     );
@@ -324,14 +362,9 @@ export default function MovingJourneyPage({
           <button type="button" onClick={onExitDemo}>예시 나가기</button>
         </aside>}
         {view === 0 ? <>
-          <header className="journey-hero">
-            <div>
-              <strong>{firstOpen ? "현재 단계 · " + stageNames[firstOpen] : "이사 준비 완료"}</strong>
-              <h1>{region ? (demo ? demoScenario.destination : region) + " 이사계획" : "나의 이사계획"}</h1>
-              {firstOpen > 0 && <><p>다음 할 일 · {nextTask}</p><button className="journey-primary" type="button" onClick={() => goTo(firstOpen)}>다음 할 일 보기</button></>}
-            </div>
-            <img src={maruImage} alt="" />
-          </header>
+          <PageHeader title="이사 여정" description={region ? `${demo ? demoScenario.destination : region} 이사계획을 확인하고 다음 할 일을 진행할 수 있어요.` : "이사계획을 확인하고 다음 할 일을 진행할 수 있어요."}>
+            {firstOpen > 0 && <button className="journey-primary" type="button" onClick={() => goTo(firstOpen)}>다음 할 일 · {nextTask}</button>}
+          </PageHeader>
           <div className="journey-cards">
             <section className="journey-card">
               <h2>내가 고른 동네·집</h2>
@@ -375,7 +408,7 @@ export default function MovingJourneyPage({
             </section>
           </div>
         </> : <section className="journey-card journey-stage" data-stage={view}>
-          {view === 3 ? <ContractHeading home={selected} /> : <h1>{stageNames[view]}</h1>}
+          {view === 3 ? <ContractHeading home={selected} /> : <PageHeader title="이사 여정" description={`${stageNames[view]} 단계를 확인하고 진행할 수 있어요.`} />}
           {view === 1 && <>
             <h2>마루의 맞춤 추천</h2>
             <p>{demo ? "근무지와 통근 조건, 예산을 알려주면 살펴볼 동네를 추천해요. 최종 순위에서 동네를 고르고 저장해보세요."
@@ -420,12 +453,7 @@ export default function MovingJourneyPage({
             </>}
           </>}
           {view >= 3 && <>
-            {view === 3 && <div className="journey-contract-grid">
-              {demo ? <DemoContract key={selected?.id ?? "empty"} home={selected} /> :
-                <JourneyDocumentUpload key={selected?.id ?? "none"} home={selected}
-                  documentNames={contractDocuments.map(([name]) => name)} onUploaded={checkTask} />}
-              <ContractChecklist selected={selected} checked={checked} onToggle={toggleTask} />
-            </div>}
+            {view === 3 && (demo ? <DemoContract key={selected?.id ?? "empty"} home={selected} /> : <section className="journey-card"><h2>서류 검토</h2><p>계약서와 준비 서류를 업로드하고 AI 분석 결과를 확인하세요.</p><button className="journey-primary" type="button" onClick={onDocuments}>서류 검토로 이동</button></section>)}
             {selected ? <>
               {view !== 3 && <p className="journey-meta">선택한 집 · {selected.title}</p>}
               {view === 3 && selected.question && <details className="journey-compact"><summary>집 비교에서 적은 질문</summary><p>{selected.question}</p></details>}

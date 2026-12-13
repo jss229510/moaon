@@ -17,6 +17,10 @@ import { loadKakaoMaps } from "../utils/loadKakaoMaps";
 
 import "./AiRecommendationPage.css";
 
+function MaruReply({ children }) {
+  return <div className="maru-reply"><img src={maruImage} alt="" /><div className="maru-reply-content"><strong>마루</strong>{children}</div></div>;
+}
+
 function mapLabel(text, className) {
   const label = document.createElement("span");
   label.textContent = text;
@@ -1185,7 +1189,7 @@ const maruChatStyles = `
   .maru-door { background: linear-gradient(150deg, var(--color-primary), var(--maru-green)); border: 2px solid var(--maru-line); transform-origin: left center; transform: perspective(700px) rotateY(-68deg); }
   .maru-door::after { content: ""; position: absolute; top: 51%; right: 13%; width: 10px; height: 10px; border-radius: 50%; background: var(--maru-paper); }
   .maru-chat .maru-entrance img { position: absolute; z-index: 1; right: 0; bottom: 0; width: 78%; height: 100%; max-height: none; object-fit: contain; object-position: center bottom; animation: none; }
-  .maru-chat .maru-layout { min-height: 550px; height: 100vh; height: 100dvh; }
+  .maru-chat .maru-layout { min-height: 0; height: calc(100dvh - 76px); }
   .maru-chat-header > .maru-actions { grid-column: 1 / -1; justify-content: flex-end; margin: 0; }
   .maru-chat .maru-conversation {
     --maru-chat-inset: clamp(14px, 2vw, 28px);
@@ -1254,6 +1258,84 @@ const maruChatStyles = `
     padding-inline-start: calc(var(--maru-character-width) + var(--maru-chat-gap)); gap: 8px;
   }
   .maru-chat .maru-composer input { min-height: 46px; }
+  .maru-chat .maru-journey-chat { height: calc(100dvh - 76px); min-height: 0; background: #f5f7fa; }
+  .maru-journey-chat .maru-conversation { background: transparent; }
+  .maru-journey-chat .maru-chat-header { display: grid; grid-template-columns: 1fr auto; gap: 18px; padding: 28px clamp(20px, 6vw, 90px) 20px; border: 0; background: transparent; }
+  .maru-journey-heading { display: flex; align-items: end; justify-content: space-between; gap: 16px; grid-column: 1 / -1; }
+  .maru-journey-heading small { color: var(--maru-green); font-size: 13px; font-weight: 700; }
+  .maru-journey-heading h1 { margin-top: 8px; color: var(--maru-ink); font-size: clamp(23px, 2.2vw, 32px); }
+  .maru-journey-heading > strong { flex: none; font-size: 17px; }
+  .maru-journey-heading > strong span { color: var(--maru-muted); font-size: 12px; font-weight: 400; }
+  .maru-journey-chat .maru-profile { display: none; }
+  .maru-journey-chat .maru-chat-header > .maru-actions { grid-column: 2; grid-row: 2; }
+  .maru-journey-chat .maru-chat-header > .maru-actions button { padding: 9px 13px; border-radius: 10px; background: var(--maru-paper); }
+  .maru-journey-progress { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; grid-column: 1 / -1; grid-row: 3; }
+  .maru-journey-group { display: flex; align-items: start; gap: 10px; min-width: 0; padding: 15px; border: 1px solid var(--maru-line); border-radius: 15px; background: var(--maru-paper); }
+  .maru-journey-group.is-current { border-color: var(--maru-green); }
+  .maru-journey-number { display: grid; place-items: center; flex: none; width: 25px; height: 25px; border-radius: 50%; background: var(--maru-soft); color: var(--maru-muted); font-weight: 700; }
+  .maru-journey-group.is-current .maru-journey-number { background: var(--maru-green); color: white; }
+  .maru-journey-group > div { flex: 1; min-width: 0; }
+  .maru-journey-group strong { display: block; font-size: 14px; }
+  .maru-journey-group small { display: block; margin: 8px 0 14px; color: var(--maru-muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .maru-journey-group i { display: block; height: 3px; border-radius: 3px; background: var(--maru-green); }
+  .maru-journey-group > span:last-child { flex: none; color: var(--maru-muted); font-size: 12px; }
+  .maru-journey-chat .maru-steps { grid-column: 1; grid-row: 2; align-items: center; }
+  .maru-journey-chat .maru-steps button { min-height: 28px; padding: 4px 8px; border-radius: 999px; background: transparent; }
+  .maru-journey-edit { grid-column: 1; grid-row: 2; align-self: center; color: var(--maru-green); font-size: 12px; }
+  .maru-journey-edit summary { width: fit-content; cursor: pointer; }
+  .maru-journey-edit .maru-steps { display: flex; margin-top: 8px; }
+  .maru-journey-chat .maru-chat-thread { padding: 0 clamp(20px, 6vw, 90px) 20px; }
+  .maru-journey-chat .maru-chat-body { grid-template-columns: minmax(0, 1fr) minmax(240px, 300px); gap: 20px; max-width: none; min-height: 100%; }
+  .maru-journey-chat .maru-chat-content { order: 1; min-width: 0; padding: 22px; border: 1px solid var(--maru-line); border-radius: 17px; background: var(--maru-paper); }
+  .maru-journey-chat .maru-chat-sidebar { order: 2; padding: 20px; border: 1px solid var(--maru-line); border-radius: 17px; background: var(--maru-paper); }
+  .maru-journey-chat .maru-saved-conditions { margin: 0; padding: 0; border: 0; }
+  .maru-journey-chat .maru-saved-conditions h3 { font-size: 17px; }
+  .maru-journey-chat .maru-saved-conditions > p { margin: 7px 0 0; color: var(--maru-muted); font-size: 12px; }
+  .maru-journey-chat .maru-condition-section { margin-top: 18px; padding-top: 15px; border-top: 1px solid var(--maru-line); }
+  .maru-journey-chat .maru-condition-section h4 { margin: 0 0 5px; color: var(--maru-green); font-size: 13px; }
+  .maru-journey-chat .maru-saved-conditions dl { gap: 0; }
+  .maru-journey-chat .maru-saved-conditions dl div { display: flex; justify-content: space-between; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--maru-line); }
+  .maru-journey-chat .maru-saved-conditions dd { text-align: right; }
+  .maru-chat-partner { display: flex; align-items: center; gap: 12px; padding-bottom: 16px; margin-bottom: 18px; border-bottom: 1px solid var(--maru-line); }
+  .maru-chat-partner img { width: 48px; height: 48px; object-fit: contain; border-radius: 12px; background: var(--maru-soft); }
+  .maru-chat-partner strong { font-size: 15px; }
+  .maru-chat-partner strong span { color: var(--maru-muted); font-weight: 400; }
+  .maru-chat-partner p { margin-top: 3px; font-size: 12px; }
+  .maru-chat-partner small { margin-left: auto; color: var(--maru-green); white-space: nowrap; }
+  .maru-journey-chat .maru-chat-bubble { border: 1px solid var(--maru-line); background: var(--maru-soft); }
+  .maru-journey-chat .maru-chat-user { background: var(--color-primary-tint); color: var(--maru-green); }
+  .maru-journey-chat .maru-chat-greeting { margin-bottom: 18px; }
+  .maru-journey-chat .maru-chat-transcript { gap: 18px; margin-bottom: 18px; }
+  .maru-journey-chat .maru-chat-exchange { gap: 10px; }
+  .maru-journey-chat .maru-chat-current { gap: 12px; }
+  .maru-journey-chat .maru-reply { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 9px; align-items: start; }
+  .maru-journey-chat .maru-reply > img { width: 28px; height: 28px; border-radius: 50%; object-fit: contain; background: var(--maru-soft); }
+  .maru-journey-chat .maru-reply-content { min-width: 0; }
+  .maru-journey-chat .maru-reply-content > strong { display: block; margin: 0 0 5px; color: var(--maru-muted); font-size: 12px; }
+  .maru-journey-chat .maru-reply .maru-chat-bubble { max-width: min(100%, 650px); }
+  .maru-journey-chat .maru-reply .maru-choices { margin-top: 12px; }
+  .maru-journey-chat .maru-chat-question::before, .maru-journey-chat .maru-live-reply::before { display: none; }
+  .maru-journey-chat .maru-composer { margin: 0 clamp(20px, 6vw, 90px) 20px; padding: 0; border: 0; border-radius: 12px; background: transparent; }
+  .maru-journey-chat .maru-composer-fields { max-width: none; margin-right: 320px; padding: 0; border: 1px solid var(--maru-line); border-radius: 12px; background: var(--maru-paper); }
+  .maru-journey-chat .maru-composer-fields input { border: 0; background: transparent; }
+  .maru-flow .maru-send-button { display: grid; place-items: center; width: 42px; height: 42px; align-self: center; margin-right: 5px; padding: 9px; border-radius: 10px; }
+  .maru-send-button svg { width: 23px; height: 23px; }
+  @media (max-width: 900px) {
+    .maru-journey-progress { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .maru-journey-chat .maru-chat-body { grid-template-columns: minmax(0, 1fr); }
+    .maru-journey-chat .maru-chat-sidebar { order: 0; position: static; }
+    .maru-journey-chat .maru-composer-fields { margin-right: 0; }
+  }
+  @media (max-width: 600px) {
+    .maru-journey-progress { grid-template-columns: minmax(0, 1fr); }
+    .maru-journey-chat .maru-chat-header > .maru-actions, .maru-journey-edit { grid-column: 1 / -1; grid-row: auto; }
+    .maru-journey-progress { grid-row: auto; }
+    .maru-journey-heading { align-items: start; flex-direction: column; }
+    .maru-chat-partner small { display: none; }
+  }
+  @media (max-width: 760px) {
+    .maru-chat .maru-layout, .maru-chat .maru-journey-chat { height: calc(100dvh - 56px); }
+  }
   .maru-chat .maru-results-layout .maru-chat-body { display: block; max-width: none; }
   .maru-results-layout .maru-profile img { width: 40px; height: 40px; object-fit: contain; }
   .maru-result-summary { display: grid; gap: 8px; padding: 15px; border: 1px solid var(--maru-line); border-radius: 14px; background: var(--maru-paper); }
@@ -1580,6 +1662,12 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
   const commuteRequest = useRef(null);
   const centumOnly = !demoScenario;
   const questionOrder = centumOnly ? maruQuestionOrder : demoQuestionOrder;
+  const journeyGroups = [
+    { title: "출퇴근 조건", detail: "근무지 · 교통 · 이동 시간", steps: questionOrder.slice(0, 3) },
+    { title: "주거 조건", detail: "임대 유형 · 건물 유형 · 방 구조", steps: questionOrder.slice(3, 6) },
+    { title: "예산 계획", detail: "예산 · 보증금 · 월 지출", steps: questionOrder.slice(6, 9) },
+    { title: "생활 환경", detail: "주변 환경 선호", steps: questionOrder.slice(9) },
+  ];
   const answers = useMemo(() => {
     if (reviewIndex === null) return savedAnswers;
     if (centumOnly && reviewIndex === step.mode) return savedAnswers.slice(0, step.range);
@@ -1634,6 +1722,14 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
     savedWorkRegion && savedWorkplace && ["근무지", savedWorkplace],
     ...(savedHousing?.items ?? []),
   ].filter(Boolean);
+  const journeyConditionRows = [
+    ["근무지", stepAnswer(step.city) == null ? "미설정" : displayAnswer(step.city, stepAnswer(step.city))],
+    ["교통수단", stepAnswer(step.mode) == null ? "미선택" : displayAnswer(step.mode, stepAnswer(step.mode))],
+    ["통근 기준", stepAnswer(step.range) == null ? "미설정" : displayAnswer(step.range, stepAnswer(step.range))],
+    ["계약 유형", stepAnswer(step.lease) == null ? "미선택" : displayAnswer(step.lease, stepAnswer(step.lease))],
+    ["방 구조", stepAnswer(step.room) == null ? "미선택" : displayAnswer(step.room, stepAnswer(step.room))],
+    ["예산", stepAnswer(step.budget) == null ? "미설정" : displayAnswer(step.budget, stepAnswer(step.budget))],
+  ];
   let question = getQuestion(answers);
   if (centumOnly && questionIndex === step.city) {
     question = {
@@ -1735,18 +1831,17 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
   const followupQuestionKind = followupQuestion?.kind;
   useEffect(() => {
     const thread = conversationRef.current;
-    const turn = currentTurnRef.current;
-    if (!thread || !turn) return;
-    const frame = requestAnimationFrame(() => {
-      if (showGreeting || done) {
-        thread.scrollTop = 0;
-        return;
-      }
-      const lastReply = thread.querySelector(".maru-chat-transcript li:last-child .maru-chat-bubble");
-      const offset = (lastReply ?? turn).getBoundingClientRect().top - thread.getBoundingClientRect().top;
-      thread.scrollTop += offset - 14;
-    });
-    return () => cancelAnimationFrame(frame);
+    const content = thread?.querySelector(".maru-chat-body");
+    if (!thread || !content) return;
+    let frame;
+    const scrollToLatest = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => { thread.scrollTop = thread.scrollHeight; });
+    };
+    const observer = new ResizeObserver(scrollToLatest);
+    observer.observe(content);
+    scrollToLatest();
+    return () => { observer.disconnect(); cancelAnimationFrame(frame); };
   }, [started, questionIndex, followupCardId, followupQuestionKind, done, reviewIndex, showConditions, showGreeting]);
 
   useEffect(() => {
@@ -2117,6 +2212,12 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
     onFlowChange({ selected: name, focus: focusCandidate }, !done || name === selected);
   }
 
+  const stepsNavigation = <nav className="maru-steps" aria-label="추천 조건">{questionOrder.map(index => isSkipped(index, answers) ? null : <button type="button" key={index}
+    aria-current={index === questionIndex ? "step" : undefined}
+    disabled={index === monthlyCostStep ? answers.length < step.environment : answers[index] == null} onClick={() => edit(index)}>
+    {index === monthlyCostStep ? "월 지출" : centumOnly && index === step.range ? "편도 시간" : names[index]}
+  </button>)}</nav>;
+
   return <section className="maru-flow maru-chat" aria-label="맞춤 분석">
     <style>{maruChatStyles}</style>
     {!started ? <div className="maru-welcome">
@@ -2128,17 +2229,25 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
         <p>통근 조건과 집 예산에 맞는 동네를 찾고, 공원·편의점 같은 생활환경 선호까지 반영해 추천해요.</p>
         <button type="button" className="maru-primary cta-button" onClick={() => onFlowChange({ started: true })}>자, 그럼 시작해볼까요?</button>
       </div>
-    </div> : <div className={"maru-layout" + (showMap ? " maru-chat-layout-map" : "") + (done ? " maru-results-layout" : "")}
+    </div> : <div className={"maru-layout" + (showMap ? " maru-chat-layout-map" : " maru-journey-chat") + (done ? " maru-results-layout" : "")}
       style={showMap ? undefined : { gridTemplateColumns: "minmax(0, 1fr)" }}>
       <aside className="maru-conversation" aria-label="마루와 대화">
         <header className="maru-chat-header">
+          {!showMap && <div className="maru-journey-heading">
+            <div><small>맞춤 분석 · 나에게 맞는 동네 찾기</small><h1>마루와 함께, 나에게 맞는 동네 찾기</h1></div>
+            <strong>{questionOrder.filter(index => stepAnswer(index) != null).length} / {questionOrder.length} <span>답변 완료</span></strong>
+          </div>}
           <div className="maru-profile">{done && <img src={maruImage} alt="" />}
             <div><strong>마루</strong><p>{done ? "동네 추천 결과" : "이사할 동네를 같이 찾아요"}</p></div></div>
-          <nav className="maru-steps" aria-label="추천 조건">{questionOrder.map(index => isSkipped(index, answers) ? null : <button type="button" key={index}
-            aria-current={index === questionIndex ? "step" : undefined}
-            disabled={index === monthlyCostStep ? answers.length < step.environment : answers[index] == null} onClick={() => edit(index)}>
-            {index === monthlyCostStep ? "월 지출" : centumOnly && index === step.range ? "편도 시간" : names[index]}
-          </button>)}</nav>
+          {!showMap && <div className="maru-journey-progress" aria-label="맞춤 분석 진행 단계">{journeyGroups.map((group, groupIndex) => {
+            const completed = group.steps.filter(index => stepAnswer(index) != null).length;
+            return <div className={group.steps.includes(questionIndex) ? "maru-journey-group is-current" : "maru-journey-group"} key={group.title}>
+              <span className="maru-journey-number">{groupIndex + 1}</span>
+              <div><strong>{group.title}</strong><small>{group.detail}</small><i style={{ width: `${group.steps.length ? completed / group.steps.length * 100 : 0}%` }} /></div>
+              <span>{completed} / {group.steps.length}</span>
+            </div>;
+          })}</div>}
+          {showMap ? stepsNavigation : <details className="maru-journey-edit"><summary>이전 답변 수정</summary>{stepsNavigation}</details>}
           <div className="maru-actions" role="group" aria-label="맞춤 분석 조작">
             {done && <button type="button" aria-expanded={showConditions} onClick={() => onFlowChange({ showConditions: !showConditions }, true)}>{showConditions ? "조건 접기" : "조건 보기"}</button>}
             {previousIndex >= 0 && !followupCard && <button type="button" onClick={() => edit(previousIndex)}>이전 단계</button>}
@@ -2148,15 +2257,25 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
         </header>
         <div ref={conversationRef} className="maru-chat-thread"><div className="maru-chat-body">
           {!done && <aside className="maru-chat-sidebar" aria-label="마루와 추천 조건">
-            <figure className="maru-chat-character">
+            {showMap && <figure className="maru-chat-character">
               <img key={`${followupCardId ?? questionIndex}-${commuteReply?.status === "done"}`}
                 src={maruImage} alt="대화하는 마루" />
-            </figure>
+            </figure>}
             <section className="maru-saved-conditions" aria-labelledby="maru-saved-conditions-title">
-              <h3 id="maru-saved-conditions-title">저장한 기본정보</h3>
-              {savedConditionRows.length ? <dl>{savedConditionRows.map(([label, value]) => (
-                <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
-              ))}</dl> : <p>저장된 기본정보가 없어요.</p>}
+              <h3 id="maru-saved-conditions-title">나의 이사 조건</h3>
+              <p>답변에 따라 조건이 자동으로 업데이트돼요</p>
+              <div className="maru-condition-section">
+                <h4>이번 여정에서 설정</h4>
+                <dl>{journeyConditionRows.map(([label, value]) => (
+                  <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+                ))}</dl>
+              </div>
+              <div className="maru-condition-section">
+                <h4>기존 저장 정보</h4>
+                {savedConditionRows.length ? <dl>{savedConditionRows.map(([label, value]) => (
+                  <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+                ))}</dl> : <p>저장된 기본정보가 없어요.</p>}
+              </div>
             </section>
             {showServerCommute && mode && range && <details className="maru-commute-preview">
               <summary>통근 후보{result.status === "ready" &&
@@ -2165,9 +2284,9 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
             </details>}
           </aside>}
           <div className="maru-chat-content">
+        {!showMap && <div className="maru-chat-partner"><img src={maruImage} alt="" /><div><strong>마루 <span>· 이사 파트너</span></strong><p>차근차근 답하면 맞춤 동네를 찾아드려요</p></div><small>답변 저장됨</small></div>}
         {showGreeting && (
           <div className="maru-question maru-chat-bubble maru-chat-greeting" role="status">
-            <small>마루의 인사 · 기본 안내</small>
             <p>{greeting.text || (greetingMessages[greeting.status] ?? "마루가 인사를 준비하고 있어요…")}</p>
           </div>
         )}
@@ -2184,8 +2303,8 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
                   ? environmentPreferenceOrder.map(card => card.label).join(" · ")
                   : displayAnswer(index, answer));
               return <li key={index} className="maru-chat-exchange">
-                <div className="maru-chat-user"><small>나 · {index === monthlyCostStep ? "월 지출" : centumOnly && index === step.range ? "편도 시간" : names[index]}</small><p>{label}</p></div>
-                <div className="maru-question maru-chat-bubble"><small>마루 · {aiInput ? "AI 해석" : "기본 안내"}</small>
+                <div className="maru-chat-user"><p>{label}</p></div>
+                <div className="maru-question maru-chat-bubble">
                   <p>{maruAcknowledgement(index, answer, type, environmentPreferenceOrder)}</p>
                 </div>
               </li>;
@@ -2194,8 +2313,8 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
               const card = (environmentFollowup?.order ?? environmentPreferenceOrder).find(item => item.id === detail.id);
               if (!card || !detail.note) return null;
               return <li key={detail.id} className="maru-chat-exchange">
-                <div className="maru-chat-user"><small>나 · {card.label}</small><p>{detail.note}</p></div>
-                <div className="maru-question maru-chat-bubble"><small>마루</small><p>{detail.maxWalkMinutes != null
+                <div className="maru-chat-user"><p>{detail.note}</p></div>
+                <div className="maru-question maru-chat-bubble"><p>{detail.maxWalkMinutes != null
                   ? `도보 최대 ${detail.maxWalkMinutes}분까지 괜찮으시군요. 그 안에 있는 시설만 이 조건을 충족한 것으로 볼게요.`
                   : "알려주신 조건은 함께 메모해 둘게요."}</p></div>
               </li>;
@@ -2203,8 +2322,8 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
           </ol>}
         {housingAiReply && stepAnswer(step.lease) != null && (!done || showConditions) &&
           <div className="maru-chat-exchange">
-            <div className="maru-chat-user"><small>나 · 주택 조건</small><p>{housingAiReply.prompt}</p></div>
-            <div className="maru-question maru-chat-bubble"><small>마루 · AI 해석</small><p>{housingAiReply.text}</p></div>
+            <div className="maru-chat-user"><p>{housingAiReply.prompt}</p></div>
+            <div className="maru-question maru-chat-bubble"><p>{housingAiReply.text}</p></div>
           </div>}
         <div ref={currentTurnRef} className="maru-chat-current">
         {done ? <>
@@ -2231,7 +2350,6 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
           {demoScenario && selectedRow && !canSave && <p className="maru-reason">이 동네의 상세 정보도 볼 수 있어요. 집 비교와 계약서 시연은 우동에서 이어져요.</p>}
         </> : question && <>
           <div className="maru-question maru-chat-bubble maru-chat-question" key={followupCard ? followupCard.id + "-" + followupQuestion.kind : questionIndex} aria-live="polite">
-            <small>{followupCard ? "마루 · " + (environmentFollowup.replies.length + 1) + "순위 " + followupCard.label : "마루"}</small>
             <h2>{followupCard ? followupQuestion.title
               : housingReview ? "저장된 주택 조건으로 찾아볼까요?"
               : isPreferenceQuestion ? "이제 동네에서 어떻게 지내고 싶은지 알려주세요" : question.title}</h2>
@@ -2321,10 +2439,8 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
             </dialog>
           )}
           {(isCommuteQuestion || followupCard || housingReview?.confirmed) && commuteReply && (<>
-            <div className="maru-chat-user maru-chat-prompt"><small>나</small><p>{commuteReply.prompt}</p></div>
+            <div className="maru-chat-user maru-chat-prompt"><p>{commuteReply.prompt}</p></div>
             <div className="maru-question maru-chat-bubble maru-live-reply">
-              <small>마루{commuteReply.status === "loading" ? "" :
-                commuteReply.status === "done" && commuteReply.suggestion ? " · AI 해석" : " · 기본 안내"}</small>
               <p role="status">{commuteReply.text || (followupCard && commuteReply.status === "login-required"
                 ? "로그인하면 자유롭게 쓴 문장을 해석할 수 있어요. 도보 10분 이내처럼 시간을 입력해도 돼요."
                 : commuteReplyMessages[commuteReply.status])}</p>
@@ -2353,9 +2469,9 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
               <input value={input} onChange={event => setInput(event.target.value)} maxLength={140}
                 aria-label={followupCard ? "생활환경 후속 답변" : "마루에게 답하기"}
                 placeholder={housingReview?.confirmed ? "예: 그대로 해줘, 보증금만 800만 원으로 낮춰줘" : followupQuestion?.placeholder ?? question.placeholder} />
-              <button type="submit" className="maru-primary"
+              <button type="submit" className="maru-primary maru-send-button" aria-label={reviewIndex === null || followupCard ? "답변 보내기" : "답변 수정하기"}
                 disabled={commuteReply?.status === "loading" || !input.trim()}>
-                {reviewIndex === null || followupCard ? "답하기" : "답변 수정"}
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m21 3-7.5 18-3.7-7.8L2 9.5 21 3Z" /><path d="m9.8 13.2 5-5" /></svg>
               </button>
             </form>
           </div>

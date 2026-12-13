@@ -11,44 +11,12 @@
   color: var(--ms-text);
 }
 
-.housing-app > .container .map-search-page {
-  margin-top: -18px;
-}
-
 .map-search-page :where(button) {
   font: inherit;
   cursor: pointer;
 }
 
-/* ───────── 상단 소개 + 검색 ───────── */
-.map-search-hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(320px, 520px);
-  align-items: end;
-  gap: 32px;
-}
-
-.map-search-eyebrow {
-  margin: 0 0 10px;
-  color: var(--ms-green);
-  font-size: 14px;
-  font-weight: 800;
-}
-
-.map-search-hero h1 {
-  margin: 0;
-  font-size: clamp(30px, 2.6vw, 42px);
-  line-height: 1.2;
-  letter-spacing: -0.05em;
-}
-
-.map-search-desc {
-  margin: 14px 0 0;
-  color: var(--ms-muted);
-  font-size: 15px;
-  line-height: 1.6;
-}
-
+/* Search */
 .map-search-form {
   display: flex;
   align-items: center;
@@ -1245,7 +1213,6 @@
 
 /* ───────── 반응형 ───────── */
 @media (max-width: 980px) {
-  .map-search-hero { grid-template-columns: 1fr; gap: 20px; }
   .map-search-layout { grid-template-columns: 1fr; height: auto; }
   .map-search-map { order: -1; height: 480px; }
   .map-search-panel { overflow: visible; }
@@ -1253,8 +1220,6 @@
 
 @media (max-width: 760px) {
   .housing-app > .container .map-search-page { margin-top: -6px; }
-  .map-search-hero h1 { font-size: 28px; }
-  .map-search-desc { font-size: 14px; }
   .map-search-form { height: 50px; padding-left: 14px; }
   .map-search-form button { height: 38px; padding: 0 16px; }
   .map-search-chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
@@ -1287,15 +1252,11 @@
 
 /* Search layout */
 .map-search-page { max-width: none; --ms-text: #171923; --ms-muted: #73737c; --ms-line: #dedee7; }
-.map-search-hero { grid-template-columns: 1fr auto; align-items: end; padding-top: 20px; }
-.map-search-eyebrow { display: inline-block; padding: 5px 12px; border-radius: 8px; background: #eaf0ff; color: #3265da; }
-.map-search-hero h1 { font-size: clamp(36px, 3vw, 56px); line-height: 1.17; }
-.map-search-desc { margin-top: 20px; font-size: 17px; }
 .map-search-steps { display: flex; align-items: center; gap: 13px; padding-bottom: 4px; white-space: nowrap; font-size: 14px; }
 .map-search-steps span { display: inline-flex; align-items: center; gap: 8px; }
 .map-search-steps i { display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid #d8d9df; border-radius: 50%; font-style: normal; }
 .map-search-steps b { color: #a6a9b3; font-weight: 400; }
-.map-search-form { margin-top: 30px; height: 68px; padding-left: 24px; border-radius: 17px; }
+.map-search-form { margin-top: 0; height: 68px; padding-left: 24px; border-radius: 17px; }
 .map-search-form input { font-size: 18px; }
 .map-search-form button { height: 52px; padding: 0 30px; font-size: 16px; }
 .map-search-chips { align-items: center; margin: 20px 0; }
