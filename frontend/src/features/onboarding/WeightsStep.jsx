@@ -1,3 +1,4 @@
+// 가중치 단계 컴포넌트를 표시합니다.
 import React from "react";
 import { WEIGHT_LABELS, WEIGHT_MAX, WEIGHT_MIN } from "../../utils/conditionsStore";
 import { LabeledSlider, Question, StepActions } from "./fields";

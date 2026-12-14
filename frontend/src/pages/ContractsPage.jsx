@@ -1,3 +1,4 @@
+// 계약서 화면을 표시합니다.
 import React, { useMemo, useState } from "react";
 import { FaExclamationTriangle, FaPlus, FaTimes } from "react-icons/fa";
 import ContractRow from "../features/contracts/ContractRow";

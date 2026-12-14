@@ -1,3 +1,4 @@
+// 대상 지역 단계 컴포넌트를 표시합니다.
 import React from "react";
 import { MAX_TARGET_REGIONS, regionKey } from "../../utils/conditionsStore";
 import { GroupLabel, Question, StepActions, buttonClass } from "./fields";

@@ -1,3 +1,4 @@
+# 최초 관리자 계정을 초기화합니다.
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot

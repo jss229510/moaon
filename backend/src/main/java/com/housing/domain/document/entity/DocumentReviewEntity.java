@@ -1,3 +1,4 @@
+/** 서류 검토 데이터를 DB 테이블에 매핑합니다. */
 package com.housing.domain.document.entity;
 
 import jakarta.persistence.*;

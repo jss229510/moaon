@@ -1,3 +1,4 @@
+/** 회원 상태 데이터를 조회하고 저장합니다. */
 package com.housing.global.storage;
 
 import java.util.LinkedHashMap;

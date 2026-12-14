@@ -1,3 +1,4 @@
+// 시스템 화면을 표시합니다.
 import React, { useState } from "react";
 
 const jobs = ["시설 데이터 동기화", "지역 데이터 점검", "통계 집계"];

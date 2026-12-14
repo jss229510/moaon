@@ -1,3 +1,4 @@
+/** 로컬 상태 데이터를 보관합니다. */
 package com.housing.global.storage;
 
 import jakarta.annotation.PostConstruct;

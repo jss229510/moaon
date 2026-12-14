@@ -1,3 +1,4 @@
+/** 커뮤니티 저장 비즈니스 로직을 처리합니다. */
 package com.housing.domain.community.service;
 
 import com.housing.domain.community.entity.CommunityPostEntity;

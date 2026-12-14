@@ -1,3 +1,4 @@
+// 필터 막대 컴포넌트를 표시합니다.
 import React, { useEffect, useState } from "react";
 
 const roomTypes = ["원룸", "1.5룸", "투룸"];

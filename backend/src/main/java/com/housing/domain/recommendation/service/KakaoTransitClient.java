@@ -1,3 +1,4 @@
+/** 카카오 대중교통 외부 서비스를 호출합니다. */
 package com.housing.domain.recommendation.service;
 
 import com.housing.domain.recommendation.dto.NeighborhoodRecommendationRequest.TransportMode;

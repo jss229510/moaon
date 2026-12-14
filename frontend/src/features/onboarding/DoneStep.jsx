@@ -1,3 +1,4 @@
+// 완료 단계 컴포넌트를 표시합니다.
 import React, { useEffect, useRef } from "react";
 import { prefersReducedMotion } from "./OnboardingShell";
 

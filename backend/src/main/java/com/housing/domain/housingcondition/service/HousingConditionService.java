@@ -1,3 +1,4 @@
+/** 주거 조건 비즈니스 로직을 처리합니다. */
 package com.housing.domain.housingcondition.service;
 
 import com.housing.domain.housingcondition.dto.HousingConditionRequest;

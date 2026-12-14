@@ -1,3 +1,4 @@
+/** 알림 설정 HTTP 요청을 처리합니다. */
 package com.housing.domain.notification.controller;
 import com.housing.domain.notification.dto.NotificationSettingRequest;
 import com.housing.domain.notification.dto.NotificationSettingResponse;

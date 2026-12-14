@@ -1,3 +1,4 @@
+// 불러오기 카카오 지도 관련 공통 기능을 제공합니다.
 let loadingPromise = null;
 
 // 카카오 지도 SDK(services 포함)를 한 번만 불러오고, 준비되면 window.kakao를 돌려줍니다.

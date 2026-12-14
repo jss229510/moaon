@@ -1,3 +1,4 @@
+// 업로드 파일 동작을 검증합니다.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { UPLOAD_MAX_BYTES, splitUploads, uploadKind } from "./uploadFiles.js";

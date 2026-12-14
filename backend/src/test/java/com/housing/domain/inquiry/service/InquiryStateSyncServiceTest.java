@@ -1,3 +1,4 @@
+/** 문의 상태 동기화 서비스 동작을 검증합니다. */
 package com.housing.domain.inquiry.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

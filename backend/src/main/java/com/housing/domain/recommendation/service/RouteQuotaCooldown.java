@@ -1,3 +1,4 @@
+/** 경로 사용량 제한 대기 시간 기능을 제공합니다. */
 package com.housing.domain.recommendation.service;
 
 import tools.jackson.core.JacksonException;

@@ -1,3 +1,4 @@
+// 마루 이동 애니메이션 컴포넌트를 표시합니다.
 import React, { useEffect, useRef, useState } from "react";
 
 // 환영 화면의 3D 마루.

@@ -1,3 +1,4 @@
+/** 동네 후보의 순위를 계산합니다. */
 package com.housing.domain.recommendation.service;
 
 import com.housing.domain.recommendation.dto.NeighborhoodRecommendationRequest.Preference;

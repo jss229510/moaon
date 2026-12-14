@@ -1,3 +1,4 @@
+/** 주거 정책 HTTP 요청을 처리합니다. */
 package com.housing.domain.policy.controller;
 
 import com.housing.domain.policy.dto.HousingPolicyResponse;

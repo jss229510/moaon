@@ -1,3 +1,4 @@
+/** 정책 목록 응답 데이터를 전달합니다. */
 package com.housing.domain.policy.dto;
 
 import java.time.Instant;

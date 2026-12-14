@@ -1,3 +1,4 @@
+/** 관리자 인증 HTTP 요청을 처리합니다. */
 package com.housing.domain.admin.controller;
 
 import com.housing.domain.admin.service.AdminAuthService;

@@ -1,3 +1,4 @@
+/** 마루 설명 정보 동작을 검증합니다. */
 package com.housing.domain.recommendation.controller;
 
 import org.junit.jupiter.api.Test;

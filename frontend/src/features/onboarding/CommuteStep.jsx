@@ -1,3 +1,4 @@
+// 통근 단계 컴포넌트를 표시합니다.
 import React from "react";
 import { LabeledSlider, Question, StepActions } from "./fields";
 import { RegionSelect } from "./RegionField";

@@ -1,3 +1,4 @@
+/** 저장된 정책 레코드의 식별자를 정의합니다. */
 package com.housing.domain.policy.entity;
 
 import jakarta.persistence.Column;

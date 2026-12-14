@@ -1,3 +1,4 @@
+// 매물 변환 집 동작을 검증합니다.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { homeMetrics, formatStation } from "./compareHomes.js";

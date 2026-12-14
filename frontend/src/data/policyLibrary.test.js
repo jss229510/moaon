@@ -1,3 +1,4 @@
+// 정책 목록 동작을 검증합니다.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { filterPolicies, safeExternalUrl } from "./policyLibraryUtils.js";

@@ -1,3 +1,4 @@
+/** 서류 파일 비즈니스 로직을 처리합니다. */
 package com.housing.domain.document.service;
 
 import com.housing.domain.document.entity.DocumentReviewEntity;

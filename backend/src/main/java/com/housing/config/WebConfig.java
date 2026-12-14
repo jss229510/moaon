@@ -1,3 +1,4 @@
+/** 웹 기능을 설정합니다. */
 package com.housing.config;
 
 import org.springframework.context.annotation.Configuration;

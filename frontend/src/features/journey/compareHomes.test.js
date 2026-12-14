@@ -1,3 +1,4 @@
+// 비교 집 동작을 검증합니다.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { BADGE, compareHomes, formatArea, formatBreakdown, formatStation, homeMetrics, withParticle } from "./compareHomes.js";

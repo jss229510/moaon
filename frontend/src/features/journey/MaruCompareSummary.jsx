@@ -1,3 +1,4 @@
+// 마루 비교 요약 컴포넌트를 표시합니다.
 import React from "react";
 import { LIFESTYLE_LABEL, formatManwon, formatStation } from "./compareHomes";
 

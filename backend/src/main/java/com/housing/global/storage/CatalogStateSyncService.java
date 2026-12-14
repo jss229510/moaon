@@ -1,3 +1,4 @@
+/** 목록 상태를 동기화합니다. */
 package com.housing.global.storage;
 
 import com.housing.domain.favorite.entity.FavoriteEntity;

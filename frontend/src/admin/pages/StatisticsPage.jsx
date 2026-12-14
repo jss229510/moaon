@@ -1,3 +1,4 @@
+// 통계 화면을 표시합니다.
 import React, { useState } from "react";
 
 const datasets = {

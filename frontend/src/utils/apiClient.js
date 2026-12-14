@@ -1,3 +1,4 @@
+// API 클라이언트 관련 공통 기능을 제공합니다.
 const SESSION_KEY = "housingServerSession";
 
 export function getServerSession() {

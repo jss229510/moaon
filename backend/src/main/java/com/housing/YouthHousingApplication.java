@@ -1,3 +1,4 @@
+/** Spring Boot 애플리케이션을 시작합니다. */
 
 package com.housing;
 

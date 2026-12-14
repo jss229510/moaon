@@ -1,3 +1,4 @@
+// 카카오 지도 컴포넌트를 표시합니다.
 import React, { useEffect, useRef, useState } from "react";
 
 const categoryQueries = {

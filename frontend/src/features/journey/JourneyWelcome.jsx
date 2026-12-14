@@ -1,3 +1,4 @@
+// 이사 여정 시작 컴포넌트를 표시합니다.
 import React, { useEffect, useId, useRef, useState } from "react";
 import { FiArrowRight, FiCalendar, FiHome, FiMapPin } from "react-icons/fi";
 import { prefersReducedMotion } from "../onboarding/OnboardingShell";

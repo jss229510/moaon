@@ -1,3 +1,4 @@
+/** JWT 토큰 서비스 동작을 검증합니다. */
 package com.housing.global.auth;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

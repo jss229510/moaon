@@ -1,3 +1,4 @@
+// 주변 시설 관련 공통 기능을 제공합니다.
 import { loadKakaoMaps } from "./loadKakaoMaps";
 
 export const SEARCH_RADIUS = 5000;

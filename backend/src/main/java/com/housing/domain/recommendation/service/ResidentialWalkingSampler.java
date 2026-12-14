@@ -1,3 +1,4 @@
+/** 주거 도보 표본 추출 기능을 제공합니다. */
 package com.housing.domain.recommendation.service;
 
 import com.housing.domain.recommendation.dto.NeighborhoodRecommendationRequest.Preference;

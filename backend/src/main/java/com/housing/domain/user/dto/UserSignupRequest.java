@@ -1,3 +1,4 @@
+/** 회원 회원가입 요청 데이터를 전달합니다. */
 package com.housing.domain.user.dto;
 
 import jakarta.validation.constraints.Email;

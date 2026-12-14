@@ -1,3 +1,4 @@
+// 생활 지역 동작을 검증합니다.
 import assert from "node:assert/strict";
 import test from "node:test";
 import {

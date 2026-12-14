@@ -1,3 +1,4 @@
+// 매물 상세 화면을 표시합니다.
 import React, { useState } from "react";
 import { FaBuilding, FaBus, FaHome, FaInfoCircle, FaMapMarkedAlt, FaMapMarkerAlt, FaRegFileAlt, FaShieldAlt, FaShoppingCart } from "react-icons/fa";
 import KakaoMap from "../components/KakaoMap";

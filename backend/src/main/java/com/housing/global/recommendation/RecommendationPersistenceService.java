@@ -1,3 +1,4 @@
+/** 추천 저장 비즈니스 로직을 처리합니다. */
 package com.housing.global.recommendation;
 
 import com.housing.domain.housingcondition.repository.HousingConditionRepository;

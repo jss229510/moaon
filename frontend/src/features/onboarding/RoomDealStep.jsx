@@ -1,3 +1,4 @@
+// 방 거래 단계 컴포넌트를 표시합니다.
 import React, { useId } from "react";
 import { DEAL_TYPES, ROOM_TYPES } from "../../utils/conditionsStore";
 import { Chip, GroupLabel, Question, StepActions, useNumberKeys } from "./fields";

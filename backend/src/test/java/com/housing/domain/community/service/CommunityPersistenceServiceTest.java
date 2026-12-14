@@ -1,3 +1,4 @@
+/** 커뮤니티 저장 서비스 동작을 검증합니다. */
 package com.housing.domain.community.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

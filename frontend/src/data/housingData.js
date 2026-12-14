@@ -1,3 +1,4 @@
+// 주거 데이터 데이터를 정의합니다.
 export const properties = [
   {
     id: "yuseong-gungdong-studio",

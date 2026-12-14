@@ -1,3 +1,4 @@
+/** 소셜 계정 데이터를 조회하고 저장합니다. */
 package com.housing.domain.social.repository;
 
 import com.housing.domain.social.entity.SocialAccountEntity;

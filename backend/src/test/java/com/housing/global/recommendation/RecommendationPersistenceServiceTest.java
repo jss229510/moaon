@@ -1,3 +1,4 @@
+/** 추천 저장 서비스 동작을 검증합니다. */
 package com.housing.global.recommendation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

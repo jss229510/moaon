@@ -1,3 +1,4 @@
+// 동의 단계 컴포넌트를 표시합니다.
 import React from "react";
 import { CONSENT_LABELS } from "../../utils/conditionsStore";
 import { Question, StepActions, buttonClass, useNumberKeys } from "./fields";

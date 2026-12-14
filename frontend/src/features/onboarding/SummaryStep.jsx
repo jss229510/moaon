@@ -1,3 +1,4 @@
+// 요약 단계 컴포넌트를 표시합니다.
 import React from "react";
 import { Question, StepActions, buttonClass } from "./fields";
 import { SKIPPED, buildConditionRows } from "./conditionRows";

@@ -1,3 +1,4 @@
+/** 회원 HTTP 요청을 처리합니다. */
 package com.housing.domain.user.controller;
 
 import com.housing.domain.user.dto.EmailVerificationRequests;

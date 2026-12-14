@@ -1,3 +1,4 @@
+/** 비교 기록 데이터를 DB 테이블에 매핑합니다. */
 package com.housing.domain.comparison.entity;
 
 import jakarta.persistence.*;

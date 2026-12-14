@@ -1,3 +1,4 @@
+// 서류 화면을 표시합니다.
 import React, { useEffect, useRef, useState } from "react";
 import { apiRequest } from "../utils/apiClient";
 import PageHeader from "../components/PageHeader";

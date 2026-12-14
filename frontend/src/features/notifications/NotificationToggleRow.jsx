@@ -1,3 +1,4 @@
+// 알림 전환 행 컴포넌트를 표시합니다.
 import React from "react";
 import { FaBell } from "react-icons/fa";
 

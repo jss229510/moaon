@@ -1,3 +1,4 @@
+/** 주거 조건 HTTP 요청을 처리합니다. */
 package com.housing.domain.housingcondition.controller;
 
 import com.housing.domain.housingcondition.dto.HousingConditionRequest;

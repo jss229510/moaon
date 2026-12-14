@@ -1,3 +1,4 @@
+/* AI 추천 화면 화면의 스타일을 정의합니다. */
 .maru-flow {
   --maru-ink: var(--color-text);
   --maru-green: var(--color-primary-strong);

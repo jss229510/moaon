@@ -1,3 +1,4 @@
+// 알림 화면을 표시합니다.
 import React, { useEffect, useMemo, useState } from "react";
 import { FaBell, FaCheckCircle, FaFileAlt, FaMapMarkerAlt, FaRegCalendarAlt } from "react-icons/fa";
 import NotificationToggleRow from "../features/notifications/NotificationToggleRow";

@@ -1,3 +1,4 @@
+/** 지역 데이터를 조회하고 저장합니다. */
 package com.housing.domain.region.repository;
 
 import com.housing.domain.region.entity.RegionEntity;

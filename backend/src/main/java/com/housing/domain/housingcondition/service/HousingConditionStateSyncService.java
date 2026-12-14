@@ -1,3 +1,4 @@
+/** 주거 조건 상태를 동기화합니다. */
 package com.housing.domain.housingcondition.service;
 
 import com.housing.domain.housingcondition.entity.ConditionRoomTypeEntity;

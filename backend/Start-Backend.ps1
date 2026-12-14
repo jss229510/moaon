@@ -1,3 +1,4 @@
+# PostgreSQL과 Spring Boot 백엔드를 실행합니다.
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 

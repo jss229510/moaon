@@ -1,3 +1,4 @@
+// 입력 항목 컴포넌트를 표시합니다.
 import React, { useEffect, useId, useRef } from "react";
 import { useStepActive } from "./OnboardingShell";
 import { formatManwon, formatNumber, parseAmount } from "./format";

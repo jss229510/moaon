@@ -1,3 +1,4 @@
+/** 문의 상태를 동기화합니다. */
 package com.housing.domain.inquiry.service;
 
 import com.housing.domain.inquiry.entity.InquiryEntity;

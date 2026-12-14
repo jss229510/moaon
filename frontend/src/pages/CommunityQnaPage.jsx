@@ -1,3 +1,4 @@
+// 커뮤니티 질문 답변 화면을 표시합니다.
 import React, { useEffect, useMemo, useState } from "react";
 import PageHeader from "../components/PageHeader";
 import { apiRequest, getServerSession } from "../utils/apiClient";

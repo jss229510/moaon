@@ -1,3 +1,4 @@
+// 기본정보 입력 화면 틀 컴포넌트를 표시합니다.
 import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 // 진행 바 + 질문 전환 컨테이너.

@@ -1,3 +1,4 @@
+// 주거지원 화면을 표시합니다.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { FiSearch, FiBookOpen, FiMapPin, FiFileText, FiBookmark, FiX, FiRefreshCw, FiSliders, FiInfo, FiHome, FiTruck, FiCreditCard, FiGrid } from "react-icons/fi";
 import PageHeader from "../components/PageHeader";

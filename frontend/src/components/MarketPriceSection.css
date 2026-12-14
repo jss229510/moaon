@@ -1,3 +1,4 @@
+/* 시세 가격 영역 화면의 스타일을 정의합니다. */
 .market-section {
   --market-green: var(--color-primary-strong);
   --market-green-soft: var(--color-surface-soft);
@@ -216,6 +217,7 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: 6px 14px;
+  margin-bottom: 3px;
 }
 
 .market-heading h2 { margin-bottom: 0 !important; }
@@ -246,16 +248,37 @@
 }
 
 /* 시세 카드: 자동으로 오른쪽에서 왼쪽으로 한 장씩 넘어간다 */
+.market-slider-shell.is-paused {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) 36px;
+  align-items: center;
+  gap: 8px;
+}
+
+.market-slide-arrow {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--market-line);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--market-green);
+  font-size: 27px;
+  line-height: 1;
+}
+
+.market-slide-arrow:disabled { opacity: .4; cursor: default; }
+.market-slide-arrow:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+
 .market-card-viewport {
   margin-top: 14px;
   padding: 2px 2px 10px;
   overflow: hidden;
 }
 
-.market-card-viewport.is-paused {
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-}
+.market-card-viewport.is-paused { overflow: hidden; }
 
 .market-card-list {
   display: grid;
