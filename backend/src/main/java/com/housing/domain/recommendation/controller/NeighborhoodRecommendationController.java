@@ -34,6 +34,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
@@ -61,6 +62,11 @@ public class NeighborhoodRecommendationController {
     @GetMapping("/candidates")
     public CandidateCatalog candidates() {
         return recommendationService.candidateCatalog();
+    }
+
+    @GetMapping("/areas")
+    public Map<String, String> searchAreas(@RequestParam(name = "provinceCode", required = false) String provinceCode) {
+        return provinceCode == null ? recommendationService.searchProvinces() : recommendationService.searchDistricts(provinceCode);
     }
 
     @PostMapping

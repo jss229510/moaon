@@ -31,6 +31,13 @@ final class CentumCandidateCatalog {
     record Point(BigDecimal latitude, BigDecimal longitude) {
     }
 
-    record Neighborhood(String regionCode, String name, Point origin) {
+    record Neighborhood(String regionCode, String name, Point origin, String district, String province) {
+        Neighborhood(String regionCode, String name, Point origin) {
+            this(regionCode, name, origin, null, null);
+        }
+
+        String displayName() {
+            return district == null ? name : province + " " + district + " " + name;
+        }
     }
 }

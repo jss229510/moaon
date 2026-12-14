@@ -8,7 +8,9 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.io.InputStream;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -16,15 +18,21 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
+import java.util.zip.GZIPInputStream;
 import java.util.stream.Collectors;
 
-/** Matches the national stop coordinates to station IDs published by Busan BIMS. */
+/** Searches national stop coordinates and uses Busan BIMS for supported route-number filters. */
 @Component
 final class BusanBusStopClient {
     private static final Logger LOGGER = LoggerFactory.getLogger(BusanBusStopClient.class);
@@ -37,11 +45,15 @@ final class BusanBusStopClient {
     private static final int EARTH_RADIUS_METERS = 6_371_000;
 
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
+    private static final int NATIONAL_RADIUS_METERS = 3000;
+    private static final double GRID_DEGREES = 0.05;
+    private final Map<GridCell, List<BusStop>> nationalStops;
     private final List<BusStop> stops;
     private final int coverageRadiusMeters;
 
     BusanBusStopClient(ObjectMapper mapper) {
         try (InputStream input = getClass().getResourceAsStream("/busan-bus-stops.json")) {
+            nationalStops = loadNationalStops();
             if (input == null) throw new IOException("Bus stop catalog missing");
             JsonNode catalog = mapper.readTree(input);
             coverageRadiusMeters = catalog.required("coverageRadiusMeters").asInt();
@@ -78,14 +90,54 @@ final class BusanBusStopClient {
 
     List<Facility> findNearby(Point origin, String routeNumber, Set<String> routeStopIds) {
         if (routeNumber != null && routeStopIds.isEmpty()) return List.of();
-        return stops.stream()
-                .filter(stop -> routeNumber == null || routeStopIds.contains(stop.id()))
+        Stream<BusStop> nearby = routeNumber == null ? nationalCandidates(origin)
+                : stops.stream().filter(stop -> routeStopIds.contains(stop.id()));
+        int radius = routeNumber == null ? NATIONAL_RADIUS_METERS : coverageRadiusMeters;
+        return nearby
                 .map(stop -> new Facility(stop.name() + (routeNumber == null ? "" : " · " + routeNumber + "번"),
                         stop.position(), distanceMeters(origin, stop.position())))
-                .filter(stop -> stop.straightLineMeters() <= coverageRadiusMeters)
+                .filter(stop -> stop.straightLineMeters() <= radius)
                 .sorted(Comparator.comparingInt(Facility::straightLineMeters).thenComparing(Facility::name))
                 .limit(MAX_CANDIDATES)
                 .toList();
+    }
+
+    private Map<GridCell, List<BusStop>> loadNationalStops() throws IOException {
+        InputStream resource = getClass().getResourceAsStream("/national-bus-stops.tsv.gz");
+        if (resource == null) throw new IOException("National bus stop catalog missing");
+        Map<GridCell, List<BusStop>> indexed = new HashMap<>();
+        try (resource; var reader = new BufferedReader(new InputStreamReader(new GZIPInputStream(resource), StandardCharsets.UTF_8))) {
+            for (String line; (line = reader.readLine()) != null;) {
+                if (line.startsWith("#")) continue;
+                String[] fields = line.split("\t", 3);
+                if (fields.length != 3 || fields[2].isBlank()) throw new IOException("Invalid national bus stop entry");
+                var point = new Point(new BigDecimal(fields[0]), new BigDecimal(fields[1]));
+                indexed.computeIfAbsent(GridCell.of(point), key -> new ArrayList<>())
+                        .add(new BusStop(null, fields[2], point));
+            }
+        }
+        if (indexed.isEmpty()) throw new IOException("National bus stop catalog is empty");
+        indexed.replaceAll((key, entries) -> List.copyOf(entries));
+        return Map.copyOf(indexed);
+    }
+
+    private Stream<BusStop> nationalCandidates(Point origin) {
+        GridCell center = GridCell.of(origin);
+        List<BusStop> nearby = new ArrayList<>();
+        // A 3 km search fits within the current and adjacent 0.05 degree cells in Korea.
+        for (int y = -1; y <= 1; y++) {
+            for (int x = -1; x <= 1; x++) {
+                nearby.addAll(nationalStops.getOrDefault(new GridCell(center.y() + y, center.x() + x), List.of()));
+            }
+        }
+        return nearby.stream();
+    }
+
+    private record GridCell(int y, int x) {
+        static GridCell of(Point point) {
+            return new GridCell((int) Math.floor(point.latitude().doubleValue() / GRID_DEGREES),
+                    (int) Math.floor(point.longitude().doubleValue() / GRID_DEGREES));
+        }
     }
 
     private String loadPage(String path) throws IOException, InterruptedException {

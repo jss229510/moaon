@@ -30,8 +30,20 @@ public record NeighborhoodRecommendationResponse(
             List<ConditionCheck> conditionChecks, List<ScoreReason> scoreReasons,
             List<FacilityEvidence> facilities,
             // Null means the reference metric is unverified for this candidate.
-            MajorRoadProximity majorRoadProximity
+            MajorRoadProximity majorRoadProximity,
+            // 밤길 확인용 방범 시설 참고값입니다. 순위 점수에는 쓰지 않습니다.
+            NightWalkReference nightWalk
     ) {
+        public Candidate(String regionCode, String name, BigDecimal latitude, BigDecimal longitude,
+                         CandidateStatus status, Integer rank, Integer totalScore,
+                         Integer referenceRank, Integer referenceScore,
+                         CommuteSummary commute, HousingEstimate housing,
+                         List<ConditionCheck> conditionChecks, List<ScoreReason> scoreReasons,
+                         List<FacilityEvidence> facilities, MajorRoadProximity majorRoadProximity) {
+            this(regionCode, name, latitude, longitude, status, rank, totalScore, referenceRank, referenceScore,
+                    commute, housing, conditionChecks, scoreReasons, facilities, majorRoadProximity, null);
+        }
+
         public Candidate(String regionCode, String name, BigDecimal latitude, BigDecimal longitude,
                          CandidateStatus status, Integer rank, Integer totalScore,
                          Integer referenceRank, Integer referenceScore,
@@ -73,6 +85,15 @@ public record NeighborhoodRecommendationResponse(
                     .movePointRight(2)
                     .divide(BigDecimal.valueOf(totalResidentialBuildings), 2, RoundingMode.HALF_UP);
         }
+    }
+
+    /**
+     * 밤길 확인용 방범 시설 참고값입니다. 생활환경 선호와 별개라 순위 점수에는 쓰지 않습니다.
+     * 동네 대표 지점 반경 radiusMeters 안의 위치 수이고, 주변 1km 안에 해당 자료가 없으면 null입니다.
+     */
+    public record NightWalkReference(int radiusMeters, Integer securityLightLocations,
+                                     Integer crimePreventionCctvSites, Integer multiPurposeCctvSites,
+                                     String securityLightSource, String cctvSource) {
     }
 
     /** A verified place can be displayed even when its walking route is unavailable. */

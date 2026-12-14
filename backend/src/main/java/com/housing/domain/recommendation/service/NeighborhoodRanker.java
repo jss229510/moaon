@@ -75,7 +75,7 @@ final class NeighborhoodRanker {
                 .toList();
         List<Preference> comparablePreferences = scoringPreferences.stream()
                 .filter(preference -> candidates.stream().allMatch(
-                        candidate -> isComparable(candidate.coverage().get(preference))))
+                        candidate -> candidate.areaScores().containsKey(preference) || isComparable(candidate.coverage().get(preference))))
                 .toList();
         List<String> excludedCriteria = scoringPreferences.stream()
                 .filter(preference -> !comparablePreferences.contains(preference))
@@ -103,10 +103,16 @@ final class NeighborhoodRanker {
             double weightedWalkSeconds = 0;
             double walkedWeight = 0;
             for (Preference preference : comparablePreferences) {
-                Coverage coverage = candidate.coverage().get(preference);
-                double score = 100.0 * coverage.fulfilledWeight() / coverage.measuredWeight();
                 int orderIndex = comparableOrder.indexOf(preference);
                 double weight = orderIndex < 0 ? unrankedWeight : criteriaCount - orderIndex;
+                AreaScore areaScore = candidate.areaScores().get(preference);
+                if (areaScore != null) {
+                    weightedScore += areaScore.value() * weight;
+                    reasons.add(new ScoreReason(preference.name(), (int) Math.round(areaScore.value()), areaScore.explanation()));
+                    continue;
+                }
+                Coverage coverage = candidate.coverage().get(preference);
+                double score = 100.0 * coverage.fulfilledWeight() / coverage.measuredWeight();
                 weightedScore += score * weight;
                 if (coverage.fulfilledWeight() > 0) {
                     weightedWalkSeconds += (double) coverage.fulfilledWeightedSeconds() / coverage.fulfilledWeight() * weight;
@@ -166,8 +172,15 @@ final class NeighborhoodRanker {
     record Coverage(int total, int measured, int fulfilled, int measuredWeight, int fulfilledWeight,
                     long fulfilledWeightedSeconds, int targetMinutes) {}
 
+    record AreaScore(double value, String explanation) {}
+
     record RankingCandidate(String regionCode, CandidateStatus status, Integer commuteMinutes,
-                            Map<Preference, Coverage> coverage) {}
+                            Map<Preference, Coverage> coverage, Map<Preference, AreaScore> areaScores) {
+        RankingCandidate(String regionCode, CandidateStatus status, Integer commuteMinutes,
+                         Map<Preference, Coverage> coverage) {
+            this(regionCode, status, commuteMinutes, coverage, Map.of());
+        }
+    }
 
     record Ranking(RankedGroup confirmed, RankedGroup reference) {
     }

@@ -14,7 +14,7 @@ import NotificationsPage from "./pages/NotificationsPage";
 import MovingJourneyPage from "./pages/MovingJourneyPage";
 import { createDemoPlan, demoScenario } from "./pages/MovingJourneyDemo";
 import { listingToHome } from "./features/journey/listingToHome";
-import { areaLocation, getMaruListings, pickRecommendedListings, RECOMMEND_COUNT } from "./features/journey/recommendListings";
+import { areaLocation, getMaruListings, pickRecommendedListings, rankMaruListings, RECOMMEND_COUNT } from "./features/journey/recommendListings";
 import { lifestyleFromFacilities, lifestyleTypes, preferencesKey } from "./features/journey/lifestylePreferences";
 import { loadListings } from "./utils/loadListings";
 import { FACILITY_TYPES, fetchNearbyFacilities } from "./utils/nearbyFacilities";
@@ -256,8 +256,11 @@ function App() {
       let picks = chosen;
       if (!picks) {
         if (area.maruSearch) {
-          picks = getMaruListings(location, area.maruSearch)
-            .slice(0, RECOMMEND_COUNT).map(listing => ({ listing, note: "조건에 맞는 샘플 매물" }));
+          // 매물 찾기 화면과 같은 순위(생활환경 점수 → 월 지출)로 상위 매물을 담는다.
+          picks = rankMaruListings(getMaruListings(location, area.maruSearch), area.maruSearch)
+            .slice(0, RECOMMEND_COUNT).map(listing => ({ listing, note: listing.rankedBy === "lifestyle"
+              ? "마루 추천 · 조건에 맞는 샘플 매물 중 생활환경 " + listing.maruRank + "위"
+              : "마루 추천 · 조건에 맞는 샘플 매물 중 월 지출이 낮은 곳" }));
         } else {
           picks = pickRecommendedListings(await loadListings(location), area.criteria);
         }
@@ -301,6 +304,8 @@ function App() {
     const homes = journeyPlan.regions[region]?.homes ?? [];
     navigate("property-map-search", {
       mapSearchRegion: region, mapCompareRegions: [],
+      // 마루에서 저장한 동네면 마루 조건(임대·예산·방 구조 등)에 맞는 샘플 매물로 보여준다.
+      ...(area.maruSearch && { maruListingSearch: area.maruSearch }),
       journeyImport: { region, regionLabel: region, slots: MAX_JOURNEY_HOMES - homes.length },
     });
     window.scrollTo(0, 0);

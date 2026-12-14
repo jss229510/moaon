@@ -1,0 +1,41 @@
+{
+  "radiusMeters": 300,
+  "sampleSizePerNeighborhood": 10,
+  "vegetation": {
+    "source": "ESA WorldCover 2021 v200",
+    "attribution": "© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
+    "tile": "N33E129",
+    "greenClasses": [
+      10,
+      20,
+      30
+    ],
+    "denominator": "Valid land pixels excluding permanent water",
+    "sourceUrl": "https://esa-worldcover.org/en/data-access"
+  },
+  "pubs": {
+    "source": "SEMAS Store and Commercial District Information",
+    "referenceMonth": "2026-09",
+    "industryCodes": [
+      "I21101",
+      "I21102",
+      "I21103",
+      "I21104"
+    ],
+    "sourceUrl": "https://www.data.go.kr/data/15083033/fileData.do"
+  },
+  "candidates": {
+    "2635010500": {
+      "greenPercent": 33.406,
+      "pubsPerResidentialPoint": 5.6926
+    },
+    "2635010400": {
+      "greenPercent": 9.3767,
+      "pubsPerResidentialPoint": 12.5953
+    },
+    "2650010400": {
+      "greenPercent": 6.8952,
+      "pubsPerResidentialPoint": 17.7092
+    }
+  }
+}

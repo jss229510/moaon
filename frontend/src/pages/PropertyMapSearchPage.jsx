@@ -11,7 +11,7 @@ import { FACILITY_TYPES, LIFESTYLE_FACILITY_TYPES, SEARCH_RADIUS, fetchNearbyFac
 import { recordRecentRegion, recordRegionComparison } from "../utils/recentRegionsStore";
 import { loadListings } from "../utils/loadListings";
 import { listingToHome } from "../features/journey/listingToHome";
-import { getMaruListings } from "../features/journey/recommendListings";
+import { getMaruListings, rankMaruListings } from "../features/journey/recommendListings";
 import { distinctTitles } from "../features/journey/distinctTitles";
 import "./PropertyMapSearchPage.css";
 
@@ -135,6 +135,9 @@ function JourneyImportBar({ journeyImport, selected, facilitiesById, onImport, o
   );
 }
 
+const MAX_DEPOSIT_FILTER = 30000;
+const MAX_RENT_FILTER = 100;
+
 function getMaruLocation(query, search) {
   const area = cities.find(city => city.name === search?.city)?.areas.find(([name]) => name === search.neighborhood);
   if (!search) return null;
@@ -182,7 +185,8 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
       return undefined;
     }
     if (location.maruSearch) {
-      setListings(distinctTitles(getMaruListings(location, location.maruSearch)));
+      // 마루 조건 샘플 매물을 만들고, 마루 분석 때 찾은 시설 핀 기준 생활환경 점수로 순위를 매긴다.
+      setListings(distinctTitles(rankMaruListings(getMaruListings(location, location.maruSearch), location.maruSearch)));
       return undefined;
     }
     let cancelled = false;
@@ -329,8 +333,9 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
     return (appliedFilters.lease === "전체" || lease === appliedFilters.lease)
       && (appliedFilters.roomType === "전체" || roomType === appliedFilters.roomType || matchesOfficetel
         || (appliedFilters.roomType === "원룸·투룸" && ["원룸", "투룸"].includes(roomType)))
-      && item.deposit <= appliedFilters.maxDeposit
-      && item.rent <= appliedFilters.maxRent
+      // 슬라이더를 끝까지 두면(보증금 3억·월세 100만) 상한 없음으로 본다. 마루 예산이 이보다 큰 매물도 숨기지 않기 위함.
+      && (appliedFilters.maxDeposit >= MAX_DEPOSIT_FILTER || item.deposit <= appliedFilters.maxDeposit)
+      && (appliedFilters.maxRent >= MAX_RENT_FILTER || item.rent <= appliedFilters.maxRent)
       && (!location || distanceMeters(location, item) <= appliedFilters.radius);
   };
   const visibleListings = listings.filter(item => matchesFilters(item, appliedFilters, location));
@@ -551,6 +556,9 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
                 .filter(value => value && value !== noPreference).join(" · ")}</b>
             </div>
             <p>선택한 동네와 예산 범위로 만든 샘플이에요. 매물을 고르면 지도에서 예시 위치를 볼 수 있어요.</p>
+            <p className="maru-listing-rank-note">{listings[0]?.rankedBy === "lifestyle"
+              ? "샘플 매물 기준 예시 순위 · 마루 분석에서 찾은 생활시설까지 직선거리로 추정한 도보 시간으로 점수를 매기고, 같으면 월 지출이 낮은 순이에요."
+              : "생활환경 시설 정보가 없어 월 지출이 낮은 순으로 보여줘요."}</p>
             {maruSearch.monthlyCostLimitWon != null && <p>
               {maruSearch.lease === "전세" ? "월 관리비" : "관리비 포함 월 지출"} 상한 {maruSearch.monthlyCostLimitWon.toLocaleString("ko-KR")}원
             </p>}
@@ -558,7 +566,14 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
               <li key={item.id}>
                 <button type="button" className="selected-facility-toggle" aria-pressed={selectedIds.includes(item.id)}
                   onClick={() => toggleListing(item, { focus: true })}>
-                  <span><b>{item.title}</b><small>{listingPriceText(item)} · 관리비 {formatManwon(item.maintenance)} · {item.area}㎡</small></span>
+                  <span>
+                    <b>{item.maruRank != null && <i className="maru-listing-rank">{item.maruRank}위</i>}{item.title}</b>
+                    <small>{listingPriceText(item)} · 관리비 {formatManwon(item.maintenance)} · {item.area}㎡ · {item.floor}층</small>
+                    {item.lifestyleScore != null && <small className="maru-listing-reasons">
+                      생활 {item.lifestyleScore}점 · {item.lifestyleReasons.map(reason =>
+                        reason.label + " " + reason.minutes + "분" + (reason.minutes <= reason.target ? "" : "(목표 " + reason.target + "분)")).join(" · ")}
+                    </small>}
+                  </span>
                 </button>
               </li>
             ))}</ul> : <p>이 조건에 맞는 샘플 매물이 없어요. 뒤로 가서 예산이나 주택 조건을 조정해 보세요.</p>}

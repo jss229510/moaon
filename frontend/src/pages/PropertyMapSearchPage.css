@@ -1299,3 +1299,12 @@
 .map-selection-compare:disabled { background: #d7dff1; cursor: default; }
 @media (max-width: 1100px) { .map-search-steps { display: none; } .map-selection-bar { grid-template-columns: 1fr auto; } .map-selection-compare { grid-column: 2; } }
 @media (max-width: 800px) { .map-search-layout { grid-template-columns: 1fr; height: auto; } .map-search-panel { order: 1; } .map-search-map { order: 0; height: 480px; } .map-selection-bar { grid-template-columns: 1fr; margin: 18px 0 38px; } .map-selection-compare { grid-column: auto; } .map-selection-slots { justify-content: space-between; } .map-selection-slot { flex: 1; } }
+
+/* 마루 매물 찾기: 샘플 매물 생활환경 순위 */
+.maru-listing-rank-note { font-size: 12px; color: var(--color-text-muted, #64748b); }
+.maru-listing-rank {
+  display: inline-block; margin-right: 6px; padding: 1px 7px; border-radius: 999px;
+  background: var(--color-primary, #1d4ed8); color: #fff; font-size: 11px; font-style: normal; font-weight: 800;
+  vertical-align: 1px;
+}
+.selected-facility-toggle small.maru-listing-reasons { display: block; margin-top: 2px; color: #1f7a4d; font-weight: 600; }

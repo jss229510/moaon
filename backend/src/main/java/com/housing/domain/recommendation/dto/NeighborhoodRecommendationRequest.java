@@ -82,6 +82,8 @@ public record NeighborhoodRecommendationRequest(
                         preference != null && preferences.contains(preference)
                                 && preference != Preference.RUNNING_ROUTE
                                 && preference != Preference.QUIET_AT_NIGHT
+                                && preference != Preference.AWAY_FROM_MAJOR_ROADS
+                                && preference != Preference.GREEN_SURROUNDINGS
                                 && preference != Preference.NIGHT_WALK
                                 && preference != Preference.AIR_QUALITY));
     }
@@ -109,8 +111,16 @@ public record NeighborhoodRecommendationRequest(
             @Positive Integer maxCommuteMinutes,
             @Positive Integer maxStraightLineDistanceMeters,
             // 출근 도착 시각은 선택 입력입니다.
-            LocalTime arriveBy
+            LocalTime arriveBy,
+            @Pattern(regexp = "ALL|[0-9]{2}|[0-9]{5}|[0-9]{10}") String searchAreaCode
     ) {
+        public CommuteConditions(String workplaceName, BigDecimal workplaceLatitude, BigDecimal workplaceLongitude,
+                                 TransportMode mode, Integer maxCommuteMinutes, Integer maxStraightLineDistanceMeters,
+                                 LocalTime arriveBy) {
+            this(workplaceName, workplaceLatitude, workplaceLongitude, mode, maxCommuteMinutes,
+                    maxStraightLineDistanceMeters, arriveBy, null);
+        }
+
         // 두 상한 중 하나 이상을 받아야 후보 범위를 좁힐 수 있습니다.
         @AssertTrue(message = "통근시간 또는 직선거리 상한을 입력해 주세요.")
         public boolean isCommuteLimitPresent() {
@@ -194,7 +204,7 @@ public record NeighborhoodRecommendationRequest(
     public enum Preference {
         STATION_ACCESS, CONVENIENCE_STORE, HOUSEHOLD_GOODS_STORE,
         GROCERY_STORE, LAUNDROMAT, CLINIC, PHARMACY,
-        PARK, RUNNING_ROUTE, GYM, QUIET_AT_NIGHT,
+        PARK, RUNNING_ROUTE, GYM, QUIET_AT_NIGHT, AWAY_FROM_MAJOR_ROADS, GREEN_SURROUNDINGS,
         NIGHT_WALK, AIR_QUALITY, LIBRARY, CULTURAL_FACILITY, CAFE, RESTAURANT, BUS_STOP
     }
 }

@@ -6,6 +6,7 @@ import com.housing.domain.recommendation.service.CentumCandidateCatalog.Point;
 import com.housing.domain.recommendation.service.KakaoFacilityClient.Facility;
 import com.housing.domain.recommendation.service.KakaoWalkingClient.WalkingRoute;
 import com.housing.domain.recommendation.service.RouteQuotaCooldown.QuotaExceededException;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -14,15 +15,19 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.time.Duration;
+import java.time.Instant;
 
 /** Measures residential access for one preference within a single analysis. */
 @Component
 final class ResidentialWalkingSampler {
     static final int MAX_ROUTE_CALLS = 150;
+    private static final Duration WALK_REUSE_DURATION = Duration.ofMinutes(15);
+    private static final int MAX_CACHED_WALKS = 1024;
     private static final Set<Preference> WALKABLE = Set.of(
             Preference.STATION_ACCESS, Preference.BUS_STOP, Preference.CONVENIENCE_STORE,
             Preference.HOUSEHOLD_GOODS_STORE, Preference.GROCERY_STORE, Preference.LAUNDROMAT,
@@ -33,9 +38,18 @@ final class ResidentialWalkingSampler {
     private final KakaoWalkingClient walking;
     private final BusanBusStopClient busStops;
     private final Map<String, Samples> catalog;
+    private final RegionalResidentialSamples regionalSamples;
+    private final Map<WalkKey, CachedWalk> recentWalks = new LinkedHashMap<>(16, 0.75f, true);
 
     ResidentialWalkingSampler(KakaoFacilityClient facilities, KakaoWalkingClient walking, BusanBusStopClient busStops,
                               ObjectMapper mapper) throws IOException {
+        this(facilities, walking, busStops, mapper, null);
+    }
+
+    @Autowired
+    ResidentialWalkingSampler(KakaoFacilityClient facilities, KakaoWalkingClient walking, BusanBusStopClient busStops,
+                              ObjectMapper mapper, RegionalResidentialSamples regionalSamples) throws IOException {
+        this.regionalSamples = regionalSamples;
         this.facilities = facilities;
         this.walking = walking;
         this.busStops = busStops;
@@ -55,6 +69,15 @@ final class ResidentialWalkingSampler {
         }
     }
 
+    boolean hasSamples(String regionCode) {
+        return catalog.containsKey(regionCode);
+    }
+
+    Map<String, List<Sample>> prepareRegionalSamples(List<String> regionCodes) throws InterruptedException {
+        if (regionalSamples == null) return Map.of();
+        return regionalSamples.loadAvailable(regionCodes.stream().filter(code -> !catalog.containsKey(code)).toList());
+    }
+
     boolean supports(Preference preference, PreferenceContext context) {
         return WALKABLE.contains(preference) && (context == null || switch (context) {
             case CONVENIENCE_STORE_ON_COMMUTE, PHARMACY_ON_COMMUTE, PHARMACY_OPEN_WEEKENDS,
@@ -66,9 +89,16 @@ final class ResidentialWalkingSampler {
     List<Observation> measure(List<String> regionCodes, int sampleSize, Preference preference,
                               PreferenceContext context, String busRouteNumber, Set<String> routeStopIds,
                               QueryBudget budget) throws InterruptedException {
+        return measure(regionCodes, sampleSize, preference, context, busRouteNumber, routeStopIds, budget, Map.of());
+    }
+
+    List<Observation> measure(List<String> regionCodes, int sampleSize, Preference preference,
+                              PreferenceContext context, String busRouteNumber, Set<String> routeStopIds,
+                              QueryBudget budget, Map<String, List<Sample>> regional) throws InterruptedException {
         if ((sampleSize != 10 && sampleSize != 20) || !supports(preference, context)
                 || Set.copyOf(regionCodes).size() != regionCodes.size()
-                || !catalog.keySet().containsAll(regionCodes)) {
+                || regionCodes.stream().anyMatch(code -> !catalog.containsKey(code)
+                        && (!regional.containsKey(code) || regional.get(code).size() != sampleSize))) {
             throw new IllegalArgumentException("Unsupported residential walking sample");
         }
 
@@ -77,18 +107,25 @@ final class ResidentialWalkingSampler {
             for (String regionCode : regionCodes) {
                 if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
                 Samples samples = catalog.get(regionCode);
-                Sample sample = (sampleSize == 10 ? samples.baseline() : samples.expanded()).get(index);
-                Observation result;
+                Sample sample = (samples == null ? regional.get(regionCode)
+                        : sampleSize == 10 ? samples.baseline() : samples.expanded()).get(index);
+                WalkKey key = new WalkKey(regionCode, sample, preference, context, busRouteNumber);
+                Observation result = busRouteNumber != null && routeStopIds.isEmpty() ? null : reusableWalk(key);
+                if (result != null) {
+                    results.add(result);
+                    continue;
+                }
                 if (budget.quotaReached) {
                     result = missing(regionCode, sample, Status.QUOTA_EXCEEDED);
                 } else if (!budget.canQuery()) {
                     result = missing(regionCode, sample, Status.BUDGET_EXHAUSTED);
-                } else if (busRouteNumber != null && routeStopIds.isEmpty()) {
+                } else if (busRouteNumber != null && (routeStopIds.isEmpty() || !regionCode.startsWith("26"))) {
                     result = missing(regionCode, sample, Status.UNAVAILABLE);
                 } else {
                     try {
                         result = measurePoint(regionCode, sample, preference, context, busRouteNumber,
                                 routeStopIds, budget);
+                        if (result.status() == Status.AVAILABLE) rememberWalk(key, result);
                     } catch (QuotaExceededException limit) {
                         budget.quotaReached = true;
                         result = missing(regionCode, sample, Status.QUOTA_EXCEEDED);
@@ -117,6 +154,19 @@ final class ResidentialWalkingSampler {
         WalkingRoute route = walking.findRoute(sample.position(), facility.position()).orElse(null);
         return route == null ? missing(region, sample, Status.NO_ROUTE)
                 : new Observation(region, sample, Status.AVAILABLE, facility, route);
+    }
+
+    private synchronized Observation reusableWalk(WalkKey key) {
+        CachedWalk cached = recentWalks.get(key);
+        if (cached == null) return null;
+        if (cached.expiresAt().isAfter(Instant.now())) return cached.observation();
+        recentWalks.remove(key);
+        return null;
+    }
+
+    private synchronized void rememberWalk(WalkKey key, Observation observation) {
+        recentWalks.put(key, new CachedWalk(observation, Instant.now().plus(WALK_REUSE_DURATION)));
+        if (recentWalks.size() > MAX_CACHED_WALKS) recentWalks.remove(recentWalks.keySet().iterator().next());
     }
 
     static final class QueryBudget {
@@ -152,5 +202,8 @@ final class ResidentialWalkingSampler {
     record Observation(String regionCode, Sample sample, Status status, Facility facility, WalkingRoute route) {}
     record Sample(String id, Point position, int representedBuildings) {}
     private record Samples(List<Sample> baseline, List<Sample> expanded) {}
+    private record WalkKey(String regionCode, Sample sample, Preference preference,
+                           PreferenceContext context, String busRouteNumber) {}
+    private record CachedWalk(Observation observation, Instant expiresAt) {}
 }
 

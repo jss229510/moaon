@@ -47,3 +47,69 @@ test("저장한 동네 좌표를 쓰고, 없으면 마루 동네 데이터에서
   assert.ok(Math.abs(found.lat - 35.8532) < 1e-6);
   assert.equal(areaLocation({ city: "없는도시", name: "없는동" }), null);
 });
+
+test("마루 매물 찾기 샘플은 임대·건물·방·예산·보증금·월 지출 상한을 모두 지킨다", async () => {
+  const { getMaruListings, MARU_LISTING_COUNT } = await import("./recommendListings.js");
+  const location = { lat: 35.1638, lng: 129.146, address: "부산 우동", query: "부산 우동", placeName: "우동" };
+  const cases = [];
+  for (const building of ["상관없음", "아파트", "빌라", "오피스텔", "단독·다가구"])
+    for (const room of ["상관없음", "원룸", "1.5룸", "투룸"]) {
+      cases.push({ lease: "월세", building, room, budgetManwon: 55, depositManwon: 700, monthlyCostLimitWon: 620000 });
+      cases.push({ lease: "월세", building, room, budgetManwon: 70, depositManwon: null, monthlyCostLimitWon: null });
+      cases.push({ lease: "전세", building, room, budgetManwon: 18000, depositManwon: null, monthlyCostLimitWon: 120000 });
+    }
+  for (const criteria of cases) {
+    const items = getMaruListings(location, { city: "부산", neighborhood: "우동", ...criteria });
+    assert.equal(items.length, MARU_LISTING_COUNT);
+    for (const item of items) {
+      assert.equal(item.lease, criteria.lease);
+      if (criteria.building !== "상관없음") assert.equal(item.buildingType, criteria.building);
+      if (criteria.room !== "상관없음") assert.equal(item.roomType, criteria.room);
+      if (criteria.lease === "전세") {
+        assert.equal(item.rent, 0);
+        assert.ok(item.deposit <= criteria.budgetManwon);
+      } else {
+        assert.ok(item.rent >= 1 && item.rent <= criteria.budgetManwon);
+        if (criteria.depositManwon != null) assert.ok(item.deposit <= criteria.depositManwon);
+      }
+      if (criteria.monthlyCostLimitWon != null) assert.ok((item.rent + item.maintenance) * 10_000 <= criteria.monthlyCostLimitWon);
+      assert.ok(!item.options.includes("역세권")); // 역까지 거리는 지하철역 검색 결과로만 보여준다
+    }
+    // 같은 조건이면 항상 같은 매물(시드 고정)
+    assert.deepEqual(getMaruListings(location, { city: "부산", neighborhood: "우동", ...criteria }), items);
+  }
+});
+
+test("월 지출 상한이 너무 낮거나 예산이 없으면 만들지 않는다", async () => {
+  const { getMaruListings } = await import("./recommendListings.js");
+  const location = { lat: 35.1638, lng: 129.146, address: "부산 우동", query: "부산 우동", placeName: "우동" };
+  assert.deepEqual(getMaruListings(location, { lease: "월세", budgetManwon: 50, monthlyCostLimitWon: 10000 }), []);
+  assert.deepEqual(getMaruListings(location, { lease: "월세", budgetManwon: null }), []);
+});
+
+test("샘플 매물을 생활환경 점수로 순위화하고, 동점이면 월 지출·보증금 순으로 정한다", async () => {
+  const { rankMaruListings, lifestyleItemScore } = await import("./recommendListings.js");
+  assert.equal(lifestyleItemScore(5, 5), 100);
+  assert.equal(lifestyleItemScore(10, 5), 50); // 5분 목표 → 15분에서 0점
+  assert.equal(lifestyleItemScore(15, 5), 0);
+  assert.equal(lifestyleItemScore(15, 10), 50); // 10분 목표 → 20분에서 0점
+  const facilities = [
+    { preference: "CONVENIENCE_STORE", name: "편의점", latitude: 35.1600, longitude: 129.1400 },
+    { preference: "PARK", name: "공원", latitude: 35.1700, longitude: 129.1500 },
+  ];
+  const at = (lat, lng, extra) => ({ id: String(lat) + lng, lat, lng, rent: 50, maintenance: 8, deposit: 500, ...extra });
+  const nearStore = at(35.1601, 129.1401);  // 편의점 바로 앞, 공원과는 멂
+  const nearPark = at(35.1699, 129.1499);   // 공원 바로 앞, 편의점과는 멂
+  const ranked = rankMaruListings([nearPark, nearStore], {
+    preferences: [{ key: "CONVENIENCE_STORE", label: "편의점" }, { key: "PARK", label: "공원·산책" }, { key: "NIGHT_WALK", label: "밤길" }],
+    facilities, walkTargets: { CONVENIENCE_STORE: 5, PARK: 10 },
+  });
+  assert.deepEqual(ranked.map(item => item.id), [nearStore.id, nearPark.id]); // 1순위 편의점이 가중치가 더 크다
+  assert.deepEqual(ranked[0].lifestyleReasons.map(reason => reason.key), ["CONVENIENCE_STORE", "PARK"]); // 시설 핀이 없는 밤길은 제외
+  assert.equal(ranked[0].maruRank, 1);
+  const tie = rankMaruListings([at(35.1601, 129.1401, { id: "비쌈", rent: 60 }), at(35.1601, 129.1401, { id: "쌈", rent: 40 })],
+    { preferences: [{ key: "CONVENIENCE_STORE", label: "편의점" }], facilities, walkTargets: {} });
+  assert.deepEqual(tie.map(item => item.id), ["쌈", "비쌈"]);
+  const none = rankMaruListings([at(1, 1, { id: "a", rent: 70 }), at(1, 1, { id: "b", rent: 30 })], {});
+  assert.deepEqual(none.map(item => [item.id, item.rankedBy, item.lifestyleScore]), [["b", "cost", null], ["a", "cost", null]]);
+});

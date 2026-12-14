@@ -78,7 +78,7 @@ final class NeighborhoodCommuteEvaluator {
         return new Evaluation(distanceMeters, status, List.copyOf(checks));
     }
 
-    private static int straightLineDistanceMeters(Point origin, CommuteConditions conditions) {
+    static int straightLineDistanceMeters(Point origin, CommuteConditions conditions) {
         double originLatitude = Math.toRadians(origin.latitude().doubleValue());
         double workplaceLatitude = Math.toRadians(conditions.workplaceLatitude().doubleValue());
         double deltaLongitude = Math.toRadians(

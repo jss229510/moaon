@@ -44,6 +44,117 @@ class NeighborhoodRecommendationRoutingTest {
     }
 
     @Test
+    void listsDistrictsOnlyWithinTheRequestedProvince() {
+        assertEquals("나주시", service.searchDistricts("12").get("12170"));
+        assertEquals("해운대구", service.searchDistricts("26").get("26350"));
+        assertFalse(service.searchDistricts("26").containsKey("12170"));
+        assertTrue(service.searchDistricts("99").isEmpty());
+    }
+
+    @Test
+    void nationwideAndDistrictSearchLimitRoutesAndKeepWorkplacesSeparateInCache() throws Exception {
+        when(driving.findMinutes(any(), any())).thenReturn(java.util.OptionalInt.of(15));
+        var analysisId = UUID.randomUUID();
+        var lat = new java.math.BigDecimal("35.0212384");
+        var lng = new java.math.BigDecimal("126.7903275");
+        var destination = new CentumCandidateCatalog.Point(lat, lng);
+        var commute = new CommuteConditions("Naju", lat, lng, TransportMode.CAR, 30, null, null, "ALL");
+        var nationwide = new NeighborhoodRecommendationRequest(Stage.COMMUTE, commute, null, Set.of(), List.of(), Map.of(), analysisId);
+        var initial = service.recommend(nationwide);
+        assertEquals(5, initial.candidates().size());
+        assertEquals("1217013400", initial.candidates().get(0).regionCode());
+        verify(driving, times(5)).findMinutes(any(), eq(destination));
+        service.recommend(nationwide);
+        verify(driving, times(5)).findMinutes(any(), eq(destination));
+
+        var updatedLat = lat.add(new java.math.BigDecimal("0.0001"));
+        var updated = new CommuteConditions("Naju updated", updatedLat, lng, TransportMode.CAR, 30, null, null, "12170");
+        var district = service.recommend(new NeighborhoodRecommendationRequest(Stage.COMMUTE, updated, null,
+                Set.of(), List.of(), Map.of(), analysisId));
+        assertEquals(5, district.candidates().size());
+        assertTrue(district.candidates().stream().allMatch(row -> row.regionCode().startsWith("12170")));
+        verify(driving, times(5)).findMinutes(any(), eq(new CentumCandidateCatalog.Point(updatedLat, lng)));
+    }
+
+    @Test
+    void regionalTransitChecksTenOriginsAndKeepsAFasterCandidateOutsideTheNearestFive() throws Exception {
+        var lat = new java.math.BigDecimal("35.0225");
+        var lng = new java.math.BigDecimal("126.7892");
+        var destination = new CentumCandidateCatalog.Point(lat, lng);
+        try (var resource = getClass().getResourceAsStream("/regional-candidates.json")) {
+            var catalog = RegionalCandidateCatalog.load(new ObjectMapper(), resource);
+            var conditions = new CommuteConditions("Naju", lat, lng, TransportMode.TRANSIT, 30, null, null, "12170");
+            var nearest = catalog.candidatesFor("12170").stream().sorted(java.util.Comparator.comparingInt(
+                    candidate -> NeighborhoodCommuteEvaluator.straightLineDistanceMeters(candidate.origin(), conditions)))
+                    .limit(10).toList();
+            assertEquals("관정동", nearest.get(6).name());
+            when(kakao.findRoute(any(), eq(destination), eq(TransportMode.TRANSIT)))
+                    .thenReturn(Optional.of(new KakaoTransitClient.TransitRoute(40, 0)));
+            when(kakao.findRoute(eq(nearest.get(6).origin()), eq(destination), eq(TransportMode.TRANSIT)))
+                    .thenReturn(Optional.of(new KakaoTransitClient.TransitRoute(29, 0)));
+
+            var analysisId = UUID.randomUUID();
+            var request = new NeighborhoodRecommendationRequest(Stage.COMMUTE, conditions, null,
+                    Set.of(), List.of(), Map.of(), analysisId);
+            var result = service.recommend(request);
+            assertEquals(5, result.candidates().size());
+            assertEquals(nearest.get(6).regionCode(), result.candidates().get(0).regionCode());
+            assertEquals(CandidateStatus.MATCHED, result.candidates().get(0).status());
+            verify(kakao, times(10)).findRoute(any(), eq(destination), eq(TransportMode.TRANSIT));
+            var housing = new HousingConditions(LeaseType.MONTHLY, null, null, null, 10_000_000L, 500_000L, null, null);
+            var finalRequest = new NeighborhoodRecommendationRequest(Stage.FINAL, conditions, housing,
+                    Set.of(), List.of(), Map.of(), analysisId);
+            assertEquals(nearest.get(6).regionCode(), service.recommend(finalRequest).candidates().get(0).regionCode());
+            verify(kakao, times(10)).findRoute(any(), eq(destination), eq(TransportMode.TRANSIT));
+            verifyNoInteractions(odsay);
+        }
+    }
+
+    @Test
+    void nationwideCandidatesWithoutResidentialSamplesKeepAnUnscoredResult() throws Exception {
+        when(driving.findMinutes(any(), any())).thenReturn(java.util.OptionalInt.of(15));
+        var commute = new CommuteConditions("Naju", new java.math.BigDecimal("35.0212384"),
+                new java.math.BigDecimal("126.7903275"), TransportMode.CAR, 30, null, null, "12170");
+        var housing = new HousingConditions(LeaseType.MONTHLY, null, null, null, 10_000_000L, 500_000L, null, null);
+        var result = service.recommend(new NeighborhoodRecommendationRequest(Stage.FINAL, commute, housing,
+                Set.of(Preference.PARK), List.of(Preference.PARK), Map.of(), null));
+        assertEquals(5, result.candidates().size());
+        assertTrue(result.candidates().stream().allMatch(row -> row.status() == CandidateStatus.MATCHED && row.rank() == null));
+        assertEquals(List.of("PARK"), result.excludedConfirmedCriteria());
+    }
+
+    @Test
+    void regionalResidentialSamplesAndRealFacilityLookupsFeedTheExistingScoreCalculation() throws Exception {
+        var regional = mock(RegionalResidentialSamples.class);
+        var sampler = new ResidentialWalkingSampler(places, walking, busStops, new ObjectMapper(), regional);
+        var regionalService = new NeighborhoodRecommendationService(rent, driving, kakao, odsay,
+                places, walking, busStops, sampler);
+        var code = "1217013400";
+        var lat = new java.math.BigDecimal("35.0212384");
+        var lng = new java.math.BigDecimal("126.7903275");
+        var buildings = java.util.stream.IntStream.range(0, 35)
+                .mapToObj(i -> new RegionalResidentialSamples.Building(i, 126.79 + i * 0.0001, 35.02 + i * 0.00001))
+                .toList();
+        var samples = RegionalResidentialSamples.buildSamples(code, buildings);
+        assertEquals(10, samples.size());
+        assertEquals(35, samples.stream().mapToInt(ResidentialWalkingSampler.Sample::representedBuildings).sum());
+        when(regional.loadAvailable(eq(List.of(code)))).thenReturn(Map.of(code, samples));
+        when(driving.findMinutes(any(), any())).thenReturn(java.util.OptionalInt.of(15));
+        when(places.findNearby(any(), eq(Preference.PARK)))
+                .thenReturn(List.of(new Facility("공원", new CentumCandidateCatalog.Point(lat, lng), 100)));
+        when(walking.findRoute(any(), any())).thenReturn(Optional.of(new KakaoWalkingClient.WalkingRoute(420, 500)));
+
+        var commute = new CommuteConditions("Naju", lat, lng, TransportMode.CAR, 30, null, null, code);
+        var housing = new HousingConditions(LeaseType.MONTHLY, null, null, null, 10_000_000L, 500_000L, null, null);
+        var result = regionalService.recommend(new NeighborhoodRecommendationRequest(Stage.FINAL, commute, housing,
+                Set.of(Preference.PARK), List.of(Preference.PARK), Map.of(Preference.PARK, 10), null));
+        assertEquals(1, result.candidates().size());
+        assertEquals(100, result.candidates().get(0).totalScore());
+        assertEquals(1, result.candidates().get(0).rank());
+        verify(walking, times(10)).findRoute(any(), any());
+    }
+
+    @Test
     void usesExactSecondsAndBuildingWeightsAndExcludesUnknownPoints() {
         var point = CentumCandidateCatalog.WORKPLACE;
         var atLimit = new ResidentialWalkingSampler.Observation("A",
@@ -67,6 +178,35 @@ class NeighborhoodRecommendationRoutingTest {
                 CandidateStatus.MATCHED, 15, Map.of(Preference.PARK, summary))), Set.of(Preference.PARK), List.of());
         assertTrue(result.confirmed().candidates().isEmpty());
         assertEquals(List.of("PARK"), result.confirmed().excludedCriteria());
+    }
+
+    @Test
+    void ranksVerifiedAreaMetricsAndShowsPubDistributionWithoutWalkingQueries() throws Exception {
+        when(kakao.findRoute(any(), any(), eq(TransportMode.BUS_ONLY)))
+                .thenReturn(Optional.of(new KakaoTransitClient.TransitRoute(14, 0)));
+        var work = CentumCandidateCatalog.WORKPLACE;
+        var commute = new CommuteConditions("Centum", work.latitude(), work.longitude(),
+                TransportMode.BUS_ONLY, 30, null, null);
+        var housing = new HousingConditions(LeaseType.MONTHLY, null, null, null, 10_000_000L, 500_000L, null, null);
+        var road = Preference.AWAY_FROM_MAJOR_ROADS;
+        var green = Preference.GREEN_SURROUNDINGS;
+        var night = Preference.QUIET_AT_NIGHT;
+        var response = service.recommend(new NeighborhoodRecommendationRequest(Stage.FINAL, commute, housing,
+                Set.of(road, green, night), List.of(road, green), Map.of(), null));
+        var best = response.candidates().get(0);
+
+        assertEquals("우동", best.name());
+        assertEquals(62, best.totalScore());
+        assertEquals(3, response.candidates().size());
+        assertTrue(response.excludedConfirmedCriteria().isEmpty());
+        for (var candidate : response.candidates()) {
+            assertEquals(Set.of(road.name(), green.name()), candidate.scoreReasons().stream()
+                    .map(NeighborhoodRecommendationResponse.ScoreReason::criterion).collect(java.util.stream.Collectors.toSet()));
+            assertTrue(candidate.conditionChecks().stream().anyMatch(check -> check.key().equals("NIGHTLIFE_DISTRIBUTION")));
+        }
+        assertTrue(best.scoreReasons().stream().anyMatch(reason -> reason.explanation().contains("76.6%")));
+        assertTrue(best.scoreReasons().stream().anyMatch(reason -> reason.explanation().contains("33.4%")));
+        verifyNoInteractions(places, walking);
     }
 
     private static NeighborhoodRanker.Coverage coverage(int percent, int averageSeconds) {
