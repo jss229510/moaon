@@ -170,13 +170,16 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
   const requestedFacilitiesRef = useRef(new Set());
   const noticeTimerRef = useRef(null);
   const compareRef = useRef(null);
+  const panelRef = useRef(null);
   const handledCompareRegionsRef = useRef("");
   const handledSearchRegionRef = useRef("");
   const [autoComparePending, setAutoComparePending] = useState(false);
   const [listings, setListings] = useState([]);
   const [filters, setFilters] = useState({ radius: 1000, lease: "전체", roomType: "전체", maxDeposit: 30000, maxRent: 100 });
   const [appliedFilters, setAppliedFilters] = useState(filters);
+  const hasUnappliedFilters = Object.keys(filters).some((key) => filters[key] !== appliedFilters[key]);
   const [showMoreFilters, setShowMoreFilters] = useState(true);
+  const [panelView, setPanelView] = useState("filters");
 
   useEffect(() => () => window.clearTimeout(noticeTimerRef.current), []);
 
@@ -456,11 +459,13 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
     }
     setSelected([...selected, listing]);
     setActiveId(listing.id);
+    changePanelView("selected");
     if (focus) setFocusRequest({ listing, requestedAt: Date.now() });
   };
 
   const showListing = (listing) => {
     setActiveId(listing.id);
+    changePanelView("selected");
     setFocusRequest({ listing, requestedAt: Date.now() });
   };
 
@@ -482,7 +487,10 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
     compareRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
-  const orderOf = (id) => selectedIds.indexOf(id) + 1;
+  const changePanelView = (view) => {
+    setPanelView(view);
+    panelRef.current?.scrollTo({ top: 0 });
+  };
   const areaLabel = listings[0]?.location ?? query;
   const updateFilter = (key, value) => setFilters((current) => ({ ...current, [key]: value }));
   const applyFilters = () => {
@@ -517,11 +525,14 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
 
       <div className="map-search-chips" aria-label="빠른 필터">
         <span>필터</span>
-        <button type="button" onClick={() => updateFilter("roomType", filters.roomType === "원룸·투룸" ? "전체" : "원룸·투룸")} className={filters.roomType === "원룸·투룸" ? "active" : ""}>원룸·투룸</button>
-        <button type="button" onClick={() => updateFilter("lease", filters.lease === "전세" ? "전체" : "전세")} className={filters.lease === "전세" ? "active" : ""}>전세</button>
-        <button type="button" onClick={() => updateFilter("lease", filters.lease === "월세" ? "전체" : "월세")} className={filters.lease === "월세" ? "active" : ""}>월세</button>
+        <button type="button" aria-pressed={filters.roomType === "원룸·투룸"} onClick={() => updateFilter("roomType", filters.roomType === "원룸·투룸" ? "전체" : "원룸·투룸")} className={filters.roomType === "원룸·투룸" ? "active" : ""}>원룸·투룸</button>
+        <button type="button" aria-pressed={filters.lease === "전세"} onClick={() => updateFilter("lease", filters.lease === "전세" ? "전체" : "전세")} className={filters.lease === "전세" ? "active" : ""}>전세</button>
+        <button type="button" aria-pressed={filters.lease === "월세"} onClick={() => updateFilter("lease", filters.lease === "월세" ? "전체" : "월세")} className={filters.lease === "월세" ? "active" : ""}>월세</button>
         <button type="button" onClick={() => setShowMoreFilters((value) => !value)} aria-expanded={showMoreFilters}>{showMoreFilters ? "세권 접기" : "세권 보기"}</button>
       </div>
+      <p className="map-search-status map-filter-feedback" role="status" aria-live="polite">
+        {hasUnappliedFilters ? "변경한 검색 조건은 아직 적용되지 않았어요. 왼쪽의 ‘변경한 조건 적용하기’를 눌러 주세요." : "현재 검색 조건이 지도에 적용되어 있어요."}
+      </p>
       {showMoreFilters && <div className="map-search-extra-filters" aria-label="생활권 시설 선택">
         {LIFESTYLE_FACILITY_TYPES.map((type) => {
           const Icon = facilityIcons[type.key];
@@ -533,22 +544,29 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
         })}
       </div>}
 
+      <p className="map-sample-notice"><strong>예시 매물</strong><span>매물 가격과 정보는 서비스 이용을 위한 예시이며 실제 거래 정보가 아니에요.</span></p>
       <div className="map-search-layout">
-        <aside className="map-search-panel">
+        <aside className="map-search-panel" ref={panelRef}>
+          <div className="map-panel-switch" aria-label="왼쪽 패널 보기">
+            <button type="button" className={panelView === "filters" ? "active" : ""} aria-pressed={panelView === "filters"} onClick={() => changePanelView("filters")}>검색 조건</button>
+            <button type="button" className={panelView === "selected" ? "active" : ""} aria-pressed={panelView === "selected"} onClick={() => changePanelView("selected")}>선택 매물 <span>{selected.length}/{MAX_COMPARE}</span></button>
+          </div>
+          <div hidden={panelView !== "filters"}>
           <div className="map-filter-head"><h2>검색 조건</h2><button type="button" onClick={resetFilters}>초기화</button></div>
           <div className="map-filter-group"><b>기준 주소</b><div className="map-filter-address"><FiMapPin aria-hidden="true" /><span>{location?.address ?? areaLabel}</span><button type="button" onClick={() => document.querySelector('.map-search-form input')?.focus()}>변경</button></div></div>
-          <div className="map-filter-group"><b>검색 반경</b><div className="map-filter-options">{[500, 1000, 3000].map((radius) => <button type="button" key={radius} className={filters.radius === radius ? "active" : ""} onClick={() => updateFilter("radius", radius)}>{radius < 1000 ? `${radius}m` : `${radius / 1000}km`}</button>)}</div></div>
-          <div className="map-filter-group"><b>거래 유형</b><div className="map-filter-options">{["전체", "월세", "전세"].map((lease) => <button type="button" key={lease} className={filters.lease === lease ? "active" : ""} onClick={() => updateFilter("lease", lease)}>{lease}</button>)}</div></div>
-          <div className="map-filter-group"><b>매물 유형</b><div className="map-filter-options">{["전체", "원룸", "1.5룸", "투룸", "오피스텔"].map((roomType) => <button type="button" key={roomType} className={filters.roomType === roomType ? "active" : ""} onClick={() => updateFilter("roomType", roomType)}>{roomType}</button>)}</div></div>
+          <div className="map-filter-group"><b>검색 반경</b><div className="map-filter-options">{[500, 1000, 3000].map((radius) => <button type="button" key={radius} aria-pressed={filters.radius === radius} className={filters.radius === radius ? "active" : ""} onClick={() => updateFilter("radius", radius)}>{radius < 1000 ? `${radius}m` : `${radius / 1000}km`}</button>)}</div></div>
+          <div className="map-filter-group"><b>거래 유형</b><div className="map-filter-options">{["전체", "월세", "전세"].map((lease) => <button type="button" key={lease} aria-pressed={filters.lease === lease} className={filters.lease === lease ? "active" : ""} onClick={() => updateFilter("lease", lease)}>{lease}</button>)}</div></div>
+          <div className="map-filter-group"><b>매물 유형</b><div className="map-filter-options">{["전체", "원룸", "1.5룸", "투룸", "오피스텔"].map((roomType) => <button type="button" key={roomType} aria-pressed={filters.roomType === roomType} className={filters.roomType === roomType ? "active" : ""} onClick={() => updateFilter("roomType", roomType)}>{roomType}</button>)}</div></div>
           <div className="map-filter-group"><label htmlFor="map-filter-deposit">보증금 <span>최대 {formatManwon(filters.maxDeposit)}</span></label><input id="map-filter-deposit" type="range" min="0" max="30000" step="500" value={filters.maxDeposit} onChange={(event) => updateFilter("maxDeposit", Number(event.target.value))} /></div>
           <div className="map-filter-group"><label htmlFor="map-filter-rent">월세 <span>최대 {filters.maxRent}만</span></label><input id="map-filter-rent" type="range" min="0" max="100" step="5" value={filters.maxRent} onChange={(event) => updateFilter("maxRent", Number(event.target.value))} /></div>
-          <button type="button" className="map-filter-submit" onClick={applyFilters}>이 조건으로 검색</button>
+          <button type="button" className="map-filter-submit" onClick={applyFilters}>{hasUnappliedFilters ? "변경한 조건 적용하기" : "이 조건으로 검색"}</button>
           <p className={`map-search-status ${status}`}>
             {status === "loading" && <>'{query}' 위치를 찾는 중이에요…</>}
             {status === "failed" && <>'{query}' 위치를 찾지 못했어요. 지역명이나 역 이름으로 다시 검색해 보세요.</>}
             {status === "done" && <><b>{areaLabel}</b> 주변 검색 결과 {visibleListings.length}건</>}
           </p>
-          {mapError && <p className="map-search-warning">{mapError} 대략적인 위치에 샘플 매물을 보여드려요.</p>}
+          {mapError && <p className="map-search-warning">{mapError} 대략적인 위치에 예시 매물을 보여드려요.</p>}
+          {status === "done" && listings.length > 0 && visibleListings.length === 0 && <p className="map-search-status">이 조건에 맞는 예시 매물이 없어요. 거래 유형이나 반경, 가격 조건을 조정해 보세요.</p>}
 
           {maruSearch && <section aria-label="마루 조건에 맞는 샘플 매물">
             <div className="map-search-panel-head">
@@ -579,9 +597,11 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
               </li>
             ))}</ul> : <p>이 조건에 맞는 샘플 매물이 없어요. 뒤로 가서 예산이나 주택 조건을 조정해 보세요.</p>}
           </section>}
+          </div>
 
+          <div hidden={panelView !== "selected"}>
           <div className="map-search-panel-head">
-            <b>선택한 매물 주변 주요시설</b>
+            <b>선택한 매물과 주변 시설</b>
             <span>{selected.length}/{MAX_COMPARE}</span>
           </div>
 
@@ -599,7 +619,7 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
                 return (
                   <li key={item.id} className={isOpen ? "open" : ""}>
                     <div className="selected-facility-head">
-                      <button type="button" className="selected-facility-toggle" aria-expanded={isOpen} onClick={() => (isOpen ? setActiveId(null) : showListing(item))}>
+                      <button type="button" className="selected-facility-toggle" aria-expanded={isOpen} aria-controls={isOpen ? "selected-listing-detail" : undefined} onClick={() => (isOpen ? setActiveId(null) : showListing(item))}>
                         <i>{index + 1}</i>
                         <span>
                           <b>{item.title}</b>
@@ -614,7 +634,28 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
                       </button>
                       <button type="button" className="map-search-selected-remove" aria-label={`${item.title} 선택 해제`} onClick={() => toggleListing(item)}><FiX aria-hidden="true" /></button>
                     </div>
-                    {isOpen && <FacilityList state={state} facilityTypes={visibleFacilityTypes} onRetry={mapError ? null : () => loadFacilities(item, visibleFacilityTypes)} />}
+          {isOpen && <section id="selected-listing-detail" aria-label={`${activeListing.title} 상세 정보`}>
+                      <div className="map-panel-detail">
+                        <div role="img" aria-label="등록된 매물 사진 없음" style={{ minHeight: 110, display: "grid", placeItems: "center", marginBottom: 14, borderRadius: 10, background: "#f2f5f9", color: "#60718a", fontSize: 13 }}>
+                          등록된 매물 사진이 없어요
+                        </div>
+                        <p className="map-sample-label">예시 매물 · 실제 거래 정보가 아니에요</p>
+                        <p className="map-panel-address">{activeListing.title} · {activeListing.buildingAddress ?? activeListing.location}</p>
+                        <p style={{ margin: "12px 0", color: "#12284b", fontSize: 17, fontWeight: 700 }}>{listingPriceText(activeListing)}</p>
+                        <b style={{ display: "block", marginBottom: 8, fontSize: 13 }}>매물 정보</b>
+                        <dl>
+                          <div><dt>관리비</dt><dd>{activeListing.maintenance}만</dd></div>
+                          <div><dt>면적</dt><dd>{activeListing.area}㎡</dd></div>
+                          <div><dt>구조</dt><dd>{activeListing.roomType}</dd></div>
+                          <div><dt>층수</dt><dd>{activeListing.floor}층</dd></div>
+                          <div><dt>준공</dt><dd>{activeListing.builtYear}년</dd></div>
+                          <div><dt>AI 점수</dt><dd>{activeListing.score}점</dd></div>
+                        </dl>
+                        <div className="map-search-info-tags">{activeListing.options.map((option) => <span key={option}>{option}</span>)}</div>
+                      </div>
+                      <b style={{ display: "block", padding: "12px 12px 4px", fontSize: 13 }}>주변 시설</b>
+                      <FacilityList state={facilitiesById[activeListing.id]} facilityTypes={visibleFacilityTypes} onRetry={mapError ? null : () => loadFacilities(activeListing, visibleFacilityTypes)} />
+          </section>}
                   </li>
                 );
               })}
@@ -623,6 +664,7 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
 
           {selected.length > 0 && <p className="facility-note">거리는 매물에서 시설까지의 직선거리이고, 도보·차량 시간은 이를 바탕으로 한 추정치예요.</p>}
           {selected.length >= 2 && <button type="button" className="map-search-compare-link" onClick={scrollToCompare}>{selected.length}개 매물 비교표 보기</button>}
+          </div>
         </aside>
 
         <div className="map-search-map">
@@ -659,39 +701,11 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
           </div>
           {notice && <p className="map-search-notice" role="status">{notice}</p>}
 
-          {activeListing && (
-            <article className="map-search-info" aria-label={`${activeListing.title} 정보`}>
-              <header>
-                <i>{orderOf(activeListing.id)}</i>
-                <div>
-                  <b>{activeListing.title}</b>
-                  <small>{activeListing.buildingAddress ?? activeListing.location}</small>
-                </div>
-                <button type="button" className="map-search-info-close" aria-label="정보 닫기" onClick={() => setActiveId(null)}><FiX aria-hidden="true" /></button>
-              </header>
-              <p className="map-search-info-price">{listingPriceText(activeListing)}</p>
-              <dl>
-                <div><dt>관리비</dt><dd>{activeListing.maintenance}만</dd></div>
-                <div><dt>면적</dt><dd>{activeListing.area}㎡</dd></div>
-                <div><dt>구조</dt><dd>{activeListing.roomType}</dd></div>
-                <div><dt>층수</dt><dd>{activeListing.floor}층</dd></div>
-                <div><dt>준공</dt><dd>{activeListing.builtYear}년</dd></div>
-                <div><dt>AI 점수</dt><dd>{activeListing.score}점</dd></div>
-              </dl>
-              <div className="map-search-info-tags">{activeListing.options.map((option) => <span key={option}>{option}</span>)}</div>
-              <footer>
-                <button type="button" className="ghost" onClick={() => toggleListing(activeListing)}>선택 해제</button>
-                {selected.length >= 2
-                  ? <button type="button" className="primary" onClick={scrollToCompare}>{selected.length}개 비교하기</button>
-                  : <span>다른 핀을 선택하면 비교할 수 있어요.</span>}
-              </footer>
-            </article>
-          )}
         </div>
       </div>
 
       <div className="map-selection-bar" aria-label="선택한 매물 비교">
-        <div><h2>선택한 매물 비교 <small>{selected.length} / {MAX_COMPARE}</small></h2><p>2개 이상 선택하면 나란히 비교할 수 있어요.</p></div>
+        <div><h2>선택한 매물 비교 <small>{selected.length} / {MAX_COMPARE}</small></h2><p>{selected.length === 1 ? "매물을 하나 더 선택하면 비교할 수 있어요." : selected.length >= 2 ? "비교하기를 누르면 항목별 차이를 볼 수 있어요." : "지도에서 예시 매물을 2개 이상 선택해 주세요."}</p></div>
         <div className="map-selection-slots">{Array.from({ length: MAX_COMPARE }, (_, index) => {
           const item = selected[index];
           return <div className="map-selection-slot" key={index}>{item ? <><button type="button" onClick={() => showListing(item)} title={item.title}><b>{item.title}</b><small>{listingPriceText(item)}</small></button><button type="button" className="remove" onClick={() => toggleListing(item)} aria-label={`${item.title} 선택 해제`}><FiX /></button></> : <span><b>＋</b>매물 {index + 1}</span>}</div>;
@@ -734,7 +748,7 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
         <div className="map-compare-head">
           <div>
             <h2 id="map-compare-title">선택한 매물 비교</h2>
-            <p>{selected.length >= 2 ? <>월 고정비가 가장 낮은 매물은 <b>{cheapest.title}</b>이에요.</> : "지도에서 매물 핀을 2개 이상 선택하면 항목별로 비교해 드려요."}</p>
+            <p>{selected.length >= 2 ? <>예시 매물 중 월 고정비가 가장 낮은 매물은 <b>{cheapest.title}</b>이에요.</> : "예시 매물 핀을 2개 이상 선택하면 항목별로 비교해 드려요."}</p>
           </div>
           {selected.length > 0 && <button type="button" onClick={clearSelection}>모두 선택 해제</button>}
         </div>
