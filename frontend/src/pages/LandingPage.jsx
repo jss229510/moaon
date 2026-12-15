@@ -111,13 +111,36 @@ function FeatureIcon({ type }) {
 }
 
 function LandingPage({ onStartAnalysis, onNavigate, onOpenRegionSearch }) {
-  const guideSteps = ["조건 입력", "매물 추천", "매물 비교", "계약 점검"];
+  const guideSteps = [
+    ["조건 입력", "희망 지역과 예산, 통근 조건을 정해요."],
+    ["매물 추천", "내 조건에 맞는 동네와 매물을 살펴봐요."],
+    ["매물 비교", "보증금과 월세, 생활환경을 비교해요."],
+    ["계약 점검", "계약서와 필요한 서류를 확인해요."],
+  ];
+  const landingRef = useRef(null);
+  useEffect(() => {
+    if (!window.IntersectionObserver || !window.matchMedia("(min-width: 901px) and (prefers-reduced-motion: no-preference)").matches) return undefined;
+    const elements = landingRef.current?.querySelectorAll(".landing-journey-hero .hero-copy, .landing-journey-hero .landing-maru, .candidate-heading, .candidate-results, .market-section, .market-heading, .market-toolbar, .easy-title, .easy-list, .flow-intro, .flow-step, .policy-banner > div, .guide-entry-body") ?? [];
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        entry.target.classList.toggle("landing-reveal-visible", entry.isIntersecting);
+      });
+    }, { threshold: 0.08 });
+    elements.forEach((element) => {
+      element.classList.add(element.matches(".market-section") ? "landing-reveal-group" : "landing-reveal");
+      observer.observe(element);
+    });
+    return () => {
+      observer.disconnect();
+      elements.forEach((element) => element.classList.remove("landing-reveal", "landing-reveal-group", "landing-reveal-visible"));
+    };
+  }, []);
   // AI 추천 카드와 지역별 시세가 같은 추천 결과를 쓴다.
   const recommendations = useRegionRecommendations();
   const openRegion = onOpenRegionSearch ?? (() => onNavigate("property-map-search"));
 
   return (
-    <section className="housing-landing">
+    <section className="housing-landing" ref={landingRef}>
       <style>{`
         .housing-landing{max-width:1200px;margin:0 auto;background:#fff;color:#18262b;overflow:hidden;font-family:Arial,"Noto Sans KR",sans-serif;box-shadow:0 18px 55px rgb(var(--color-primary-rgb) / 0.078)}.housing-landing button{font:inherit;cursor:pointer}.landing-hero{position:relative;min-height:355px;padding:0 7%;overflow:hidden;background:linear-gradient(95deg,var(--color-surface) 0%,var(--color-surface-soft) 45%,var(--color-background) 100%)}.landing-hero:after{content:"";position:absolute;inset:0 0 0 48%;background:linear-gradient(90deg,#ffffff00,rgb(var(--color-primary-rgb) / 0.200) 40%,rgb(var(--color-primary-rgb) / 0.800)),url("https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=1100&q=85") center 34%/cover;opacity:.98}.hero-copy{position:relative;z-index:2;width:47%;padding-top:37px}.hero-copy .eyebrow{margin:0 0 8px;color:var(--color-primary-strong);font-weight:700;font-size:14px}.hero-copy h1{margin:0;font-size:39px;line-height:1.13;letter-spacing:-2.8px}.hero-copy h1 b{color:var(--color-primary-strong)}.hero-copy .desc{max-width:390px;margin:20px 0 18px;font-size:13px;line-height:1.65;color:var(--color-text-secondary)}.hero-actions{display:flex;gap:12px}.hero-actions button{height:39px;padding:0 21px;border-radius:7px;font-size:12px;font-weight:700}.hero-actions .start{border:1px solid var(--color-primary);background:var(--color-primary-strong);color:#fff}.hero-actions .outline{border:1px solid var(--color-primary);background:#ffffffc9;color:var(--color-primary-strong)}.map-open-button{position:absolute;z-index:4;top:22px;right:clamp(24px,6vw,110px);border:1px solid var(--color-primary);border-radius:7px;padding:10px 14px;background:#ffffffeb;color:var(--color-primary-strong);font-size:12px;font-weight:800;box-shadow:0 5px 14px rgb(var(--color-primary-rgb) / 0.125)}.map-modal{position:absolute;z-index:3;top:22px;right:calc(clamp(24px,6vw,110px) + 154px);width:440px;overflow:hidden;border-radius:16px;background:#fff;box-shadow:0 24px 60px rgb(var(--color-primary-rgb) / 0.302);animation:map-panel-enter .28s ease-out both}.map-modal-header{display:flex;align-items:center;justify-content:space-between;padding:17px 20px;border-bottom:1px solid var(--color-background)}.map-modal-header b{font-size:16px}.map-modal-close{width:30px;height:30px;border:0;border-radius:50%;background:var(--color-surface-soft);color:var(--color-primary-strong);font-size:20px}.map-search{height:42px;display:flex;align-items:center;gap:9px;padding:0 16px;font-size:12px;color:var(--color-text-muted)}.map-art{height:190px;position:relative;background:linear-gradient(28deg,var(--color-border) 0 17%,transparent 17% 100%),repeating-linear-gradient(48deg,var(--color-border) 0 19px,var(--color-accent-soft) 20px 25px,var(--color-border) 26px 28px);overflow:hidden}.pin{position:absolute;width:19px;height:19px;border-radius:50% 50% 50% 0;background:var(--color-primary);transform:rotate(-45deg)}.pin:after{content:"";position:absolute;width:6px;height:6px;top:6px;left:6px;border-radius:50%;background:#fff}.pin.one{top:62px;left:70px}.pin.two{top:115px;left:242px}.pin.three{top:42px;right:62px}.map-bubble{position:absolute;top:28px;left:92px;min-width:126px;padding:10px 13px;border-radius:8px;background:#fff;box-shadow:0 4px 12px rgb(var(--color-primary-rgb) / 0.200);font-size:11px;color:var(--color-text-secondary)}.map-bubble b{display:block;color:var(--color-text);margin-bottom:2px}.map-result{display:flex;gap:12px;padding:14px}.map-result img{width:82px;height:65px;border-radius:6px;object-fit:cover}.map-result b{font-size:15px}.map-result span{font-size:11px;color:var(--color-text-muted)}@keyframes map-panel-enter{from{opacity:0;transform:translateX(16px) translateY(-6px)}to{opacity:1;transform:translateX(0) translateY(0)}}.landing-content{padding:19px 7% 15px}.content-top{display:grid;grid-template-columns:1.05fr 1fr;gap:38px}.landing-content h2{margin:0 0 11px;font-size:15px;letter-spacing:-1px}.area-list{display:flex;gap:10px}.area-card{display:flex;gap:8px;align-items:center;min-width:0;flex:1;padding:6px;border:1px solid var(--color-background);border-radius:8px}.area-card img{width:54px;height:54px;border-radius:6px;object-fit:cover}.area-card b{display:block;font-size:11px}.area-card span{display:block;margin-top:4px;font-size:9px;line-height:1.35;color:var(--color-text-muted)}.easy-title{display:flex;justify-content:space-between;align-items:center}.easy-title a{font-size:9px;color:var(--color-text-muted)}.easy-list{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.easy-item{display:flex;gap:9px;align-items:center}.easy-icon{display:grid;width:43px;height:43px;place-items:center;flex:none;border-radius:50%;background:var(--color-surface-soft);color:var(--color-primary-strong);font-size:20px}.easy-icon svg{width:23px;height:23px}.easy-item b,.flow-step b{display:block;font-size:11px}.easy-item span,.flow-step span{display:block;margin-top:4px;font-size:9px;line-height:1.35;color:var(--color-text-muted)}.flow-row{display:grid;grid-template-columns:1.1fr repeat(3,1fr);gap:0;align-items:center;margin-top:20px;padding:13px 20px;border-radius:9px;background:linear-gradient(90deg,var(--color-surface-soft),var(--color-surface))}.flow-intro b{font-size:13px}.flow-intro span{display:block;margin-top:4px;font-size:9px;color:var(--color-text-muted)}.flow-step{position:relative;padding-left:18px;border-left:1px solid var(--color-background)}.flow-step:after{content:"→";position:absolute;right:10px;top:7px;color:var(--color-text-muted);font-size:17px}.flow-step:last-child:after{display:none}.bottom-row{display:grid;grid-template-columns:1fr 1.05fr;gap:25px;align-items:start;margin-top:15px}.policy-banner{display:flex;align-items:center;justify-content:space-between;padding:17px 24px;border-radius:10px;background:linear-gradient(105deg,var(--color-surface-soft),var(--color-surface-soft))}.policy-banner .house{font-size:38px;color:var(--color-primary-strong)}.policy-banner b{display:block;color:var(--color-primary-strong);font-size:16px;line-height:1.1}.policy-banner span{display:block;margin-top:6px;font-size:9px;color:var(--color-text-muted)}.policy-banner em{font-style:normal;font-size:34px;color:var(--color-primary-strong)}.faq-head{display:flex;justify-content:space-between;align-items:center}.faq-head span{font-size:9px;color:var(--color-text-muted)}.faq-item{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--color-background);font-size:10px;color:var(--color-text-secondary)}.landing-footer{display:flex;align-items:center;gap:25px;padding:11px 7%;font-size:9px;color:var(--color-text-muted)}.landing-footer strong{font-size:13px;color:var(--color-text)}.landing-footer .copyright{margin-left:auto}@media(max-width:760px){.housing-landing{box-shadow:none}.landing-hero{padding:0 24px;min-height:510px}.landing-hero:after{inset:230px 0 0;background-position:center}.hero-copy{width:100%;padding-top:25px}.hero-copy h1{font-size:34px}.map-open-button{top:16px;right:24px}.map-modal{top:66px;right:24px;width:calc(100% - 48px)}.landing-content{padding:20px 24px}.content-top,.bottom-row{grid-template-columns:1fr;gap:22px}.area-list{overflow:auto}.area-card{min-width:150px}.easy-list{grid-template-columns:1fr}.flow-row{grid-template-columns:1fr;gap:13px}.flow-step{border-left:0;border-top:1px solid var(--color-background);padding:10px 0 0}.flow-step:after{display:none}.landing-footer{flex-wrap:wrap;padding:14px 24px}.landing-footer .copyright{margin-left:0}}
       `}</style>
@@ -183,26 +206,26 @@ function LandingPage({ onStartAnalysis, onNavigate, onOpenRegionSearch }) {
         </div>
       </div>
       <main className="landing-content">
-        <style>{`.policy-icon{display:grid;place-items:center;width:52px;height:52px;color:var(--color-primary-strong)}.policy-icon svg{width:42px;height:42px}`}</style>
+        <style>{`.policy-list-icon svg{width:24px;height:24px}.policy-highlights{padding:0;list-style:none}.policy-highlights li{display:flex;align-items:center;gap:12px}.policy-highlights strong,.policy-highlights small{display:block}.policy-copy>span{display:block}`}</style>
         <div className="content-top">
           <section className="candidate-section">
             <div className="candidate-heading"><div><small className="landing-section-kicker">내 조건을 바탕으로</small><h2>AI가 추천한 지역</h2></div><button className="candidate-shortcut" type="button" onClick={() => onNavigate("property-map-search")}>지도에서 보기</button></div>
-            <RecommendedRegions recommendations={recommendations} onNavigate={onNavigate} onOpenRegionSearch={openRegion} />
+            <div className="candidate-results"><RecommendedRegions recommendations={recommendations} onNavigate={onNavigate} onOpenRegionSearch={openRegion} /></div>
           </section>
+          <MarketPriceSection onNavigate={onNavigate} recommendations={recommendations} />
           <section><div className="easy-title"><div><small className="landing-section-kicker">처음부터 입주까지</small><h2>AI가 이사 결정을 돕는 세 가지</h2></div></div><div className="easy-list"><div className="easy-item"><span className="easy-number">01</span><i className="easy-icon"><FeatureIcon type="environment" /></i><div><b>주변환경 분석</b><span>원하는 조건·위치·편의시설을<br />비교</span></div></div><div className="easy-item"><span className="easy-number">02</span><i className="easy-icon"><FeatureIcon type="contract" /></i><div><b>계약서 검토</b><span>놓친 조건은 없는지<br />안전하게 확인</span></div></div><div className="easy-item"><span className="easy-number">03</span><i className="easy-icon"><FeatureIcon type="move" /></i><div><b>입주 계획 정리</b><span>일정·비용·체크리스트로<br />한 번에 관리</span></div></div></div></section>
         </div>
-        <MarketPriceSection onNavigate={onNavigate} recommendations={recommendations} />
         <section className="flow-row">
-          <div className="flow-intro"><b>이사 여정 한눈에 보기</b></div>
-          <div className="flow-step"><b>동네 찾기</b><span>마루와 통근·예산에 맞는 후보를 골라요.</span></div>
-          <div className="flow-step"><b>집 비교하기</b><span>관심 매물의 보증금과 월 지출을 비교해요.</span></div>
-          <div className="flow-step"><b>계약부터 입주까지</b><span>보증, 이사 준비와 입주 후 할 일을 챙겨요.</span></div>
+          <div className="flow-intro"><small className="landing-section-kicker">처음 찾는 집도 차근차근</small><b>이사 여정 한눈에 보기</b><span>동네를 고르는 순간부터 입주 준비까지, 필요한 순서를 따라가 보세요.</span></div>
+          <div className="flow-step"><small>01</small><b>동네 찾기</b><span>희망 지역과 통근 조건, 예산을 바탕으로 나에게 맞는 후보를 살펴봐요.</span></div>
+          <div className="flow-step"><small>02</small><b>집 비교하기</b><span>관심 매물의 보증금과 월세, 주변 생활환경을 함께 비교해요.</span></div>
+          <div className="flow-step"><small>03</small><b>계약부터 입주까지</b><span>계약서와 보증을 확인하고 이사 준비와 입주 후 할 일을 챙겨요.</span></div>
         </section>
-        <div className="bottom-row"><section className="policy-banner"><span className="policy-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M12 3 5 6v5c0 4.6 3 8.3 7 10 4-1.7 7-5.4 7-10V6l-7-3Z" /><path d="M8.5 12.5 11 15l4.5-5" /><path d="M3 19h5M16 19h5" /></svg></span><div><b>내가 받을 수 있는<br />청년 주거 혜택을 찾으세요.</b><span>지역별 월세 지원과 LH·SH 청약 정보를 조건에 맞춰 확인해 보세요.</span></div></section><section className="guide-entry"><button className="guide-entry-card" type="button" onClick={() => onNavigate("guide")}><span className="guide-entry-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z" /><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z" /><path d="M7 8h1.5M7 11h1.5M15.5 8H17M15.5 11H17" /></svg></span><div className="guide-entry-body"><b>이용 가이드</b><span>조건 입력부터 계약 전 점검까지,<br />서비스 이용 방법을 단계별로 안내해요.</span><ol className="guide-entry-steps">{guideSteps.map((label, index) => <li key={label}><i>{String(index + 1).padStart(2, "0")}</i>{label}</li>)}</ol></div></button></section></div>
+        <div className="bottom-row"><section className="policy-banner"><div className="policy-body"><div className="policy-copy"><small className="landing-section-kicker">나에게 맞는 주거 지원</small><b>내가 받을 수 있는<br />청년 주거 혜택을 찾으세요.</b><span>지역별 월세 지원과 LH·SH 청약 정보를 확인하고, 신청 전 자격과 일정을 살펴보세요.</span><button className="policy-entry-button" type="button" onClick={() => onNavigate("support")}>주거지원 정책 보기</button></div><div className="policy-details"><ul className="policy-highlights"><li><span className="policy-list-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M3 10.5 12 3l9 7.5M5.5 9.5V21h13V9.5M9 21v-6h6v6" /></svg></span><div><strong>월세 지원</strong><small>지역별 청년 주거비 지원을 살펴봐요.</small></div></li><li><span className="policy-list-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M4 21V5l8-2v18M12 8h8v13M7 8h2M7 12h2M7 16h2M15 11h2M15 15h2M2 21h20" /></svg></span><div><strong>공공 주택</strong><small>LH·SH 청약 정보를 확인해요.</small></div></li><li><span className="policy-list-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="5" width="16" height="16" rx="2" /><path d="M8 3v4M16 3v4M4 10h16M8 15l2 2 5-5" /></svg></span><div><strong>신청 전 확인</strong><small>지원 대상과 접수 일정을 살펴봐요.</small></div></li></ul><p className="policy-note">지원 조건과 모집 일정은 각 공고와 공식 기관에서 최종 확인해 주세요.</p></div></div></section><section className="guide-entry"><div className="guide-entry-body"><small className="landing-section-kicker">처음이어도 어렵지 않게</small><b>이용 가이드</b><span>조건 입력부터 계약 전 점검까지,<br />서비스 이용 순서를 확인해 보세요.</span><ol className="guide-entry-steps">{guideSteps.map(([label, description], index) => <li key={label}><i>{String(index + 1).padStart(2, "0")}</i><strong>{label}</strong><small>{description}</small></li>)}</ol><button className="guide-entry-button" type="button" onClick={() => onNavigate("guide")}>이용 가이드 보기</button></div></section></div>
         <style>{`
           .bottom-row{grid-template-columns:1fr 1fr;align-items:start}.bottom-row>section{min-height:166px}.policy-banner{height:166px;justify-content:flex-start;gap:34px}.policy-banner>div{flex:0 1 auto}.bottom-row>section:last-child{padding:0}.candidate-heading{display:flex;align-items:start;justify-content:space-between}.candidate-heading .candidate-shortcut{margin:0;border:0;background:transparent;color:var(--color-primary-strong);font-size:12px;font-weight:800}.candidate-heading .candidate-shortcut:hover{text-decoration:underline}.area-card{font:inherit;text-align:left}.area-card:hover{border-color:var(--color-primary);background:var(--color-surface-soft)}.candidate-section{min-width:0}.candidate-section ol.area-list{margin:0;padding:0;list-style:none}.candidate-section ol.area-list>li{display:flex;flex:1;min-width:0}.candidate-section .area-card{flex-direction:column;align-items:stretch;gap:5px;width:100%;padding:12px 13px;background:#fff}.area-card .area-rank{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 0 2px;color:var(--color-primary-strong);font-size:12px;font-weight:900}.area-card .area-rank em{padding:2px 7px;border-radius:999px;background:var(--color-surface-soft);font-style:normal;font-size:11px;font-weight:800}.candidate-section .area-card b{font-size:14px;line-height:1.35;word-break:keep-all}.area-card .area-reasons{margin:0;line-height:1.45;word-break:keep-all}.area-card .area-price{display:block;margin-top:auto;padding-top:6px;border-top:1px solid var(--color-background);color:var(--color-text);font-size:12px;font-weight:800}.area-card-loading{min-height:88px;flex:1;background:var(--color-surface-soft)}.candidate-basis{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:-6px 0 12px;color:var(--color-text-muted);font-size:12px}.candidate-basis-link{padding:0;border:0;background:transparent;color:var(--color-primary-strong);font-size:12px;font-weight:800}.candidate-basis-link:hover{text-decoration:underline}@media(max-width:760px){.candidate-section ol.area-list>li{min-width:200px}}@media(max-width:760px){.bottom-row>section,.policy-banner{min-height:auto;height:auto}.policy-banner{gap:20px}}
         `}</style>
-        <style>{`.guide-entry-card{display:flex;align-items:center;gap:26px;width:100%;height:166px;padding:25px 30px;border:1px solid var(--color-background);border-radius:13px;background:#fff;color:inherit;text-align:left;transition:border-color .2s ease,box-shadow .2s ease,background .2s ease}.guide-entry-card:hover{border-color:var(--color-primary);background:var(--color-surface);box-shadow:0 8px 22px rgb(var(--color-primary-rgb) / 0.071)}.guide-entry-icon{display:grid;place-items:center;flex:none;width:58px;height:58px;border-radius:50%;background:var(--color-surface-soft);color:var(--color-primary-strong)}.guide-entry-icon svg{width:28px;height:28px}.guide-entry-body{flex:1;min-width:0}.guide-entry-body>b{display:block;color:#18262b;font-size:21px;line-height:1.1;letter-spacing:-.5px}.guide-entry-body>span{display:block;margin-top:7px;font-size:11px;line-height:1.5;color:var(--color-text-muted)}.guide-entry-steps{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 0;padding:0;list-style:none}.guide-entry-steps li{display:flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;background:var(--color-surface-soft);color:var(--color-text-secondary);font-size:11px}.guide-entry-steps i{font-style:normal;font-weight:800;color:var(--color-primary-strong);font-size:10px}.guide-entry-arrow{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:50%;background:var(--color-surface-soft);color:var(--color-primary-strong);font-size:18px;transition:transform .2s ease,background .2s ease,color .2s ease}.guide-entry-card:hover .guide-entry-arrow{transform:translateX(3px);background:var(--color-primary-strong);color:#fff}.guide-entry-card:focus-visible{outline:2px solid var(--color-primary);outline-offset:2px}@media(max-width:760px){.guide-entry-card{height:auto;gap:16px;padding:20px}.guide-entry-icon{width:48px;height:48px}.guide-entry-body>b{font-size:18px}.guide-entry-arrow{display:none}}`}</style>
+        <style>{`.guide-entry-body{width:100%;min-width:0}.guide-entry-body>b{display:block;color:#18262b;font-size:21px;line-height:1.1;letter-spacing:-.5px}.guide-entry-body>span{display:block;margin-top:7px;font-size:11px;line-height:1.5;color:var(--color-text-muted)}.guide-entry-steps{display:flex;flex-wrap:wrap;gap:12px;margin:20px 0 0;padding:0;list-style:none}.guide-entry-steps li{display:flex;flex-direction:column;gap:6px;color:var(--color-text-secondary);font-size:13px}.guide-entry-steps i{font-style:normal;font-weight:800;color:var(--color-primary-strong);font-size:12px}.guide-entry-steps strong,.guide-entry-steps small{display:block}.guide-entry-button{margin-top:28px;min-height:44px;padding:0 18px;border:1px solid var(--color-primary-strong);border-radius:8px;background:var(--color-primary-strong);color:#fff;font-size:15px;font-weight:800}.guide-entry-button:hover{background:var(--color-primary-hover)}.guide-entry-button:focus-visible{outline:2px solid var(--color-primary);outline-offset:2px}`}</style>
       </main>
       <style>{`
         .housing-landing { color: #1c1e26; background: #fff; }
@@ -255,8 +278,82 @@ function LandingPage({ onStartAnalysis, onNavigate, onOpenRegionSearch }) {
         .easy-icon { position: relative; }
         .easy-icon::before { content: ""; position: absolute; inset: -7px; border: 1px solid #bcd0fa; border-radius: 50%; }
         .housing-landing .flow-step::after { content: none; }
+        .policy-entry-button { display: none; }
         @media (prefers-reduced-motion: reduce) { .candidate-section .area-card, .easy-item { transition: none; } }
+        @media (min-width: 901px) {
+          .landing-hero.landing-journey-hero { min-height: min(760px, calc(100dvh - 76px)); padding-inline: max(48px, calc((100% - 1280px) / 2)); background: var(--color-surface-soft); }
+          .landing-hero.landing-journey-hero::before,
+          .landing-maru-glow,
+          .landing-maru-sparkle { display: none; }
+          .landing-journey-hero .hero-copy h1 { letter-spacing: -.035em; }
+          .landing-journey-hero .hero-copy .desc { color: var(--color-text-secondary); }
+          .landing-journey-hero .hero-actions .start { box-shadow: none; }
+          .landing-maru-card { background: var(--color-surface); border-color: var(--color-border); box-shadow: none; }
+          .landing-content { box-sizing: border-box; width: 100%; max-width: 1376px; margin-inline: auto; display: flex; flex-direction: column; padding: 0 48px; }
+          .content-top { display: contents; }
+          .candidate-section { order: 1; }
+          .market-section { order: 2; }
+          .content-top > section:not(.candidate-section):not(.market-section) { order: 3; }
+          .flow-row { order: 4; }
+          .bottom-row { order: 5; }
+          .content-top > section, .market-section { min-height: 0; display: flex; flex-direction: column; justify-content: center; padding-block: 64px; margin-top: 0; border-bottom: 1px solid var(--color-border); }
+          .candidate-section .candidate-heading h2 { font-size: clamp(28px, 3vw, 42px); }
+          .candidate-section ol.area-list { margin-top: 24px; }
+          .candidate-section .area-card { min-height: 180px; }
+          .candidate-section .area-card b { font-size: 20px; }
+          .candidate-section .area-card .area-reasons { font-size: 14px; }
+          .candidate-section .area-card .area-price { font-size: 16px; }
+          .easy-title h2 { font-size: clamp(28px, 3vw, 42px); }
+          .easy-list { margin-top: 28px; }
+          .easy-item { min-height: 220px; border-color: var(--color-border); border-radius: 14px; background: #fff; box-shadow: none; }
+          .easy-item:hover { transform: none; box-shadow: none; }
+          .easy-item span:not(.easy-number) { font-size: 15px; }
+          .flow-row { min-height: 0; margin: 0; padding: 64px 0; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; align-content: center; border-bottom: 1px solid var(--color-border); background: none; }
+          .flow-intro { grid-column: 1 / -1; margin-bottom: 8px; }
+          .flow-intro b { font-size: clamp(28px, 3vw, 42px); }
+          .flow-step { min-height: 130px; padding: 22px 0 0; border-left: 0; border-top: 2px solid var(--color-border); }
+          .flow-intro > span { margin-top: 12px; font-size: 16px; line-height: 1.6; }
+          .flow-step { min-height: 0; }
+          .flow-step small { display: block; margin-bottom: 20px; color: var(--color-primary-strong); font-size: 13px; font-weight: 800; }
+          .flow-step b { font-size: 20px; }
+          .flow-step span { margin-top: 10px; font-size: 15px; line-height: 1.6; }
+          .bottom-row { display: grid; grid-template-columns: 1fr; gap: 0; margin: 0; }
+          .bottom-row > section, .bottom-row > section:last-child { min-height: 0; height: auto; padding: 64px 0; display: flex; align-items: center; }
+          .bottom-row > section:first-child { border-bottom: 1px solid var(--color-border); }
+          .housing-landing .policy-banner { background: transparent; border: 0; }
+          .policy-banner > .policy-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: clamp(48px, 7vw, 112px); width: 100%; min-width: 0; }
+          .policy-copy > span { max-width: 440px; margin-top: 16px; word-break: keep-all; }
+          .policy-highlights { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--color-border); }
+          .policy-highlights li { display: flex; align-items: center; gap: 18px; padding: 19px 0; border-bottom: 1px solid var(--color-border); }
+          .policy-highlights .policy-list-icon { display: grid; place-items: center; flex: none; width: 48px; height: 48px; margin: 0; border-radius: 12px; background: var(--color-surface-soft); color: var(--color-primary-strong); }
+          .policy-list-icon svg { width: 24px; height: 24px; }
+          .policy-highlights strong, .policy-highlights small { display: block; }
+          .policy-highlights strong { color: var(--color-text); font-size: 17px; }
+          .policy-highlights small { margin-top: 4px; color: var(--color-text-secondary); font-size: 14px; line-height: 1.5; }
+          .policy-note { margin: 16px 0 0; color: var(--color-text-muted); font-size: 12px; line-height: 1.6; }
+          .policy-entry-button { display: inline-flex; align-items: center; margin-top: 24px; min-height: 44px; padding: 0 18px; border: 1px solid var(--color-primary-strong); border-radius: 8px; background: var(--color-primary-strong); color: #fff; font-size: 15px; font-weight: 800; }
+          .policy-entry-button:hover { background: var(--color-primary-hover); }
+          .policy-banner b, .guide-entry-body > b { font-size: clamp(28px, 3vw, 42px); line-height: 1.3; }
+          .policy-banner span, .guide-entry-body > span { font-size: 16px; line-height: 1.7; }
+          .guide-entry-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; margin-top: 36px; }
+          .guide-entry-steps li { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 18px 0 0; border-top: 2px solid var(--color-border); border-radius: 0; background: transparent; font-size: 15px; }
+          .guide-entry-steps i { font-size: 12px; }
+          .guide-entry-steps strong { color: var(--color-text); font-size: 16px; }
+          .guide-entry-steps small { color: var(--color-text-secondary); font-size: 13px; line-height: 1.6; }
+        }
+        @media (min-width: 901px) and (prefers-reduced-motion: no-preference) {
+          .landing-reveal { opacity: .25; transform: translateY(20px); transition: opacity 550ms ease-out, transform 550ms ease-out; }
+          .landing-reveal-visible, .landing-reveal:focus-within { opacity: 1; transform: none; }
+          .landing-maru.landing-reveal-visible, .candidate-results.landing-reveal-visible, .easy-list.landing-reveal-visible { transition-delay: 80ms; }
+          .flow-step:nth-of-type(3).landing-reveal-visible { transition-delay: 70ms; }
+          .flow-step:nth-of-type(4).landing-reveal-visible { transition-delay: 140ms; }
+          .landing-reveal-group > .market-insight, .landing-reveal-group > .market-slider-shell, .landing-reveal-group > .market-empty { opacity: .25; transform: translateY(20px); transition: opacity 550ms ease-out, transform 550ms ease-out; }
+          .landing-reveal-group.landing-reveal-visible > .market-insight, .landing-reveal-group.landing-reveal-visible > .market-slider-shell, .landing-reveal-group.landing-reveal-visible > .market-empty, .landing-reveal-group > :focus-within { opacity: 1; transform: none; }
+        }
         @media (max-width: 900px) {
+          .content-top > .candidate-section { order: 1; }
+          .content-top > section:not(.candidate-section):not(.market-section) { order: 2; }
+          .content-top > .market-section { order: 3; }
           .landing-hero.landing-journey-hero { grid-template-columns: 1fr; min-height: auto; gap: 22px; padding: 48px 28px; }
           .landing-maru { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-self: auto; }
           .landing-maru img { height: 240px; }

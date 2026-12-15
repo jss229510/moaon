@@ -443,6 +443,18 @@
   text-align: center;
 }
 
+@media (min-width: 901px) {
+  .market-heading-note { font-size: 14px; line-height: 1.5; }
+  .market-segment button { min-height: 40px; font-size: 14px !important; }
+  .market-search input { font-size: 14px; }
+  .market-search input::placeholder { color: var(--color-text-muted); }
+  .market-search-list button { font-size: 14px !important; }
+  .market-search-list button:focus-visible { outline: 2px solid var(--color-primary-strong); outline-offset: -2px; }
+  .market-slide-toggle { min-height: 40px; font-size: 14px !important; }
+  .market-card-meta, .market-card-period, .market-card-sample { font-size: 13px; }
+  .market-card-period { color: var(--market-muted); }
+}
+
 @media (max-width: 1400px) {
   .market-card-list { grid-auto-columns: calc((100% - 48px) / 4); }
 }

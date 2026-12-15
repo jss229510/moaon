@@ -94,14 +94,14 @@ export default function OnboardingShell({ stepKey, direction = "forward", count,
         <span className="text-xl font-black tracking-tight text-brand-600">MOA:ON</span>
         {!count && headerLabel && <p className="m-0 text-sm font-semibold text-ink-500">{headerLabel}</p>}
         {count && (
-          <p className="m-0 text-sm font-semibold tabular-nums text-ink-500">
-            <span className="sr-only">진행 단계 </span>{count.current} / {count.total}
+          <p className="m-0 text-sm font-semibold tabular-nums text-ink-500 md:text-base">
+            <span className="sr-only md:not-sr-only">진행 단계 </span>{count.current} / {count.total}
           </p>
         )}
       </header>
 
       <div
-        className="h-1 w-full bg-brand-50"
+        className="h-1 w-full bg-brand-50 md:h-1.5"
         role="progressbar"
         aria-label="온보딩 진행률"
         aria-valuemin={0}

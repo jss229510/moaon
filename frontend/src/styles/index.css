@@ -56,6 +56,15 @@ html { scrollbar-gutter: stable; }
 .housing-app > .header .logo, .housing-app > .header .header-journey-link, .housing-app > .header .header-actions { flex-shrink: 0; white-space: nowrap; }
 .housing-app > .header nav { min-width: 0; gap: clamp(12px, 1.7vw, 30px); }
 .housing-app > .header nav button { flex-shrink: 0; white-space: nowrap; }
+@media (min-width: 1101px) {
+  .housing-app > .header { padding-inline: clamp(32px, 4vw, 80px); }
+  .housing-app > .header nav { align-items: center; }
+  .housing-app > .header nav button { min-height: 44px; padding-block: 0; }
+  .housing-app > .header nav button.active:after { bottom: 3px; height: 3px; }
+  .housing-app > .header .header-actions { gap: 14px; }
+  .housing-app > .header :is(.login-link, .mypage-link) { min-height: 44px; }
+  .housing-app > .header .header-notification-button { width: 44px; height: 44px; }
+}
 @media (max-width: 1100px) and (min-width: 761px) {
   .housing-app > .header { padding-inline: 20px; gap: 12px; }
   .housing-app > .header nav { gap: 12px; }
