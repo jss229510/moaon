@@ -186,8 +186,16 @@ function AuthPage({ mode, onModeChange, onComplete }) {
         .auth-v2-socials img{width:18px;height:18px}
         .auth-v2-switch{margin:clamp(10px,2vh,21px) 0 0;text-align:center;color:var(--color-text-muted);font-size:13px}
         .auth-v2-agree{margin:clamp(8px,1.5vh,15px) 0;color:var(--color-text-muted);font-size:12px}
+        .auth-v2-error{font-size:12px}
         .auth-v2.signup .auth-v2-copy{grid-column:2;grid-row:1}
         .auth-v2.signup .auth-v2-card-wrap{grid-column:1;grid-row:1}
+        @media(min-width:901px){
+          .auth-v2-field{font-size:14px}
+          .auth-v2-field input{font-size:16px}
+          .auth-v2-options,.auth-v2-divider,.auth-v2-switch,.auth-v2-agree,.auth-v2-verification-message{font-size:14px;line-height:1.5}
+          .auth-v2-mini-button,.auth-v2-socials button{font-size:14px}
+          .auth-v2-error{font-size:14px;line-height:1.5}
+        }
         /* 태블릿·모바일: 위쪽 파란 헤더 + 그 아래 카드 */
         @media(max-width:900px){
           .auth-v2{display:flex;flex-direction:column}
@@ -248,7 +256,7 @@ function AuthPage({ mode, onModeChange, onComplete }) {
               <span>브라우저 탭을 닫으면 로그아웃됩니다.</span>
               <button className="auth-v2-link" type="button" onClick={() => setError("비밀번호 찾기는 준비 중이에요.")}>비밀번호 찾기</button>
             </div>
-            {error && <p role="alert" style={{ margin: "0 0 12px", color: "#c45e4f", fontSize: 12, fontWeight: 800 }}>{error}</p>}
+            {error && <p className="auth-v2-error" role="alert" style={{ margin: "0 0 12px", color: "#c45e4f", fontWeight: 800 }}>{error}</p>}
             <button className="auth-v2-submit cta-button" type="submit">
               로그인
             </button>
@@ -342,7 +350,7 @@ function AuthPage({ mode, onModeChange, onComplete }) {
             <label className="auth-v2-agree">
               <input type="checkbox" required /> 필수 약관에 동의합니다
             </label>
-            {error && <p role="alert" style={{ margin: "0 0 12px", color: "#c45e4f", fontSize: 12, fontWeight: 800 }}>{error}</p>}
+            {error && <p className="auth-v2-error" role="alert" style={{ margin: "0 0 12px", color: "#c45e4f", fontWeight: 800 }}>{error}</p>}
             <button className="auth-v2-submit cta-button" type="submit">
               회원가입 완료
             </button>

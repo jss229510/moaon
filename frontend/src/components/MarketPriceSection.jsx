@@ -204,6 +204,7 @@ function MarketPriceSection({ onNavigate, recommendations }) {
   const [isPlaying, setIsPlaying] = useState(true);
   const reducedMotion = usePrefersReducedMotion();
   const searchRef = useRef(null);
+  const searchInputRef = useRef(null);
   const filterTouchedRef = useRef(false);
   const marketRegions = useMemo(() => market?.regions ?? [], [market]);
 
@@ -316,7 +317,6 @@ function MarketPriceSection({ onNavigate, recommendations }) {
       event.preventDefault();
       addRegion(searchResults[0]);
     }
-    if (event.key === "Escape") setIsSearchOpen(false);
   };
 
   const canSlide = cards.length > 1 && !reducedMotion;
@@ -382,9 +382,15 @@ function MarketPriceSection({ onNavigate, recommendations }) {
           </div>
         </div>
 
-        <div className="market-search" ref={searchRef}>
+        <div className="market-search" ref={searchRef} onKeyDown={(event) => {
+          if (event.key !== "Escape" || !isSearchOpen) return;
+          event.preventDefault();
+          searchInputRef.current?.focus();
+          setIsSearchOpen(false);
+        }}>
           <svg className="market-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /></svg>
           <input
+            ref={searchInputRef}
             type="text"
             value={query}
             placeholder="지역 추가 · 시도 > 시군구"
