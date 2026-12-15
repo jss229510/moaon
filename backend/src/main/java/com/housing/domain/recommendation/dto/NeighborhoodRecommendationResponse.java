@@ -12,6 +12,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.YearMonth;
 import java.util.List;
+import java.util.Map;
 
 /** 요청한 단계에서 검토한 동네 후보를 반환합니다. */
 public record NeighborhoodRecommendationResponse(
@@ -19,8 +20,15 @@ public record NeighborhoodRecommendationResponse(
         List<Candidate> candidates,
         // 각 순위 그룹에서 공통 데이터가 없어 점수 계산에서 제외된 지표입니다.
         List<String> excludedConfirmedCriteria,
-        List<String> excludedReferenceCriteria
+        List<String> excludedReferenceCriteria,
+        Map<String, Map<Preference, WalkingEvidence>> walkingEvidenceByRegion
 ) {
+    public NeighborhoodRecommendationResponse(Stage stage, List<Candidate> candidates,
+            List<String> excludedConfirmedCriteria, List<String> excludedReferenceCriteria) {
+        this(stage, candidates, excludedConfirmedCriteria, excludedReferenceCriteria, Map.of());
+    }
+
+    public record WalkingEvidence(int sampleCount, int measuredCount, boolean quotaExceeded, boolean budgetExhausted) {}
     /** 확정 순위와 참고 순위는 각 목록 안에서 따로 계산한 결과입니다. */
     public record Candidate(
             String regionCode, String name, BigDecimal latitude, BigDecimal longitude,
@@ -93,7 +101,9 @@ public record NeighborhoodRecommendationResponse(
      */
     public record NightWalkReference(int radiusMeters, Integer securityLightLocations,
                                      Integer crimePreventionCctvSites, Integer multiPurposeCctvSites,
-                                     String securityLightSource, String cctvSource) {
+                                     String securityLightSource, String cctvSource,
+                                     // 생활방범과 다목적을 합친 CCTV 위치 수(같은 좌표는 한 곳). 지자체마다 분류가 달라 주 지표로 씁니다.
+                                     Integer cctvSites) {
     }
 
     /** A verified place can be displayed even when its walking route is unavailable. */
@@ -121,8 +131,16 @@ public record NeighborhoodRecommendationResponse(
      */
     public record HousingEstimate(
             Long medianDepositWon, Long medianMonthlyRentWon, int transactionCount,
-            DataSource source, YearMonth transactionMonth, YearMonth firstTransactionMonth
+            DataSource source, YearMonth transactionMonth, YearMonth firstTransactionMonth,
+            // 동네 거래가 부족할 때 함께 보여 주는 같은 시·군·구 전체 시세입니다. 예산 판단에는 쓰지 않습니다.
+            DistrictRentReference districtReference
     ) {
+        public HousingEstimate(Long medianDepositWon, Long medianMonthlyRentWon, int transactionCount,
+                               DataSource source, YearMonth transactionMonth, YearMonth firstTransactionMonth) {
+            this(medianDepositWon, medianMonthlyRentWon, transactionCount, source, transactionMonth,
+                    firstTransactionMonth, null);
+        }
+
         public HousingEstimate(Long medianDepositWon, Long medianMonthlyRentWon, int transactionCount, DataSource source) {
             this(medianDepositWon, medianMonthlyRentWon, transactionCount, source, null, null);
         }
@@ -131,6 +149,11 @@ public record NeighborhoodRecommendationResponse(
                                DataSource source, YearMonth transactionMonth) {
             this(medianDepositWon, medianMonthlyRentWon, transactionCount, source, transactionMonth, transactionMonth);
         }
+    }
+
+    /** 같은 시·군·구 전체 실거래 중앙값입니다. 표본이 적으면 중앙값은 null이고 건수만 전달합니다. */
+    public record DistrictRentReference(String districtName, Long medianDepositWon, Long medianMonthlyRentWon,
+                                        int transactionCount) {
     }
 
     /** 개별 조건의 판단 결과와 자료가 부족한 이유를 설명합니다. */

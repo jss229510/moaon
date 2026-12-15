@@ -4,7 +4,7 @@
   "vegetation": {
     "source": "ESA WorldCover 2021 v200",
     "attribution": "© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
-    "tile": "N33E129",
+    "tiles": ["N33E129", "N33E126"],
     "greenClasses": [
       10,
       20,
@@ -36,6 +36,21 @@
     "2650010400": {
       "greenPercent": 6.8952,
       "pubsPerResidentialPoint": 17.7092
+    },
+    "1217010700": {
+      "greenPercent": 21.7169
+    },
+    "1217011200": {
+      "greenPercent": 9.0101
+    },
+    "1217011300": {
+      "greenPercent": 6.9599
+    },
+    "1217011400": {
+      "greenPercent": 13.2701
+    },
+    "1217011500": {
+      "greenPercent": 15.3009
     }
   }
 }

@@ -23,11 +23,13 @@ import com.housing.domain.recommendation.dto.NeighborhoodRecommendationResponse.
 import com.housing.domain.recommendation.dto.NeighborhoodRecommendationResponse.CommuteSummary;
 import com.housing.domain.recommendation.dto.NeighborhoodRecommendationResponse.ConditionCheck;
 import com.housing.domain.recommendation.dto.NeighborhoodRecommendationResponse.DataSource;
+import com.housing.domain.recommendation.dto.NeighborhoodRecommendationResponse.DistrictRentReference;
 import com.housing.domain.recommendation.dto.NeighborhoodRecommendationResponse.FacilityEvidence;
 import com.housing.domain.recommendation.dto.NeighborhoodRecommendationResponse.HousingEstimate;
 import com.housing.domain.recommendation.dto.NeighborhoodRecommendationResponse.MajorRoadProximity;
 import com.housing.domain.recommendation.dto.NeighborhoodRecommendationResponse.NightWalkReference;
 import com.housing.domain.recommendation.dto.NeighborhoodRecommendationResponse.ScoreReason;
+import com.housing.domain.recommendation.dto.NeighborhoodRecommendationResponse.WalkingEvidence;
 
 import com.housing.domain.recommendation.service.CentumCandidateCatalog.Neighborhood;
 import com.housing.domain.recommendation.service.CentumCandidateCatalog.Point;
@@ -190,14 +192,16 @@ public class NeighborhoodRecommendationService {
 
         if (request.stage() == Stage.COMMUTE) {
             List<Candidate> candidates = evaluated.stream()
-                    .map(result -> toCandidate(result, null, null, nightWalkReference(result.neighborhood())))
+                    .map(result -> toCandidate(result, null, null, nightWalkReference(result.neighborhood()),
+                            candidateName(result.neighborhood(), evaluated)))
                     .sorted(candidateOrder())
                     .toList();
             return new NeighborhoodRecommendationResponse(Stage.COMMUTE, candidates, List.of(), List.of());
         }
 
+        Map<String, Map<Preference, WalkingEvidence>> walkingEvidence = new HashMap<>();
         Map<String, Map<Preference, NeighborhoodRanker.Coverage>> coverage = measureCoverage(
-                request, orderedPreferences, evaluated, busRouteNumber, busRouteStopIds);
+                request, orderedPreferences, evaluated, busRouteNumber, busRouteStopIds, walkingEvidence);
         var ranking = NeighborhoodRanker.rank(evaluated.stream()
                 .map(result -> new RankingCandidate(result.neighborhood().regionCode(), result.status(),
                         result.commute().minutes(), coverage.getOrDefault(result.neighborhood().regionCode(), Map.of()),
@@ -207,17 +211,19 @@ public class NeighborhoodRecommendationService {
         Map<String, RankedCandidate> reference = indexRanks(ranking.reference().candidates());
         List<Candidate> candidates = evaluated.stream()
                 .map(result -> toCandidate(result, confirmed.get(result.neighborhood().regionCode()),
-                        reference.get(result.neighborhood().regionCode()), nightWalkReference(result.neighborhood())))
+                        reference.get(result.neighborhood().regionCode()), nightWalkReference(result.neighborhood()),
+                        candidateName(result.neighborhood(), evaluated)))
                 .sorted(candidateOrder())
                 .toList();
 
         return new NeighborhoodRecommendationResponse(Stage.FINAL, candidates,
-                ranking.confirmed().excludedCriteria(), ranking.reference().excludedCriteria());
+                ranking.confirmed().excludedCriteria(), ranking.reference().excludedCriteria(), walkingEvidence);
     }
 
     private Map<String, Map<Preference, NeighborhoodRanker.Coverage>> measureCoverage(
             NeighborhoodRecommendationRequest request, Set<Preference> preferences,
-            List<EvaluatedNeighborhood> candidates, String busRouteNumber, Set<String> busRouteStopIds) {
+            List<EvaluatedNeighborhood> candidates, String busRouteNumber, Set<String> busRouteStopIds,
+            Map<String, Map<Preference, WalkingEvidence>> walkingEvidence) {
         var eligible = candidates.stream().filter(candidate -> candidate.status() != NOT_MATCHED)
                 .map(candidate -> candidate.neighborhood().regionCode()).toList();
         if (eligible.isEmpty() || preferences.stream().noneMatch(
@@ -248,8 +254,17 @@ public class NeighborhoodRecommendationService {
                         : residentialWalking.measure(eligible, 10, preference, context, route, busRouteStopIds, budget, regional);
                 var groups = observations.stream().collect(Collectors.groupingBy(ResidentialWalkingSampler.Observation::regionCode));
                 int target = NeighborhoodRanker.targetMinutes(preference, request.maxWalkMinutes());
-                groups.forEach((region, points) -> coverage.computeIfAbsent(region, ignored -> new EnumMap<>(Preference.class))
-                        .put(preference, NeighborhoodRanker.summarize(points, target)));
+                groups.forEach((region, points) -> {
+                    var result = NeighborhoodRanker.summarize(points, target);
+                    coverage.computeIfAbsent(region, ignored -> new EnumMap<>(Preference.class)).put(preference, result);
+                    boolean quotaExceeded = points.stream().anyMatch(point ->
+                            point.status() == ResidentialWalkingSampler.Status.QUOTA_EXCEEDED);
+                    boolean budgetExhausted = points.stream().anyMatch(point ->
+                            point.status() == ResidentialWalkingSampler.Status.BUDGET_EXHAUSTED);
+                    walkingEvidence.computeIfAbsent(region, ignored -> new EnumMap<>(Preference.class))
+                            .put(preference, new WalkingEvidence(result.total(), result.measured(),
+                                    quotaExceeded, budgetExhausted));
+                });
             } catch (InterruptedException exception) {
                 Thread.currentThread().interrupt();
                 break;
@@ -288,11 +303,13 @@ public class NeighborhoodRecommendationService {
             for (var entry : root.path("candidates").properties()) {
                 JsonNode green = entry.getValue().path("greenPercent");
                 JsonNode pubs = entry.getValue().path("pubsPerResidentialPoint");
-                if (!green.isNumber() || !pubs.isNumber()) continue;
+                if (!green.isNumber()) continue;
                 double greenPercent = green.asDouble();
-                double pubsPerPoint = pubs.asDouble();
-                if (!(greenPercent >= 0 && greenPercent <= 100 && Double.isFinite(pubsPerPoint) && pubsPerPoint >= 0)) continue;
-                values.put(entry.getKey(), new NeighborhoodComfort(greenPercent, pubsPerPoint));
+                if (!(greenPercent >= 0 && greenPercent <= 100)) continue;
+                double pubsPerPoint = pubs.asDouble(Double.NaN);
+                Double verifiedPubsPerPoint = pubs.isNumber() && Double.isFinite(pubsPerPoint) && pubsPerPoint >= 0
+                        ? pubsPerPoint : null;
+                values.put(entry.getKey(), new NeighborhoodComfort(greenPercent, verifiedPubsPerPoint));
             }
             return Map.copyOf(values);
         } catch (IOException | JacksonException exception) {
@@ -301,7 +318,7 @@ public class NeighborhoodRecommendationService {
         }
     }
 
-    record NeighborhoodComfort(double greenPercent, double pubsPerResidentialPoint) {}
+    record NeighborhoodComfort(double greenPercent, Double pubsPerResidentialPoint) {}
 
     static Map<String, MajorRoadProximity> loadMajorRoadProximity(InputStream source) {
         if (source == null) {
@@ -355,7 +372,7 @@ public class NeighborhoodRecommendationService {
                 List<RentTransaction> transactions = new ArrayList<>();
                 for (int offset = 0; offset < RENT_BASE_MONTHS; offset++) {
                     for (BuildingType buildingType : buildingTypes) {
-                        transactions.addAll(rentClient.fetch(buildingType, rentDistrictCode(district.getKey(), latest.minusMonths(offset)), latest.minusMonths(offset)));
+                        transactions.addAll(fetchRentMonth(buildingType, district.getKey(), latest.minusMonths(offset)));
                     }
                 }
                 Map<String, HousingEstimate> byNeighborhood =
@@ -368,23 +385,32 @@ public class NeighborhoodRecommendationService {
                 if (sparse) {
                     for (int offset = RENT_BASE_MONTHS; offset < RENT_EXTENDED_MONTHS; offset++) {
                         for (BuildingType buildingType : buildingTypes) {
-                            transactions.addAll(rentClient.fetch(buildingType, rentDistrictCode(district.getKey(), latest.minusMonths(offset)), latest.minusMonths(offset)));
+                            transactions.addAll(fetchRentMonth(buildingType, district.getKey(), latest.minusMonths(offset)));
                         }
                     }
                     byNeighborhood = NeighborhoodRentAggregator.summarize(transactions, housing.leaseType());
                     months = RENT_EXTENDED_MONTHS;
                 }
                 YearMonth first = latest.minusMonths(months - 1L);
+                DistrictRentReference districtReference = districtReference(
+                        NeighborhoodRentAggregator.summarizeDistrict(transactions, housing.leaseType()),
+                        district.getValue());
                 for (Neighborhood neighborhood : district.getValue()) {
                     HousingEstimate estimate = byNeighborhood.get(neighborhood.name());
                     if (estimate == null) {
+                        // 동네 거래가 없어도 같은 시·군·구 시세가 있으면 참고값으로 함께 보냅니다.
+                        if (districtReference != null) {
+                            estimates.put(neighborhood.regionCode(), new HousingEstimate(null, null, 0,
+                                    DataSource.RENTAL_TRANSACTIONS, latest, first, districtReference));
+                        }
                         continue;
                     }
                     boolean enough = estimate.transactionCount() >= MIN_RENT_SAMPLE;
                     estimates.put(neighborhood.regionCode(), new HousingEstimate(
                             enough ? estimate.medianDepositWon() : null,
                             enough ? estimate.medianMonthlyRentWon() : null,
-                            estimate.transactionCount(), estimate.source(), latest, first));
+                            estimate.transactionCount(), estimate.source(), latest, first,
+                            enough ? null : districtReference));
                 }
             } catch (IOException exception) {
                 LOGGER.warn("MOLIT rent lookup failed for district {}", district.getKey());
@@ -396,9 +422,41 @@ public class NeighborhoodRecommendationService {
         return estimates;
     }
 
-    private static String rentDistrictCode(String districtCode, YearMonth month) {
-        if ("12170".equals(districtCode) && month.isBefore(YearMonth.of(2026, 7))) return "46170";
-        return districtCode;
+    // 전남광주통합특별시(2026-07 출범) 시·군·구의 통합 전 코드입니다. 실거래가 신고는 2026-06까지 옛 코드로 조회됩니다.
+    private static final YearMonth JEONNAM_GWANGJU_MERGER = YearMonth.of(2026, 7);
+    private static final Map<String, String> PRE_MERGER_DISTRICT_CODES = Map.ofEntries(
+            Map.entry("12110", "46110"), Map.entry("12130", "46130"), Map.entry("12150", "46150"),
+            Map.entry("12170", "46170"), Map.entry("12190", "46230"),
+            Map.entry("12210", "29110"), Map.entry("12240", "29140"), Map.entry("12270", "29155"),
+            Map.entry("12300", "29170"), Map.entry("12330", "29200"),
+            Map.entry("12710", "46710"), Map.entry("12720", "46720"), Map.entry("12730", "46730"),
+            Map.entry("12740", "46770"), Map.entry("12750", "46780"), Map.entry("12760", "46790"),
+            Map.entry("12770", "46800"), Map.entry("12780", "46810"), Map.entry("12790", "46820"),
+            Map.entry("12800", "46830"), Map.entry("12810", "46840"), Map.entry("12820", "46860"),
+            Map.entry("12830", "46870"), Map.entry("12840", "46880"), Map.entry("12850", "46890"),
+            Map.entry("12860", "46900"), Map.entry("12870", "46910"));
+
+    /**
+     * 새 시·군·구 코드로 먼저 조회합니다. 통합 전 신고분이 옛 코드에만 남아 있는 달이 있을 수 있어,
+     * 새 코드 결과가 0건이고 옛 코드가 있으면 옛 코드로 한 번 더 조회합니다(두 결과를 합치지 않아 중복이 없습니다).
+     */
+    private List<RentTransaction> fetchRentMonth(BuildingType buildingType, String districtCode, YearMonth month)
+            throws IOException, InterruptedException {
+        List<RentTransaction> transactions = rentClient.fetch(buildingType, districtCode, month);
+        String previousCode = PRE_MERGER_DISTRICT_CODES.get(districtCode);
+        if (transactions.isEmpty() && previousCode != null && month.isBefore(JEONNAM_GWANGJU_MERGER)) {
+            return rentClient.fetch(buildingType, previousCode, month);
+        }
+        return transactions;
+    }
+
+    private static DistrictRentReference districtReference(HousingEstimate district, List<Neighborhood> neighborhoods) {
+        if (district == null) return null;
+        String name = neighborhoods.stream().map(Neighborhood::district).filter(java.util.Objects::nonNull)
+                .findFirst().orElse("같은 구");
+        boolean enough = district.transactionCount() >= MIN_RENT_SAMPLE;
+        return new DistrictRentReference(name, enough ? district.medianDepositWon() : null,
+                enough ? district.medianMonthlyRentWon() : null, district.transactionCount());
     }
 
     private static String period(HousingEstimate estimate) {
@@ -498,6 +556,9 @@ public class NeighborhoodRecommendationService {
             var housing = request.housing();
             if (estimate == null) {
                 checks.add(new ConditionCheck("AREA_RENT_DATA", NEEDS_REVIEW, "이 동네의 해당 유형 실거래 시세를 확인하지 못했어요."));
+            } else if (estimate.transactionCount() == 0) {
+                checks.add(new ConditionCheck("AREA_RENT_DATA", NEEDS_REVIEW, "최근 " + RENT_EXTENDED_MONTHS
+                        + "개월 동안 이 동네의 해당 유형 실거래가 없어요. 같은 시·군·구 시세를 참고로 보여 드려요."));
             } else if (estimate.medianDepositWon() == null) {
                 checks.add(new ConditionCheck("AREA_RENT_DATA", NEEDS_REVIEW, "시세 자료 부족: 최근 "
                         + RENT_EXTENDED_MONTHS + "개월 실거래가 " + estimate.transactionCount() + "건뿐이라 중앙값을 내지 않았어요."));
@@ -529,7 +590,7 @@ public class NeighborhoodRecommendationService {
 
         if (request.stage() == Stage.FINAL && orderedPreferences.contains(Preference.QUIET_AT_NIGHT)) {
             var comfort = comfortByRegion.get(neighborhood.regionCode());
-            if (comfort != null) {
+            if (comfort != null && comfort.pubsPerResidentialPoint() != null) {
                 checks.add(new ConditionCheck("NIGHTLIFE_DISTRIBUTION", NEEDS_REVIEW, String.format(Locale.ROOT,
                         "주거지 표본 10곳의 반경 300m 안 등록 주점이 건물 수를 반영해 평균 %.1f곳이에요.",
                         comfort.pubsPerResidentialPoint())));
@@ -692,11 +753,22 @@ public class NeighborhoodRecommendationService {
                 nightWalkPoints.countNear(NightWalkPoints.Kind.SECURITY_LIGHT, latitude, longitude),
                 nightWalkPoints.countNear(NightWalkPoints.Kind.CRIME_PREVENTION_CCTV, latitude, longitude),
                 nightWalkPoints.countNear(NightWalkPoints.Kind.MULTI_PURPOSE_CCTV, latitude, longitude),
-                nightWalkPoints.source("L"), nightWalkPoints.source("C"));
+                nightWalkPoints.source("L"), nightWalkPoints.source("C"),
+                nightWalkPoints.countNearAny(latitude, longitude,
+                        NightWalkPoints.Kind.CRIME_PREVENTION_CCTV, NightWalkPoints.Kind.MULTI_PURPOSE_CCTV));
+    }
+
+    /** 짧은 이름이 다른 후보와 겹치면(전국 검색에서 다른 시·도의 같은 구·동) 시·도까지 붙입니다. */
+    private static String candidateName(Neighborhood neighborhood, List<EvaluatedNeighborhood> candidates) {
+        String shortName = neighborhood.displayName();
+        boolean shared = candidates.stream().map(EvaluatedNeighborhood::neighborhood)
+                .anyMatch(other -> !other.regionCode().equals(neighborhood.regionCode())
+                        && other.displayName().equals(shortName));
+        return shared ? neighborhood.fullName() : shortName;
     }
 
     private static Candidate toCandidate(EvaluatedNeighborhood result, RankedCandidate confirmed, RankedCandidate reference,
-                                         NightWalkReference nightWalk) {
+                                         NightWalkReference nightWalk, String name) {
         Neighborhood neighborhood = result.neighborhood();
         RankedCandidate ranking = confirmed != null ? confirmed : reference;
         List<ScoreReason> reasons = ranking == null ? List.of() : ranking.reasons();
@@ -705,7 +777,7 @@ public class NeighborhoodRecommendationService {
                 .map(entry -> entry.getValue().toEvidence(entry.getKey(), false))
                 .toList();
 
-        return new Candidate(neighborhood.regionCode(), neighborhood.displayName(),
+        return new Candidate(neighborhood.regionCode(), name,
                 neighborhood.origin().latitude(), neighborhood.origin().longitude(), result.status(),
                 confirmed == null ? null : confirmed.rank(), confirmed == null ? null : confirmed.totalScore(),
                 reference == null ? null : reference.rank(), reference == null ? null : reference.totalScore(),

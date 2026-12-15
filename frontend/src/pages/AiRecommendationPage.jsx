@@ -637,6 +637,8 @@ async function searchWorkplaces(query) {
   });
   const addresses = await search(new maps.services.Geocoder(), "addressSearch");
   const rows = addresses.length ? addresses : await search(new maps.services.Places(), "keywordSearch");
+  const normalizeName = (value) => value.normalize("NFKC").replace(/\s+/g, "").toLowerCase();
+  const queryName = normalizeName(query);
   const unique = new Map();
   for (const row of rows) {
     const latitude = Number(row.y);
@@ -645,9 +647,15 @@ async function searchWorkplaces(query) {
     if (!row.x || !row.y || !Number.isFinite(latitude) || !Number.isFinite(longitude) || !address) continue;
     const label = row.place_name && row.place_name !== address ? row.place_name + " · " + address : address;
     const cityName = (row.address?.region_1depth_name || address.split(" ")[0]);
-    unique.set(label, { label, city: { name: cityName, work: [latitude, longitude], workplaceName: label.slice(0, 100), searchAreaCode: "ALL" } });
+    const placeName = normalizeName(row.place_name ?? "");
+    const key = JSON.stringify([placeName, address]);
+    if (unique.has(key)) continue;
+    unique.set(key, { placeName, option: { label, city: { name: cityName, work: [latitude, longitude], workplaceName: label.slice(0, 100), searchAreaCode: "ALL" } } });
   }
-  return [...unique.values()].slice(0, 5);
+  const candidates = [...unique.values()];
+  // Keep similarly named facilities out of exact-name results, while retaining separate addresses.
+  const exactMatches = queryName ? candidates.filter(({ placeName }) => placeName === queryName) : [];
+  return (exactMatches.length ? exactMatches : candidates).slice(0, 5).map(({ option }) => option);
 }
 
 // 통근 조회 전 미리보기 위치는 백엔드 추천 후보 목록(CentumCandidateCatalog)에서 받아 실제 결과와 같은 좌표를 씁니다.
@@ -752,7 +760,12 @@ function measuredPreference(card) {
 }
 
 function rankingPreference(card) {
-  return !card.custom && areaScorePreferences.has(card.id) ? card.id : measuredPreference(card);
+  if (!card.custom) return areaScorePreferences.has(card.id) ? card.id : measuredPreference(card);
+  const label = card.label.trim().replace(/\s+/g, " ");
+  return [...areaScorePreferences].find(key => {
+    const [name, alias] = preferencesByKey[key];
+    return label === name || label.match(alias)?.[0] === label;
+  }) ?? measuredPreference(card);
 }
 
 const criterionLabel = key => preferencesByKey[key]?.[0]
@@ -840,9 +853,19 @@ function finalConditions(answers, rankedPreferences, preferenceDetails, monthlyC
   };
 }
 
+// 동네 거래가 부족할 때 같은 시·군·구 전체 중앙값(참고값)을 보여 준다. 예산 판단에는 쓰지 않는다.
+function districtPriceLabel(row, type) {
+  const district = row.housing?.districtReference;
+  const amount = type === "월세" ? district?.medianMonthlyRentWon : district?.medianDepositWon;
+  return amount == null ? null : district.districtName + " 참고 " + resultMoney.format(amount) + "원";
+}
+
 function serverPriceLabel(row, type) {
   const amount = type === "월세" ? row.housing?.medianMonthlyRentWon : row.housing?.medianDepositWon;
-  if (amount == null) return row.housing?.transactionCount > 0 ? "시세 자료 부족" : "시세 미확인";
+  if (amount == null) {
+    return districtPriceLabel(row, type)
+      ?? (row.housing?.transactionCount > 0 ? "시세 자료 부족" : row.housing ? "최근 거래 없음" : "시세 미확인");
+  }
   const basis = row.housing?.source === "DEMO" ? "예시" : "중앙값";
   return [type, basis, resultMoney.format(amount) + "원"].join(" ");
 }
@@ -936,6 +959,7 @@ function useNeighborhoodCandidates(enabled, city, range, mode, final) {
         nightWalk: candidate.nightWalk ?? null,
         conditionChecks: candidate.conditionChecks,
         scoreReasons: candidate.scoreReasons ?? [],
+        walkingEvidence: payload.walkingEvidenceByRegion?.[candidate.regionCode] ?? {},
         facilities: Array.isArray(candidate.facilities) ? candidate.facilities : [],
         failures: candidate.conditionChecks
           .filter(check => check.status === "NOT_MATCHED")
@@ -981,6 +1005,14 @@ function ServerMarket({ row, answers }) {
     {row.housing?.transactionCount > 0 && <p>
       {rentPeriod(row.housing)}집계 거래 {row.housing.transactionCount}건
       {row.housing.medianDepositWon == null && " · 표본이 적어 중앙값을 내지 않았어요"}
+    </p>}
+    {row.housing && row.housing.transactionCount === 0 && <p>{rentPeriod(row.housing)}이 동네의 해당 유형 실거래가 없어요.</p>}
+    {row.housing?.districtReference && <p>
+      {districtPriceLabel(row, type)
+        ? "동네 거래가 적어 " + row.housing.districtReference.districtName + " 전체 거래 "
+          + row.housing.districtReference.transactionCount + "건의 중앙값을 참고로 보여 드려요. 동네마다 차이가 클 수 있어요."
+        : row.housing.districtReference.districtName + " 전체로 봐도 거래가 "
+          + row.housing.districtReference.transactionCount + "건뿐이라 참고 중앙값을 내지 않았어요."}
     </p>}
     <p>전용면적, 관리비, 예산 충족 여부는 개별 매물에서 확인할 수 있어요.</p>
   </div>;
@@ -1156,8 +1188,8 @@ function nightWalkMapLines(row, checks) {
 
   const lines = [];
   if (checks.includes("cctv")) {
-    lines.push("방범 CCTV " + nightWalkCountLabel(night.crimePreventionCctvSites));
-    lines.push("다목적 CCTV " + nightWalkCountLabel(night.multiPurposeCctvSites));
+    // 지자체마다 방범용을 '다목적'으로 분류하기도 해서 합계를 주 지표로 보여 준다.
+    lines.push("방범·다목적 CCTV " + nightWalkCountLabel(night.cctvSites));
   }
   if (checks.includes("lighting")) {
     lines.push("보안등 " + nightWalkCountLabel(night.securityLightLocations));
@@ -1171,6 +1203,7 @@ function CityEnvironmentReferences({ row, showQuietReference, preferences, night
   const lights = night?.securityLightLocations;
   const crimePreventionSites = night?.crimePreventionCctvSites;
   const multiPurposeSites = night?.multiPurposeCctvSites;
+  const cctvSites = night?.cctvSites;
   const nightChecks = nightWalkChecks ?? (preferences.has("NIGHT_WALK") ? ["lighting"] : emptyAnswers);
   return <>
     {showQuietReference && <div className="maru-road-reference">
@@ -1200,8 +1233,9 @@ function CityEnvironmentReferences({ row, showQuietReference, preferences, night
         <a href="https://www.data.go.kr/data/15017320/standard.do" target="_blank" rel="noreferrer">보안등 공공자료</a>
       </>}
       {nightChecks.includes("cctv") && <>
-        <span>방범 CCTV <strong>{nightWalkCountLabel(crimePreventionSites)}</strong></span>
-        <span>다목적 CCTV <strong>{nightWalkCountLabel(multiPurposeSites)}</strong></span>
+        <span>방범·다목적 CCTV <strong>{nightWalkCountLabel(cctvSites)}</strong></span>
+        <small>생활방범 {nightWalkCountLabel(crimePreventionSites)} · 다목적 {nightWalkCountLabel(multiPurposeSites)}
+          {" "}· 지자체마다 방범용 CCTV를 '다목적'으로 분류하기도 해서 합계로 비교해 주세요.</small>
         {night?.cctvSource && <small>{night.cctvSource}</small>}
         <a href="https://www.data.go.kr/data/15013094/standard.do" target="_blank" rel="noreferrer">CCTV 공공자료</a>
       </>}
@@ -1236,18 +1270,20 @@ function CandidateComparisonTable({ candidates, type, selected, onSelect, label 
   </table>;
 }
 
-function FinalCandidateList({ result, type, selected, onSelect, onEdit, environmentOrder }) {
+function FinalCandidateList({ result, type, selected, onSelect, onEdit, onEditPreferences, environmentOrder }) {
   const { status, rows, retry } = result;
   const matched = rows.filter(row => row.status === "MATCHED");
+  const hasMatchedScore = matched.some(row => row.totalScore != null);
   const secondary = [
     ["통근시간 확인 필요", "NEEDS_REVIEW", result.excludedReference],
     ["통근 조건 밖", "NOT_MATCHED", []],
   ];
-  const criteria = [...new Set([
-    ...environmentOrder.map(measuredPreference),
-    ...matched.flatMap(row => row.scoreReasons.map(reason => reason.criterion)),
-  ])].filter(key => matched.some(row => row.scoreReasons.some(reason => reason.criterion === key)));
   const omitted = (result.excludedConfirmed ?? []).filter(key => !cityReferencePreferences.has(key));
+  const criteria = [...new Set([
+    ...environmentOrder.map(rankingPreference),
+    ...matched.flatMap(row => row.scoreReasons.map(reason => reason.criterion)),
+    ...omitted,
+  ])].filter(key => omitted.includes(key) || matched.some(row => row.scoreReasons.some(reason => reason.criterion === key)));
 
   return <section className="maru-results maru-result-comparison" aria-label="동네 추천 결과">
     <h2>동네 비교</h2>
@@ -1262,24 +1298,41 @@ function FinalCandidateList({ result, type, selected, onSelect, onEdit, environm
       <button type="button" onClick={retry}>다시 조회</button>
     </>}
     {status === "ready" && (rows.length ? <>
-      {matched.length > 0 && <>
+      {matched.length > 0 && (
         <CandidateComparisonTable candidates={matched} type={type} selected={selected} onSelect={onSelect} label="통근 조건을 충족한 동네 비교" />
-        <p className="maru-comparison-note">동네를 선택하면 지도와 상세가 바뀌어요. 시세는 참고값이에요.</p>
-      </>}
-      {omitted.length > 0 && <p className="maru-comparison-note">비교에 필요한 표본이 부족한 항목 · {omitted.map(criterionLabel).join(", ")}</p>}
+      )}
+      {matched.length > 0 && !hasMatchedScore && <div className="maru-comparison-note">
+        <p>통근 조건을 충족한 동네는 찾았어요. 생활환경 순위를 계산하려면 비교할 수 있는 선호가 필요해요.</p>
+        <button type="button" onClick={onEditPreferences}>생활환경 선호 다시 선택</button>
+      </div>}
       {rows.some(isDemoCandidate) && <p>시연용 데이터가 포함되어 있어요.</p>}
-      {criteria.length > 0 && matched.length > 1 && <details className="maru-comparison-more">
-        <summary>선호 항목별 점수 비교</summary>
-        <table className="maru-comparison-table" aria-label="선호 항목별 점수">
-          <thead><tr><th scope="col">선호</th>{matched.map(row => <th scope="col" key={row.regionCode}>{row.name}</th>)}</tr></thead>
-          <tbody>{criteria.map(key => <tr key={key}><th scope="row">{criterionLabel(key)}</th>
-            {matched.map(row => {
-              const reason = row.scoreReasons.find(item => item.criterion === key);
-              return <td key={row.regionCode}>{reason ? reason.score + "점" : "미확인"}</td>;
-            })}
-          </tr>)}</tbody>
-        </table>
-      </details>}
+      {criteria.length > 0 && matched.length > 0 && <section className="maru-preference-score-panel" aria-label="선호 항목별 점수 비교">
+        <h3>선호 항목별 점수 비교</h3>
+        <div className="maru-preference-score-scroll">
+          <table className="maru-comparison-table" aria-label="선호 항목별 점수">
+            <thead><tr><th scope="col">선호</th>{matched.map(row => {
+              const shortName = row.name.trim().split(/\s+/).at(-1);
+              const ambiguous = matched.some(other => other !== row && other.name.trim().split(/\s+/).at(-1) === shortName);
+              return <th scope="col" key={row.regionCode} title={row.name}>{ambiguous ? row.name : shortName}</th>;
+            })}</tr></thead>
+            <tbody>{criteria.map(key => <tr key={key}><th scope="row">{criterionLabel(key)}</th>
+              {matched.map(row => {
+                const reason = row.scoreReasons.find(item => item.criterion === key);
+                const evidence = row.walkingEvidence?.[key];
+                let status = "자료 부족";
+                if (evidence?.quotaExceeded) status = "도보 API 한도 초과";
+                else if (evidence?.budgetExhausted) status = "분석 요청 한도 도달";
+                else if (evidence && evidence.measuredCount === evidence.sampleCount) status = "경로 확인 · 비교 제외";
+                return <td key={row.regionCode}>{reason ? <>
+                  <strong>{reason.score}점</strong>
+                  {reason.score === 0 && evidence?.measuredCount > 0 && <small> · 확인한 경로 중 조건 충족 없음</small>}
+                </> : status}</td>;
+              })}
+            </tr>)}</tbody>
+          </table>
+        </div>
+      </section>}
+      {omitted.length > 0 && <p className="maru-comparison-note">공통 비교에 필요한 자료를 확보하지 못해 점수에서 제외한 항목 · {omitted.map(criterionLabel).join(", ")}</p>}
       {secondary.map(([label, group, missing]) => {
         const candidates = rows.filter(row => row.status === group);
         return candidates.length > 0 && <details key={group} className="maru-comparison-more" open={matched.length === 0 ? true : undefined}>
@@ -1542,18 +1595,18 @@ const maruChatStyles = `
   .maru-chat .maru-chat-bubble { width: fit-content; max-width: min(100%, 760px); margin-right: auto; padding: 12px 15px; border-radius: 5px 16px 16px 16px; background: var(--maru-paper); }
   .maru-chat-bubble small { color: var(--maru-green); font-weight: 700; }
   .maru-chat .maru-chat-bubble.maru-night-walk-guide {
-    box-sizing: border-box; width: 100%; max-width: 940px;
-    margin-bottom: 12px; padding: clamp(16px, 2vw, 28px);
+    box-sizing: border-box; width: 100%; max-width: 760px;
+    margin-bottom: 10px; padding: clamp(12px, 1.3vw, 18px);
   }
   .maru-chat .maru-chat-thread .maru-night-walk-guide p {
-    margin: 8px 0 0; font-size: clamp(16px, 1.3vw, 20px); line-height: 1.6;
+    margin: 6px 0 0; font-size: clamp(14px, 1.1vw, 16px); line-height: 1.55;
   }
   .maru-night-walk-guide strong { color: var(--maru-ink); }
-  .maru-safemap-link { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--maru-line); }
-  .maru-chat .maru-chat-thread .maru-safemap-link p { margin-top: 0; font-size: clamp(14px, 1.1vw, 17px); }
+  .maru-safemap-link { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--maru-line); }
+  .maru-chat .maru-chat-thread .maru-safemap-link p { margin-top: 0; font-size: clamp(13px, 1vw, 15px); }
   .maru-safemap-link a {
-    display: inline-block; margin-top: 8px; padding: 7px 12px; border-radius: 999px;
-    background: var(--maru-green); color: #fff; font-size: 14px; font-weight: 700; text-decoration: none;
+    display: inline-block; margin-top: 6px; padding: 6px 11px; border-radius: 999px;
+    background: var(--maru-green); color: #fff; font-size: 13px; font-weight: 700; text-decoration: none;
   }
   .maru-safemap-link a:hover, .maru-safemap-link a:focus-visible { filter: brightness(1.08); }
   .maru-safemap-link small { display: block; margin-top: 6px; color: var(--maru-muted); font-weight: 500; }
@@ -1618,6 +1671,25 @@ const maruChatStyles = `
   .maru-comparison-table button:hover { text-decoration: underline; }
   .maru-rank-tag { font-size: 11px; font-weight: 750; white-space: nowrap; }
   .maru-flow .maru-comparison-note { margin: 8px 0; color: var(--maru-muted); font-size: 12px; }
+  .maru-preference-score-panel {
+    margin: 16px 0 10px;
+    padding: 14px;
+    border: 1px solid var(--maru-line);
+    border-radius: 14px;
+    background: var(--color-surface);
+  }
+  .maru-flow .maru-preference-score-panel h3 {
+    margin: 0 0 12px;
+    color: var(--maru-green);
+    font-size: 16px;
+    font-weight: 800;
+  }
+  .maru-preference-score-scroll { overflow-x: auto; }
+  .maru-preference-score-panel .maru-comparison-table th:first-child { width: 24%; }
+  .maru-preference-score-panel .maru-comparison-table th:last-child { width: auto; }
+  .maru-preference-score-panel .maru-comparison-table { min-width: 30rem; }
+  .maru-preference-score-panel .maru-comparison-table th:not(:first-child) { text-align: center; }
+  .maru-preference-score-panel .maru-comparison-table td { text-align: center; white-space: nowrap; }
   .maru-comparison-more { margin-top: 8px; }
   .maru-comparison-more summary { padding: 8px 0; color: var(--maru-green); cursor: pointer; font-size: 13px; font-weight: 700; }
   .maru-comparison-layout .maru-result-detail {
@@ -1823,7 +1895,7 @@ const preferenceContextQuestions = {
   },
   PARK: {
     title: "공원이나 산책로에서 주로 어떻게 지내고 싶으세요?",
-    choices: { "퇴근 후 가볍게 산책": "SHORT_WALK_AFTER_WORK", "주말에 길게 걷기": "LONG_WEEKEND_WALK", "반려견과 산책": "DOG_WALK" },
+    choices: { "퇴근 후 가볍게 산책": "SHORT_WALK_AFTER_WORK", "러닝": "SHORT_WALK_AFTER_WORK", "반려견과 산책": "DOG_WALK" },
     placeholder: "예: 퇴근하고 30분쯤 산책하고 싶어요",
   },
   CLINIC: {
@@ -1887,6 +1959,7 @@ function preferenceContextCode(id, answer) {
   const { choices } = preferenceContextQuestions[id];
   const label = answer.trim().replace(/\s+/g, " ").replace(/[.!?]+$/, "");
   if (Object.hasOwn(choices, label)) return choices[label];
+  if (id === "PARK" && label === "주말에 길게 걷기") return "LONG_WEEKEND_WALK";
   // Match only unambiguous standalone answers. Keep other text as a conversation note.
   if (id === "STATION_ACCESS") {
     if (/^(?:부산\s*)?1\s*호선(?:을?\s+자주 타요)?$/.test(label)) return "BUSAN_LINE_1";
@@ -1936,6 +2009,10 @@ function knownPreferenceDetails(card, raw = "") {
       if (types.length === 1) contextAnswer = types[0][0];
     }
   }
+  if (!contextAnswer && maxWalkMinutes != null && !/말고|빼고|아니|제외|싫/.test(text)) {
+    contextAnswer = text.split(/[,·]|\s+(?=(?:도보(?:로)?|걸어서)\s*\d+\s*분)/)
+      .map(part => part.trim()).find(part => preferenceContextCode(card.id, part)) ?? null;
+  }
   return { id: card.id, contextAnswer, maxWalkMinutes, note: text || null };
 }
 
@@ -1951,6 +2028,22 @@ function prefilledPreference(card) {
 
 function preferenceFollowupQuestion(card, pendingContext, supportsBusanRoutes = true) {
   const existing = knownPreferenceDetails(card, card.detail);
+  if (measuredPreference(card) === "CONVENIENCE_STORE" && !pendingContext) {
+    const minutes = defaultWalkTarget("CONVENIENCE_STORE");
+    return {
+      kind: "defaultWalking",
+      title: `편의점은 집에서 걸어서 ${minutes}분 이내로 볼게요.`,
+      description: "원하는 도보 한도가 있으면 시간을 바꿀 수 있어요.",
+      minutes,
+    };
+  }
+  if (rankingPreference(card) === "GREEN_SURROUNDINGS") {
+    return {
+      kind: "criteriaNotice",
+      title: "집 주변의 녹지 비율을 비교할게요.",
+      description: "자료가 있는 동네는 주거지 표본 주변 300m에서 나무와 풀밭이 차지하는 비율을 확인해요.",
+    };
+  }
   if (supportsBusanRoutes && !pendingContext && measuredPreference(card) === "BUS_STOP" && !existing.contextAnswer) {
     return {
       kind: "context",
@@ -1969,7 +2062,9 @@ function preferenceFollowupQuestion(card, pendingContext, supportsBusanRoutes = 
   }
   return {
     kind: "walking",
-    title: (card.id === "PARK" ? "공원이나 산책로 입구" : card.label) + "까지 집에서 걸어서 최대 몇 분까지 괜찮으세요?",
+    title: card.id === "PARK" && pendingContext?.answer === "러닝"
+      ? "러닝하러 갈 공원까지 집에서 걸어서 최대 몇 분까지 괜찮으세요?"
+      : (card.id === "PARK" ? "공원이나 산책로 입구" : card.label) + "까지 집에서 걸어서 최대 몇 분까지 괜찮으세요?",
     choices: ["5분 이내", "10분 이내", "15분 이내"],
     placeholder: "예: 도보 10분 이내",
   };
@@ -1982,8 +2077,8 @@ const commuteReplyMessages = {
   error: "답변을 불러오지 못했어요. 잠시 후 다시 시도하거나 아래 선택지를 골라주세요.",
 };
 
-// 온보딩에는 건물 유형이 없어서 이번 대화에서 고르게 하고, 방 구조가 여러 개면 비교할 하나를 고르게 합니다.
-function savedHousingReview(conditions, choice = {}) {
+// The saved profile can contain multiple room layouts, so confirm which one to reuse.
+function savedHousingReview(conditions, chosenRoom) {
   if (!conditions) return null;
   const { dealType, roomTypes: rooms, depositBudget, rentBudget } = conditions;
   const monthly = dealType === "월세";
@@ -1999,14 +2094,13 @@ function savedHousingReview(conditions, choice = {}) {
     && (monthly ? depositBudget >= 0 : depositBudget > 0);
   const validRent = !monthly || (rentBudget > 0 && rentBudget < 1000 && Number.isSafeInteger(toWon(rentBudget)));
   const roomChoices = rooms.length > 1 ? rooms.filter(room => Boolean(roomTypes[room])) : [];
-  const room = rooms.length === 1 ? rooms[0] : roomChoices.includes(choice.room) ? choice.room : null;
-  const building = Object.hasOwn(buildingTypes, choice.building) ? choice.building : noPreference;
+  const room = rooms.length === 1 ? rooms[0] : roomChoices.includes(chosenRoom) ? chosenRoom : null;
   const issue = !dealType ? "계약 유형" : !validDeposit || !validRent ? "예산" : !rooms.length ? "방 구조" : null;
   const confirmed = !issue && room && supportedRoom(room)
-    ? [dealType, building, room, monthly ? rentBudget : depositBudget, monthly ? depositBudget : null]
+    ? [dealType, room, monthly ? rentBudget : depositBudget, monthly ? depositBudget : null]
     : null;
 
-  return { items, confirmed, roomChoices, room, building, issue };
+  return { items, confirmed, roomChoices, room, issue };
 }
 
 export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSaveNeighborhood, onFindListings,
@@ -2084,7 +2178,7 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
   const [searchingWorkplace, setSearchingWorkplace] = useState(false);
   useEffect(() => () => { workplaceSearch.current += 1; }, []);
   const [city, range, mode, , type] = answers;
-  const done = answers.length === totalSteps;
+  const done = answers.length === totalSteps && (!centumOnly || answers[step.building] != null);
   const showGreeting = started && centumOnly && savedAnswers.length === 0 && reviewIndex === null;
   const nickname = getServerSession()?.nickname?.trim();
   const greetingName = nickname && (nickname.endsWith("님") ? nickname : nickname + "님");
@@ -2095,6 +2189,8 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
   const questionIndex = centumOnly
     ? done ? undefined : questionOrder.find(index => stepAnswer(index) == null && !isSkipped(index, answers))
     : answers.length;
+  const questionAnswers = centumOnly && questionIndex === step.building && answers.length > step.building
+    ? answers.slice(0, step.building) : answers;
   const isCommuteQuestion = centumOnly && (questionIndex === step.mode || questionIndex === step.range);
   const isPreferenceQuestion = centumOnly && questionIndex === step.environment;
   const nightWalkChecks = centumOnly && city && range && mode ? nightWalkReferenceChecks : emptyAnswers;
@@ -2133,9 +2229,12 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
   const customDraft = (choosingGroups || choosingDetails) && !noteTarget ? input.trim() : "";
   const customDraftExceedsLimit = Boolean(customDraft && itemLimitReached
     && !customPreferenceCards.some(card => card.selected && card.label === customDraft));
-  const [housingChoice, setHousingChoice] = useState({ room: null, building: noPreference });
-  const savedHousing = savedHousingReview(savedConditions, housingChoice);
-  const housingReview = centumOnly && questionIndex === step.lease ? savedHousing : null;
+  const [chosenSavedRoom, setChosenSavedRoom] = useState(null);
+  // "새 조건으로 입력하기"를 누르면 저장된 조건 카드를 접고 계약 유형부터 차례로 묻는다.
+  const [skipSavedHousing, setSkipSavedHousing] = useState(false);
+  const savedHousing = savedHousingReview(savedConditions, chosenSavedRoom);
+  const housingReview = centumOnly && questionIndex === step.lease && !skipSavedHousing ? savedHousing : null;
+  const reusableSavedHousing = Boolean(housingReview && !housingReview.issue);
   const showLiveReply = Boolean((isCommuteQuestion || followupCard || housingReview?.confirmed) && commuteReply);
   const activeTopic = done ? null : chatTopic(questionIndex);
   const answeredSteps = questionOrder.filter(index => stepAnswer(index) != null);
@@ -2147,7 +2246,7 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
     savedWorkRegion && savedWorkplace && ["근무지", savedWorkplace],
     ...(savedHousing?.items ?? []),
   ].filter(Boolean);
-  let question = getQuestion(answers);
+  let question = getQuestion(questionAnswers);
   if (centumOnly && questionIndex === step.city) {
     question = {
       title: "새 직장은 어디에 있어요?",
@@ -2378,7 +2477,7 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
         selected: null, showConditions: false, focus: false });
       return;
     }
-    const next = addAnswer(answers, value);
+    const next = addAnswer(questionAnswers, value);
     if (!next) {
       setError("지금 질문에 맞게 예시처럼 한 번 더 알려주세요.");
       return;
@@ -2402,6 +2501,7 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
       }
     }
     if (next.length === step.arrival) next.push(null);
+    if (questionAnswers !== answers) next.push(...answers.slice(next.length));
     const leaseChanged = centumOnly && questionIndex === step.lease && next[step.lease] !== savedAnswers[step.lease];
     onFlowChange({ savedAnswers: next, reviewIndex: null, selected: null, focus: false,
       ...(leaseChanged ? { monthlyCostLimitWon: null } : {}),
@@ -2464,7 +2564,9 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
 
   function acceptSavedHousingConditions(changes = {}, aiInput = null, interpretedWithAi = true) {
     if (!housingReview?.confirmed) return;
-    const [lease, building, room, budget, deposit] = housingReview.confirmed;
+    const [lease, room, budget, deposit] = housingReview.confirmed;
+    const sameLease = lease === savedAnswers[step.lease];
+    const building = sameLease ? savedAnswers[step.building] ?? null : null;
     const monthly = lease === "월세";
     const { depositWon, monthlyRentWon } = changes;
     const nextDeposit = depositWon == null ? null : depositWon / 10000;
@@ -2481,10 +2583,10 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
     setCommuteReply(null);
     onFlowChange({
       savedAnswers: [...answers, lease, building, room, monthly ? nextRent ?? budget : nextDeposit ?? budget,
-        monthly ? nextDeposit ?? deposit : null, ...(lease === savedAnswers[step.lease] ? savedAnswers.slice(step.environment) : [])],
+        monthly ? nextDeposit ?? deposit : null, ...(sameLease ? savedAnswers.slice(step.environment) : [])],
       housingAiReply: aiInput ? { prompt: aiInput, text: acknowledgement, interpretedWithAi } : null,
       reviewIndex: null, selected: null, focus: false,
-      monthlyCostLimitWon: lease === savedAnswers[step.lease] ? monthlyCostLimitWon : null,
+      monthlyCostLimitWon: sameLease ? monthlyCostLimitWon : null,
     });
   }
 
@@ -2497,7 +2599,7 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
       return;
     }
     if (housingReview?.confirmed && !["월세", "전세"].includes(typed)) {
-      const [lease, , room, budget, deposit] = housingReview.confirmed;
+      const [lease, room, budget, deposit] = housingReview.confirmed;
       const monthly = lease === "월세";
       const housing = {
         leaseType: monthly ? "MONTHLY" : "JEONSE",
@@ -2640,9 +2742,10 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
       return;
     }
     preferenceDialog.current?.close();
-    // 점수에 쓰이는 항목만 세부 질문을 합니다. 자료가 없는 항목은 질문 없이 참고 항목으로 저장합니다.
+    // Ask about ranked facilities and use defaults or explicit notes for the others.
     const allOrder = ordered.map(({ id, label, custom, detail, groupId }) => ({ id, label, custom, detail, groupId, ranked: rankedIds.has(id) }));
-    const followupOrder = allOrder.filter(card => Boolean(measuredPreference(card)));
+    const followupOrder = allOrder.filter(card => (card.ranked && measuredPreference(card))
+      || rankingPreference(card) === "GREEN_SURROUNDINGS");
     advancePreferenceFollowups({ order: followupOrder, allOrder, replies: [] });
   }
 
@@ -2675,6 +2778,15 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
     let maxWalkMinutes = confirmedMinutes ?? supplied.maxWalkMinutes ?? existing.maxWalkMinutes;
     if (followupQuestion.kind === "context") {
       contextAnswer = supplied.contextAnswer ?? null;
+      if (followupCard.id === "PARK" && contextAnswer === "러닝" && maxWalkMinutes == null) {
+        dismissCommuteReply();
+        setError("");
+        onFlowChange({ environmentFollowup: {
+          ...environmentFollowup,
+          pendingContext: { answer: contextAnswer, note },
+        } });
+        return;
+      }
       const measured = measuredPreference(followupCard);
       if (note && ["BUS_STOP", "STATION_ACCESS"].includes(measured)
           && !contextAnswer && (supplied.maxWalkMinutes == null || /번|호선|동해선/.test(note))) {
@@ -2684,12 +2796,6 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
       }
       const context = preferenceContextCode(followupCard.id, contextAnswer);
       if (unscoredContexts.has(context)) maxWalkMinutes = null;
-      else if (maxWalkMinutes == null) {
-        setError("");
-        setInput("");
-        onFlowChange({ environmentFollowup: { ...environmentFollowup, pendingContext: { answer: contextAnswer, note } } });
-        return;
-      }
     } else if (note && supplied.maxWalkMinutes == null && confirmedMinutes == null) {
       interpretReply(note, "walking");
       return;
@@ -2732,13 +2838,16 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
   function savePreferences(ordered, details = []) {
     const custom = ordered.filter(card => card.custom).map(card => card.label);
     const preferences = [...new Set(ordered.map(rankingPreference).filter(Boolean))];
+    const answered = new Set(details.map(detail => detail.id));
+    const notes = ordered.filter(card => card.detail && measuredPreference(card) && !answered.has(card.id))
+      .map(card => knownPreferenceDetails(card, card.detail));
 
     preferenceDialog.current?.close();
     onFlowChange({
       savedAnswers: [...answers, preferences],
       customEnvironmentPreferences: custom,
       environmentPreferenceOrder: ordered,
-      environmentPreferenceDetails: details,
+      environmentPreferenceDetails: [...details, ...notes],
       environmentFollowup: null,
       reviewIndex: null,
       selected: null,
@@ -2767,7 +2876,7 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
 
   function restart() {
     dismissCommuteReply();
-    setHousingChoice({ room: null, building: noPreference });
+    setChosenSavedRoom(null);
     onFlowChange({ started: Boolean(demoScenario), savedAnswers: [], aiCommuteInputs: {}, housingAiReply: null, customEnvironmentPreferences: [],
       environmentPreferenceOrder: [], environmentPreferenceDetails: [], environmentFollowup: null,
       reviewIndex: null, selected: null, showConditions: false, focus: false, monthlyCostLimitWon: null });
@@ -2826,16 +2935,6 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
           </div>
         )}
         {demoScenario && !city && <div className="maru-lh"><strong>서울에서 부산으로 이사하는 발표 예시</strong></div>}
-        {done && showConditions && <section className="maru-question" aria-label="입력한 추천 조건">
-          <h3>입력한 추천 조건</h3>
-          <Facts items={answeredSteps.map(index => [
-            chatStepLabel(index, centumOnly),
-            index === step.city && centumOnly ? conditionSummary(index)
-              : index === step.environment && environmentPreferenceOrder.length
-                ? environmentPreferenceOrder.map(card => card.detail ? card.label + " (" + card.detail + ")" : card.label).join(" · ")
-                : displayAnswer(index, stepAnswer(index)),
-          ])} />
-        </section>}
         {(visibleSteps.length > 0 || visibleFollowups.length > 0) &&
           <ol className="maru-chat-transcript" aria-label="현재 주제의 대화">
             {visibleSteps.map(index => {
@@ -2884,6 +2983,7 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
                 requestAnimationFrame(() => document.getElementById("maru-result-detail")?.scrollIntoView({ block: "start" }));
               }
             }} environmentOrder={environmentPreferenceOrder}
+              onEditPreferences={() => edit(step.environment)}
               onEdit={() => edit(!supportedRoom(answers[step.room]) ? step.room : final === null ? step.environment : step.range)} />
           </> : <>
             <DemoRecommendationReason winner={winner} answers={answers} />
@@ -2908,7 +3008,6 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
             {unverifiedCommuteNames.length > 0 &&
               <p><strong>{unverifiedCommuteNames.join("·")}</strong>은 통근시간을 추가로 확인해야 해요.</p>}
             <div className="maru-safemap-link">
-              <p>CCTV가 많다고 꼭 안전한 동네라고 보긴 어려워요. 실제 범죄 발생을 바탕으로 한 주의 구간은 행정안전부 생활안전지도에서 직접 확인해 보세요.</p>
               <a href={safemapUrl} target="_blank" rel="noreferrer">생활안전지도에서 범죄주의구간 보기 ↗</a>
               <small>지도 위쪽에서 확인할 동네를 검색하고 왼쪽 '치안안전'에서 '범죄주의구간'을 켜 보세요.</small>
             </div>
@@ -2918,14 +3017,14 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
             <h2>{followupCard ? followupQuestion.title
               : housingReview ? "저장된 주택 조건으로 찾아볼까요?"
               : isPreferenceQuestion ? "이제 동네에서 어떻게 지내고 싶은지 알려주세요" : question.title}</h2>
-            <p>{followupCard ? followupQuestion.kind === "walking"
+            <p>{followupCard ? followupQuestion.description ?? (followupQuestion.kind === "walking"
               ? "시설까지 걸어가는 시간이에요. 건너뛰면 기본 목표 " + defaultWalkTarget(measuredPreference(followupCard)) + "분으로 비교해요."
-              : "아래에서 고르거나 직접 답할 수 있어요."
+              : "선택하거나 원하는 조건을 적어주세요. 도보 한도를 함께 적지 않으면 기본 시간으로 비교해요.")
               : housingReview ? housingReview.confirmed ? "이 조건으로 계속하거나 아래에서 다시 고를 수 있어요."
               : "저장된 조건을 참고하고, 필요한 조건은 아래 질문에서 골라주세요."
               : isPreferenceQuestion ? "집 근처에 있으면 좋은 곳이나 중요하게 보는 환경을 골라주세요. 여러 개 고를 수 있어요."
               : centumOnly && answers.length === step.room ? "선호하는 방 구조를 하나 골라주세요."
-              : centumOnly && answers.length === step.building ? "개별 매물을 볼 때 확인할 건물 유형이에요." : question.description}</p>
+              : centumOnly && questionIndex === step.building ? "개별 매물을 볼 때 확인할 건물 유형이에요." : question.description}</p>
             {centumOnly && questionIndex === step.city && <div className="maru-choices" role="group" aria-label="이사할 지역">
               <label>시·도{" "}
                 <select value={searchProvinceCode} onChange={event => {
@@ -2964,24 +3063,22 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
                 <small>저장된 방 구조가 {housingReview.roomChoices.length}개예요. 이번 비교에 쓸 구조를 하나 골라주세요.</small>
                 <div className="maru-choices">{housingReview.roomChoices.map(room => <button type="button" key={room}
                   aria-pressed={housingReview.room === room}
-                  onClick={() => setHousingChoice(current => ({ ...current, room }))}>{room}</button>)}</div>
+                  onClick={() => setChosenSavedRoom(room)}>{room}</button>)}</div>
               </div>}
-            {housingReview && !housingReview.issue && (housingReview.confirmed || housingReview.roomChoices.length > 0) &&
-              <div className="maru-housing-choice" role="group" aria-label="시세를 볼 건물 유형">
-                <small>건물 유형은 저장돼 있지 않아요. 시세를 볼 유형을 골라주세요.</small>
-                <div className="maru-choices">{[...Object.keys(buildingTypes), noPreference].map(building =>
-                  <button type="button" key={building} aria-pressed={housingReview.building === building}
-                    onClick={() => setHousingChoice(current => ({ ...current, building }))}>{building}</button>)}</div>
-              </div>}
-            {housingReview?.confirmed && <button type="button" className="maru-primary"
-              onClick={() => { dismissCommuteReply(); acceptSavedHousingConditions(); }}>
-              저장된 주택 조건으로 계속
-            </button>}
+            {reusableSavedHousing && <div className="maru-actions">
+              {housingReview.confirmed && <button type="button" className="maru-primary"
+                onClick={() => { dismissCommuteReply(); acceptSavedHousingConditions(); }}>
+                저장된 주택 조건으로 계속
+              </button>}
+              <button type="button" onClick={() => { dismissCommuteReply(); setSkipSavedHousing(true); }}>
+                새 조건으로 입력하기
+              </button>
+            </div>}
             {reviewIndex !== null && <p><strong>이전에 입력한 답변</strong> · {displayAnswer(
               reviewIndex, reviewIndex === monthlyCostStep ? monthlyCostLimitWon : savedAnswers[reviewIndex],
             )}</p>}
           </div>
-          {!followupCard && <div className="maru-actions maru-choices">
+          {!followupCard && !reusableSavedHousing && <div className="maru-actions maru-choices">
             {showPreferencePicker ? (
               <button type="button" className="maru-primary" onClick={() => preferenceDialog.current?.showModal()}>
                 생활환경 선호 고르기
@@ -3003,7 +3100,18 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
               <button type="button" onClick={previousPreferenceFollowup}>
                 {environmentFollowup.pendingContext || environmentFollowup.replies.length ? "이전 선호 질문" : "우선순위로 돌아가기"}
               </button>
-              <button type="button" onClick={() => savePreferenceFollowup("")}>건너뛰기</button>
+              {followupQuestion.kind === "defaultWalking" ? <>
+                <button type="button" onClick={() => onFlowChange({ environmentFollowup: {
+                  ...environmentFollowup,
+                  pendingContext: { answer: "집에서 바로 갈 수 있게" },
+                } })}>시간 바꾸기</button>
+                <button type="button" className="maru-primary"
+                  onClick={() => savePreferenceFollowup("집에서 바로 갈 수 있게", followupQuestion.minutes)}>
+                  {followupQuestion.minutes}분으로 계속
+                </button>
+              </> : followupQuestion.kind === "criteriaNotice" ? (
+                <button type="button" className="maru-primary" onClick={() => savePreferenceFollowup("")}>계속</button>
+              ) : <button type="button" onClick={() => savePreferenceFollowup("")}>건너뛰기</button>}
             </div>
           </>}
           {showPreferencePicker && (
@@ -3015,7 +3123,7 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
                 </h2>
                 <button type="button" onClick={() => preferenceDialog.current?.close()}>닫기</button>
               </div>
-              <p>{rankingPreferences ? "점수에 쓰는 항목 중 중요한 것부터 최대 3개를 정할 수 있어요. 순위를 정하지 않은 항목에는 같은 가중치가 적용돼요."
+              <p>{rankingPreferences ? "중요한 항목을 최대 3개 정할 수 있어요. 필요한 조건만 더 묻고, 나머지는 기본 기준으로 비교해요."
                 : choosingGroups ? "이사할 동네에서 중요하게 보는 것부터 최대 " + maxPreferenceGroups + "개 골라주세요."
                 : "마루 · " + (preferenceGroupIndex + 1) + "/" + selectedPreferenceGroups.length + " · 필요한 항목을 여러 개 고를 수 있어요."}</p>
               {choosingGroups && <p role="status">큰 카드 {selectedGroupIds.length}/{maxPreferenceGroups}개 선택</p>}
@@ -3131,7 +3239,8 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
         </>}
         </div>
         </div></div></div>
-        {!done && question && (!isPreferenceQuestion || followupCard) && (
+        {!done && question && (!isPreferenceQuestion || (followupCard
+          && !["defaultWalking", "criteriaNotice"].includes(followupQuestion.kind))) && (
           <div className="maru-composer">
             <form className="maru-input maru-composer-fields" onSubmit={followupCard ? event => {
               event.preventDefault();
@@ -3151,7 +3260,6 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
           <button type="button" className="maru-restart" onClick={() => {
             if (window.confirm("지금까지 입력한 답변을 모두 지우고 처음부터 다시 시작할까요?")) restart();
           }}>처음부터 다시</button>
-          {done && <button type="button" aria-expanded={showConditions} onClick={() => onFlowChange({ showConditions: !showConditions }, true)}>{showConditions ? "조건 접기" : "조건 보기"}</button>}
           {previousIndex >= 0 && !followupCard && <button type="button" onClick={() => edit(previousIndex)}>이전 단계</button>}
           <button type="button" onClick={onBack}>{onSaveNeighborhood ? "이사 여정으로 돌아가기" : "매물 추천"}</button>
         </div>

@@ -62,4 +62,16 @@ class NightWalkPointsTest {
         assertNull(NightWalkPoints.loadResource("/does-not-exist.tsv.gz")
                 .countNear(Kind.SECURITY_LIGHT, 35.1638, 129.146));
     }
+
+    @Test
+    void combinesCctvKindsAndCountsSharedCoordinatesOnce() throws IOException {
+        NightWalkPoints points = load("""
+                P\t35.163800\t129.146000
+                M\t35.163800\t129.146000
+                M\t35.164500\t129.146000
+                """);
+
+        assertEquals(2, points.countNearAny(35.1638, 129.146, Kind.CRIME_PREVENTION_CCTV, Kind.MULTI_PURPOSE_CCTV));
+        assertNull(points.countNearAny(35.0, 126.7, Kind.CRIME_PREVENTION_CCTV, Kind.MULTI_PURPOSE_CCTV));
+    }
 }

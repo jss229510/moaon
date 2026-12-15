@@ -17,22 +17,49 @@ final class NeighborhoodRentAggregator {
     }
 
     static Map<String, HousingEstimate> summarize(List<RentTransaction> districtTransactions, LeaseType leaseType) {
-        boolean monthly = leaseType == LeaseType.MONTHLY;
-        Map<String, List<RentTransaction>> byNeighborhood = districtTransactions.stream()
-                .filter(transaction -> monthly ? transaction.monthlyRentWon() > 0
-                        : transaction.monthlyRentWon() == 0 && transaction.depositWon() > 0)
-                .collect(Collectors.groupingBy(RentTransaction::neighborhood));
+        Map<String, List<RentTransaction>> byNeighborhood = comparable(districtTransactions, leaseType).stream()
+                .collect(Collectors.groupingBy(transaction -> neighborhoodKey(transaction.neighborhood())));
 
         Map<String, HousingEstimate> estimates = new HashMap<>();
-        byNeighborhood.forEach((neighborhood, transactions) -> {
-            long[] deposits = transactions.stream().mapToLong(RentTransaction::depositWon).sorted().toArray();
-            Long rent = monthly
-                    ? median(transactions.stream().mapToLong(RentTransaction::monthlyRentWon).sorted().toArray())
-                    : null;
-            estimates.put(neighborhood, new HousingEstimate(
-                    median(deposits), rent, transactions.size(), DataSource.RENTAL_TRANSACTIONS));
-        });
+        byNeighborhood.forEach((neighborhood, transactions) ->
+                estimates.put(neighborhood, estimate(transactions, leaseType)));
         return Map.copyOf(estimates);
+    }
+
+    /** 시·군·구 전체 거래를 하나로 묶은 시세입니다. 비교할 거래가 없으면 null입니다. */
+    static HousingEstimate summarizeDistrict(List<RentTransaction> districtTransactions, LeaseType leaseType) {
+        List<RentTransaction> transactions = comparable(districtTransactions, leaseType);
+        return transactions.isEmpty() ? null : estimate(transactions, leaseType);
+    }
+
+    /**
+     * 국토부 자료는 읍·면 지역을 "금천면 석전리"처럼 리까지 붙여 돌려줍니다.
+     * 후보 동네는 읍·면 단위라서 첫 단어가 읍·면이면 그 이름으로 묶습니다.
+     */
+    static String neighborhoodKey(String name) {
+        String trimmed = name.strip();
+        int space = trimmed.indexOf(' ');
+        if (space > 0) {
+            String head = trimmed.substring(0, space);
+            if (head.endsWith("읍") || head.endsWith("면")) return head;
+        }
+        return trimmed;
+    }
+
+    private static List<RentTransaction> comparable(List<RentTransaction> transactions, LeaseType leaseType) {
+        boolean monthly = leaseType == LeaseType.MONTHLY;
+        return transactions.stream()
+                .filter(transaction -> monthly ? transaction.monthlyRentWon() > 0
+                        : transaction.monthlyRentWon() == 0 && transaction.depositWon() > 0)
+                .toList();
+    }
+
+    private static HousingEstimate estimate(List<RentTransaction> transactions, LeaseType leaseType) {
+        long[] deposits = transactions.stream().mapToLong(RentTransaction::depositWon).sorted().toArray();
+        Long rent = leaseType == LeaseType.MONTHLY
+                ? median(transactions.stream().mapToLong(RentTransaction::monthlyRentWon).sorted().toArray())
+                : null;
+        return new HousingEstimate(median(deposits), rent, transactions.size(), DataSource.RENTAL_TRANSACTIONS);
     }
 
     private static long median(long[] sorted) {

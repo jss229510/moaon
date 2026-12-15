@@ -9,8 +9,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.zip.GZIPInputStream;
 
 /**
@@ -119,24 +121,37 @@ final class NightWalkPoints {
      * 1km 안에 같은 종류가 하나도 없으면 자료가 빠진 곳으로 보고 null을 돌려줍니다.
      */
     Integer countNear(Kind kind, double latitude, double longitude) {
-        Map<Long, float[]> index = cells.get(kind);
-        if (index == null) return null;
+        return countNearAny(latitude, longitude, kind);
+    }
+
+    /**
+     * 여러 종류를 합친 위치 수입니다. 종류가 달라도 좌표가 같으면 한 곳으로 셉니다.
+     * 고른 종류 모두 1km 안에 자료가 없으면 null입니다.
+     */
+    Integer countNearAny(double latitude, double longitude, Kind... kinds) {
         double longitudeScale = METERS_PER_LONGITUDE_DEGREE_AT_EQUATOR * Math.cos(Math.toRadians(latitude));
-        int within = 0;
+        Set<Long> within = new HashSet<>();
         boolean present = false;
-        for (long key : cellsAround(latitude, longitude, DATA_PRESENCE_RADIUS_METERS)) {
-            float[] points = index.get(key);
-            if (points == null) continue;
-            for (int i = 0; i < points.length; i += 2) {
-                double north = (points[i] - latitude) * METERS_PER_LATITUDE_DEGREE;
-                double east = (points[i + 1] - longitude) * longitudeScale;
-                double meters = Math.hypot(north, east);
-                if (meters > DATA_PRESENCE_RADIUS_METERS) continue;
-                present = true;
-                if (meters <= RADIUS_METERS) within++;
+        for (Kind kind : kinds) {
+            Map<Long, float[]> index = cells.get(kind);
+            if (index == null) continue;
+            for (long key : cellsAround(latitude, longitude, DATA_PRESENCE_RADIUS_METERS)) {
+                float[] points = index.get(key);
+                if (points == null) continue;
+                for (int i = 0; i < points.length; i += 2) {
+                    double north = (points[i] - latitude) * METERS_PER_LATITUDE_DEGREE;
+                    double east = (points[i + 1] - longitude) * longitudeScale;
+                    double meters = Math.hypot(north, east);
+                    if (meters > DATA_PRESENCE_RADIUS_METERS) continue;
+                    present = true;
+                    if (meters <= RADIUS_METERS) {
+                        within.add(((long) Float.floatToIntBits(points[i]) << 32)
+                                | (Float.floatToIntBits(points[i + 1]) & 0xffffffffL));
+                    }
+                }
             }
         }
-        return present ? within : null;
+        return present ? within.size() : null;
     }
 
     private static List<Long> cellsAround(double latitude, double longitude, int radiusMeters) {

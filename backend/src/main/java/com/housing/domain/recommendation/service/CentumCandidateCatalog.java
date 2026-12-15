@@ -36,7 +36,13 @@ final class CentumCandidateCatalog {
             this(regionCode, name, origin, null, null);
         }
 
+        /** 화면에는 시·도를 빼고 "나주시 빛가람동"처럼 시·군·구와 동만 보여 줍니다. */
         String displayName() {
+            return district == null ? name : district + " " + name;
+        }
+
+        /** 전국 검색에서 다른 시·도의 같은 이름과 겹칠 때만 시·도까지 붙인 이름입니다. */
+        String fullName() {
             return district == null ? name : province + " " + district + " " + name;
         }
     }

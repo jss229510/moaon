@@ -152,7 +152,26 @@ class NeighborhoodRecommendationRoutingTest {
         assertEquals(1, result.candidates().size());
         assertEquals(100, result.candidates().get(0).totalScore());
         assertEquals(1, result.candidates().get(0).rank());
+        var evidence = result.walkingEvidenceByRegion().get(code).get(Preference.PARK);
+        assertEquals(new NeighborhoodRecommendationResponse.WalkingEvidence(10, 10, false, false), evidence);
+
+        var tooFar = regionalService.recommend(new NeighborhoodRecommendationRequest(Stage.FINAL, commute, housing,
+                Set.of(Preference.PARK), List.of(Preference.PARK), Map.of(Preference.PARK, 5), null));
+        assertEquals(0, tooFar.candidates().get(0).totalScore());
+        assertTrue(tooFar.excludedConfirmedCriteria().isEmpty());
+        assertEquals(evidence, tooFar.walkingEvidenceByRegion().get(code).get(Preference.PARK));
         verify(walking, times(10)).findRoute(any(), any());
+
+        var freshSampler = new ResidentialWalkingSampler(places, walking, busStops, new ObjectMapper(), regional);
+        var quotaLimited = new NeighborhoodRecommendationService(rent, driving, kakao, odsay,
+                places, walking, busStops, freshSampler);
+        when(walking.findRoute(any(), any())).thenThrow(new RouteQuotaCooldown().exceeded());
+        var blocked = quotaLimited.recommend(new NeighborhoodRecommendationRequest(Stage.FINAL, commute, housing,
+                Set.of(Preference.PARK), List.of(Preference.PARK), Map.of(Preference.PARK, 5), null));
+        assertNull(blocked.candidates().get(0).totalScore());
+        assertEquals(List.of("PARK"), blocked.excludedConfirmedCriteria());
+        assertEquals(new NeighborhoodRecommendationResponse.WalkingEvidence(10, 0, true, false),
+                blocked.walkingEvidenceByRegion().get(code).get(Preference.PARK));
     }
 
     @Test
