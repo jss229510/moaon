@@ -161,7 +161,7 @@ function useAreaListings(area) {
 
 // ─── 지도 ─────────────────────────────────────────────────
 
-const COLORS = { primary: "#3B82F6", strong: "#1D4ED8", work: "#7C3AED", workFill: "#A78BFA" };
+const COLORS = { primary: "#383633", strong: "#2a2826", work: "#8F6234", workFill: "#D6B98C" };
 const KOREA_CENTER = [36.4, 127.8];
 const KOREA_LEVEL = 13;
 

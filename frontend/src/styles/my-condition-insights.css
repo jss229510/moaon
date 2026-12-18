@@ -1,12 +1,12 @@
 /* 내 정보 조건 분석 결과 화면의 스타일을 정의합니다. */
 .my-condition-insights{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}
-.my-condition-insights article,.my-condition-recommend{padding:14px;border:1px solid #d9e5f8;border-radius:10px;background:#f7faff}
+.my-condition-insights article,.my-condition-recommend{padding:14px;border:1px solid #e4e3e0;border-radius:10px;background:#f6f6f4}
 .my-condition-insights span,.my-condition-insights b,.my-condition-insights small,.my-condition-recommend span,.my-condition-recommend b,.my-condition-recommend small{display:block}
-.my-condition-insights span,.my-condition-recommend span{color:#596b85;font-size:11px}
-.my-condition-insights b,.my-condition-recommend b{margin-top:5px;color:#172b4d;font-size:13px}
-.my-condition-insights small,.my-condition-recommend small{margin-top:5px;color:#596b85;font-size:11px;line-height:1.4}
-.my-condition-insights i{display:block;overflow:hidden;height:6px;margin-top:10px;border-radius:999px;background:#d9e5f8}
-.my-condition-insights em{display:block;height:100%;border-radius:inherit;background:#1d4ed8}
-.my-condition-recommend{display:flex;justify-content:space-between;gap:14px;align-items:center;margin-top:12px;background:#eff6ff}
-.my-condition-recommend button{flex:none;padding:9px 11px;border:1px solid #1d4ed8;border-radius:8px;background:#fff;color:#1d4ed8;font-size:12px;font-weight:900}
+.my-condition-insights span,.my-condition-recommend span{color:#6a6762;font-size:11px}
+.my-condition-insights b,.my-condition-recommend b{margin-top:5px;color:#232220;font-size:13px}
+.my-condition-insights small,.my-condition-recommend small{margin-top:5px;color:#6a6762;font-size:11px;line-height:1.4}
+.my-condition-insights i{display:block;overflow:hidden;height:6px;margin-top:10px;border-radius:999px;background:#e4e3e0}
+.my-condition-insights em{display:block;height:100%;border-radius:inherit;background:#2a2826}
+.my-condition-recommend{display:flex;justify-content:space-between;gap:14px;align-items:center;margin-top:12px;background:#f1f1ef}
+.my-condition-recommend button{flex:none;padding:9px 11px;border:1px solid #2a2826;border-radius:8px;background:var(--color-surface);color:#2a2826;font-size:12px;font-weight:900}
 @media(max-width:560px){.my-condition-insights{grid-template-columns:1fr}.my-condition-recommend{display:block}.my-condition-recommend button{width:100%;margin-top:12px}}

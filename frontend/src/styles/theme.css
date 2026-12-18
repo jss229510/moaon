@@ -1,31 +1,35 @@
-/* Visual balance: neutral surfaces 60%, blue structure 30%, yellow CTAs 10%.
+/* Black & white theme: white surfaces, soft charcoal (never pure #000) for structure
+   and CTAs, and a little champagne for notices and saved states.
    These are composition guidelines, not fixed layout widths. */
 :root {
-  --color-primary: #3B82F6;
-  --color-primary-rgb: 59 130 246;
-  --color-primary-strong: #1D4ED8;
-  --color-primary-hover: #2563EB;
-  --color-primary-tint: #BFDBFE;
-  --color-accent: #FFC83D;
-  --color-accent-hover: #F2B824;
-  --color-accent-soft: #FFF7DB;
-  --color-accent-ink: #765300;
-  --color-surface: #FFFFFF;
-  --color-background: #EEF4FF;
-  --color-surface-soft: #F7FAFF;
-  --color-border: #D9E5F8;
-  --color-text: #172B4D;
-  --color-text-secondary: #425877;
-  --color-text-muted: #596B85;
-  --color-cta-background: var(--color-accent);
-  --color-cta-hover: var(--color-accent-hover);
-  --color-cta-text: var(--color-text);
+  --color-primary: #383633;
+  --color-primary-rgb: 42 40 38;
+  --color-primary-strong: #2A2826;
+  --color-primary-hover: #474541;
+  --color-primary-tint: #D3D1CC;
+  --color-accent: #C2A670;
+  --color-accent-hover: #AE9159;
+  --color-accent-soft: #F8F5EE;
+  --color-accent-ink: #6B5426;
+  --color-surface: #FEFEFD;
+  /* Cards fade softly, but even their darkest edge stays lighter than the page. */
+  --surface-card: linear-gradient(180deg, #FEFEFD 0%, #FAFAF8 100%);
+  --surface-page: linear-gradient(180deg, #F6F6F4 0%, #F1F1EF 100%);
+  --color-background: #F1F1EF;
+  --color-surface-soft: #F6F6F4;
+  --color-border: #E4E3E0;
+  --color-text: #232220;
+  --color-text-secondary: #4A4845;
+  --color-text-muted: #6A6762;
+  --color-cta-background: var(--color-primary-strong);
+  --color-cta-hover: var(--color-primary-hover);
+  --color-cta-text: var(--color-surface);
 }
 
 body { background: var(--color-background); }
 .housing-app { background: var(--color-surface); }
 .housing-app > .container:not(.landing-container):not(.auth-container) {
-  background: var(--color-surface-soft);
+  background: var(--surface-page);
   min-height: calc(100dvh - 76px);
 }
 .housing-app :where(button, a, input, select, textarea, summary):focus-visible {
@@ -35,9 +39,9 @@ body { background: var(--color-background); }
 .housing-app :where(input[type="checkbox"], input[type="radio"], input[type="range"], meter, progress) {
   accent-color: var(--color-primary);
 }
-::selection { background: var(--color-accent); color: var(--color-text); }
+::selection { background: var(--color-primary-strong); color: var(--color-surface); }
 
-/* Blue carries the layout; yellow is reserved for the next meaningful action. */
+/* Charcoal carries both the layout and the next meaningful action. */
 .housing-landing .hero-copy .eyebrow {
   display: inline-block;
   padding: 7px 12px;
@@ -46,7 +50,7 @@ body { background: var(--color-background); }
   color: var(--color-primary-strong);
 }
 .housing-landing .hero-actions .start {
-  box-shadow: 0 6px 16px rgb(118 83 0 / 0.12);
+  box-shadow: 0 6px 16px rgb(var(--color-primary-rgb) / 0.12);
 }
 .housing-landing .hero-actions .outline:hover { background: var(--color-background); }
 .housing-landing .policy-banner {
@@ -108,7 +112,7 @@ body { background: var(--color-background); }
   text-decoration: none;
 }
 
-/* Keep text on the blue auth illustration readable, and inputs easy to scan. */
+/* Keep text on the charcoal auth panel readable, and inputs easy to scan. */
 .housing-app .auth-v2:before {
   background: linear-gradient(135deg, var(--color-primary-hover), var(--color-primary-strong));
 }

@@ -650,12 +650,12 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
                     </div>
           {isOpen && <section id="selected-listing-detail" aria-label={`${activeListing.title} 상세 정보`}>
                       <div className="map-panel-detail">
-                        <div role="img" aria-label="등록된 매물 사진 없음" style={{ minHeight: 110, display: "grid", placeItems: "center", marginBottom: 14, borderRadius: 10, background: "#f2f5f9", color: "#60718a", fontSize: 13 }}>
+                        <div role="img" aria-label="등록된 매물 사진 없음" style={{ minHeight: 110, display: "grid", placeItems: "center", marginBottom: 14, borderRadius: 10, background: "#f6f5f1", color: "#71706d", fontSize: 13 }}>
                           등록된 매물 사진이 없어요
                         </div>
                         <p className="map-sample-label">예시 매물 · 실제 거래 정보가 아니에요</p>
                         <p className="map-panel-address">{activeListing.title} · {activeListing.buildingAddress ?? activeListing.location}</p>
-                        <p style={{ margin: "12px 0", color: "#12284b", fontSize: 17, fontWeight: 700 }}>{listingPriceText(activeListing)}</p>
+                        <p style={{ margin: "12px 0", color: "#2a2926", fontSize: 17, fontWeight: 700 }}>{listingPriceText(activeListing)}</p>
                         <b style={{ display: "block", marginBottom: 8, fontSize: 13 }}>매물 정보</b>
                         <dl>
                           <div><dt>관리비</dt><dd>{activeListing.maintenance}만</dd></div>

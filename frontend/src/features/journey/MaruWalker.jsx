@@ -61,9 +61,9 @@ function makeShadowTexture(THREE) {
   canvas.width = canvas.height = 128;
   const context = canvas.getContext("2d");
   const gradient = context.createRadialGradient(64, 64, 0, 64, 64, 64);
-  gradient.addColorStop(0, "rgba(38, 58, 39, 0.32)");
-  gradient.addColorStop(0.55, "rgba(38, 58, 39, 0.12)");
-  gradient.addColorStop(1, "rgba(38, 58, 39, 0)");
+  gradient.addColorStop(0, "rgba(53, 52, 49, 0.32)");
+  gradient.addColorStop(0.55, "rgba(53, 52, 49, 0.12)");
+  gradient.addColorStop(1, "rgba(53, 52, 49, 0)");
   context.fillStyle = gradient;
   context.fillRect(0, 0, 128, 128);
   return new THREE.CanvasTexture(canvas);

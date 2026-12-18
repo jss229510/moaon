@@ -85,19 +85,19 @@ function MaruSearchOverlay({ map, maps, workplace }) {
     <div ref={anchorRef} style={{
       position: "absolute", left: "50%", top: "50%", translate: "-50% -50%",
       width: "min(43%, 14rem)", aspectRatio: "1",
-      border: "2px dashed var(--maru-green)", borderRadius: "50%", background: "rgb(42 108 78 / 0.10)",
+      border: "2px dashed var(--maru-green)", borderRadius: "50%", background: "rgb(95 93 90 / 0.10)",
     }}>
       <div ref={sweepRef} style={{ position: "absolute", inset: 0 }}>
         <FiSearch style={{
           position: "absolute", top: 0, left: "50%", translate: "-50% -50%", padding: "0.45rem",
           width: "2rem", height: "2rem", boxSizing: "content-box", borderRadius: "50%",
-          background: "var(--maru-green)", color: "white", boxShadow: "0 3px 10px #16352b40",
+          background: "var(--maru-green)", color: "white", boxShadow: "0 3px 10px #2f2e2b40",
         }} />
       </div>
     </div>
     <img src={maruImage} alt="" style={{
       position: "absolute", bottom: "1.4rem", left: "0.8rem",
-      width: "clamp(3.75rem, 14%, 8rem)", filter: "drop-shadow(0 4px 6px #16352b45)",
+      width: "clamp(3.75rem, 14%, 8rem)", filter: "drop-shadow(0 4px 6px #2f2e2b45)",
     }} />
   </div>;
 }
@@ -225,8 +225,8 @@ function MaruMap({ answers, rows, selected, focusNeighborhood, onSelect, onAnswe
       if (range?.unit === "km") {
         circle = new maps.Circle({
           map, center: new maps.LatLng(...city.work), radius: range.value * 1000,
-          strokeColor: "#216949", strokeWeight: done ? 1 : 2, strokeStyle: "shortdash",
-          fillColor: "#216949", fillOpacity: done ? 0.025 : 0.14,
+          strokeColor: "#5b5a57", strokeWeight: done ? 1 : 2, strokeStyle: "shortdash",
+          fillColor: "#5b5a57", fillOpacity: done ? 0.025 : 0.14,
         });
         current.overlays.push(circle);
       }
@@ -424,7 +424,7 @@ const facilityColors = {
   GROCERY_STORE: "#7048c8", HOUSEHOLD_GOODS_STORE: "#0b7285", LAUNDROMAT: "#1971c2", GYM: "#b35c00",
   CAFE: "#8a5a2b", RESTAURANT: "#e8590c", LIBRARY: "#4c5bd4", CULTURAL_FACILITY: "#9c36b5", STATION_ACCESS: "#1c7ed6", BUS_STOP: "#107b77",
 };
-const facilityColor = key => facilityColors[key] ?? "#135d4e";
+const facilityColor = key => facilityColors[key] ?? "#51504d";
 
 function CandidateList({ rows, mode, type, done, selected, onSelect, onEditRange, inConversation = false }) {
   const matched = rows.filter(row => row.failures.length === 0);
@@ -454,7 +454,7 @@ function CandidateList({ rows, mode, type, done, selected, onSelect, onEditRange
     <h2>{done ? "최종 동네 순위" : type ? "주거 조건 비교" : "통근 후보"}</h2>
     {done && rows.length > 0 && <p style={{
       margin: "7px 0", padding: "9px 10px", borderRadius: 8,
-      border: "1px solid #a7c5b1", background: "var(--maru-soft)", color: "var(--maru-ink)",
+      border: "1px solid #bebcb9", background: "var(--maru-soft)", color: "var(--maru-ink)",
     }}>
       <strong style={{ display: "block", color: "var(--maru-green)" }}>동네 상세 보기</strong>
       동네를 고르면 시세와 통근 정보를 확인할 수 있어요.
@@ -1461,7 +1461,7 @@ const maruChatStyles = `
   .maru-facility-filters button {
     min-height: 26px; padding: 3px 8px; border-radius: 999px; font-size: 11px; background: var(--maru-paper);
   }
-  .maru-facility-filters button[aria-pressed="true"] { background: #135d4e; color: #fff; }
+  .maru-facility-filters button[aria-pressed="true"] { background: #51504d; color: #fff; }
   .maru-facility-filters small {
     padding: 3px 7px; border-radius: 5px; background: var(--maru-paper); font-size: 11px;
   }
@@ -1469,7 +1469,7 @@ const maruChatStyles = `
     position: absolute; z-index: 605; left: 10px; right: 10px; bottom: 12px; display: flex; flex-wrap: wrap;
     align-items: center; gap: 6px 10px; width: fit-content; max-width: calc(100% - 20px);
     padding: 7px 10px; border-radius: 10px; background: var(--maru-paper); color: var(--maru-ink);
-    box-shadow: 0 2px 10px #16352b30; font-size: 13px;
+    box-shadow: 0 2px 10px #2f2e2b30; font-size: 13px;
   }
   .maru-map-notice.warning { background: #fff3d2; color: #6b3f10; }
   .maru-map-notice button { min-height: 28px; padding: 3px 9px; font-size: 12px; }
@@ -1503,16 +1503,16 @@ const maruChatStyles = `
   .maru-pin-night:first-of-type { margin-top: 2px; }
   .maru-map .maru-facility-pin {
     box-sizing: border-box; display: grid; place-items: center; border: 2px solid white;
-    min-width: 34px; min-height: 26px; padding: 0 5px; border-radius: 13px; background: var(--facility-color, #135d4e);
+    min-width: 34px; min-height: 26px; padding: 0 5px; border-radius: 13px; background: var(--facility-color, #51504d);
     box-shadow: 0 2px 6px rgb(0 0 0 / .35); color: white; font-size: 11px; font-weight: 800;
   }
   .maru-map .maru-facility-pin:hover:not(:disabled) {
-    background: var(--facility-color, #135d4e); color: white; transform: scale(1.12);
+    background: var(--facility-color, #51504d); color: white; transform: scale(1.12);
     box-shadow: 0 0 0 3px rgb(255 255 255 / .9), 0 3px 10px rgb(0 0 0 / .35);
   }
   .maru-facility-dot {
     display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 50%;
-    border: 1.5px solid white; background: var(--facility-color, #135d4e); box-shadow: 0 0 0 1px rgb(0 0 0 / .15);
+    border: 1.5px solid white; background: var(--facility-color, #51504d); box-shadow: 0 0 0 1px rgb(0 0 0 / .15);
     vertical-align: -1px;
   }
   /* 생활시설 핀이 보일 때는 동네 시세 카드를 작고 반투명하게 줄여 지도와 시설이 비쳐 보이게 합니다. */
@@ -1576,7 +1576,7 @@ const maruChatStyles = `
   .maru-chat-body > .maru-chat-content { grid-row: 1; }
   .maru-saved-conditions {
     min-height: 0; overflow: auto; padding: 14px; border: 1px solid var(--maru-line);
-    border-radius: 10px; background: var(--maru-paper); color: var(--maru-ink);
+    border-radius: 10px; background: var(--surface-card); color: var(--maru-ink);
   }
   .maru-saved-conditions h3 { margin: 0; font-size: clamp(17px, 5cqi, 23px); }
   .maru-saved-conditions dl {
@@ -1592,7 +1592,7 @@ const maruChatStyles = `
   .maru-chat-exchange { display: grid; gap: 8px; }
   .maru-chat-user { justify-self: end; width: fit-content; max-width: 85%; margin-left: auto; padding: 10px 14px; border-radius: 16px 16px 5px 16px; background: var(--maru-green); color: #fff; overflow-wrap: anywhere; }
   .maru-chat-user small { display: block; color: inherit; opacity: .85; margin-bottom: 3px; }
-  .maru-chat .maru-chat-bubble { width: fit-content; max-width: min(100%, 760px); margin-right: auto; padding: 12px 15px; border-radius: 5px 16px 16px 16px; background: var(--maru-paper); }
+  .maru-chat .maru-chat-bubble { width: fit-content; max-width: min(100%, 760px); margin-right: auto; padding: 12px 15px; border-radius: 5px 16px 16px 16px; background: var(--surface-card); }
   .maru-chat-bubble small { color: var(--maru-green); font-weight: 700; }
   .maru-chat .maru-chat-bubble.maru-night-walk-guide {
     box-sizing: border-box; width: 100%; max-width: 760px;
@@ -1623,13 +1623,13 @@ const maruChatStyles = `
   .maru-chat-current { display: grid; gap: 10px; }
   .maru-chat-controls {
     flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px;
-    padding: 8px var(--maru-chat-inset); border-top: 1px solid var(--maru-line); background: var(--maru-paper);
+    padding: 8px var(--maru-chat-inset); border-top: 1px solid var(--maru-line); background: var(--surface-card);
   }
   .maru-chat-controls button { min-height: 34px; padding: 4px 9px; }
   .maru-composer + .maru-chat-controls { border-top: 0; padding-top: 0; }
   .maru-chat .maru-composer {
     flex: none; overflow: hidden; scrollbar-gutter: stable; padding: 12px var(--maru-chat-inset);
-    border-top: 1px solid var(--maru-line); background: var(--maru-paper);
+    border-top: 1px solid var(--maru-line); background: var(--surface-card);
   }
   .maru-chat .maru-composer-fields {
     box-sizing: border-box; max-width: var(--maru-chat-width); margin-inline: 0 auto;
@@ -1639,7 +1639,7 @@ const maruChatStyles = `
   .maru-flow .maru-send-button { display: grid; place-items: center; width: 42px; height: 42px; align-self: center; margin-right: 5px; padding: 9px; border-radius: 10px; }
   .maru-send-button svg { width: 23px; height: 23px; }
   .maru-chat .maru-results-layout .maru-chat-body { display: block; max-width: none; }
-  .maru-result-summary { display: grid; gap: 8px; padding: 15px; border: 1px solid var(--maru-line); border-radius: 14px; background: var(--maru-paper); }
+  .maru-result-summary { display: grid; gap: 8px; padding: 15px; border: 1px solid var(--maru-line); border-radius: 14px; background: var(--surface-card); }
   .maru-result-summary header { display: flex; align-items: start; justify-content: space-between; gap: 8px; }
   .maru-result-summary h2 { font-size: clamp(18px, 1.7vw, 24px); margin: 3px 0 0; }
   .maru-result-summary p { margin: 0; }
@@ -1649,7 +1649,7 @@ const maruChatStyles = `
   }
   .maru-result-summary small { color: var(--maru-muted); }
   .maru-result-score { flex: none; padding: 5px 9px; border-radius: 8px; background: var(--maru-soft); color: var(--maru-green); }
-  .maru-flow .maru-close-scores { padding: 8px 10px; background: var(--color-info-soft, #edf3ff); border-radius: 8px; }
+  .maru-flow .maru-close-scores { padding: 8px 10px; background: var(--color-info-soft, #f4f3ef); border-radius: 8px; }
   .maru-flow .maru-result-comparison { overflow: visible; max-height: none; padding: 12px 0 0; }
   .maru-result-comparison h2 { margin-bottom: 10px; }
   .maru-comparison-table {
@@ -1661,7 +1661,7 @@ const maruChatStyles = `
   }
   .maru-comparison-table thead { background: var(--color-surface-soft); color: var(--maru-muted); }
   .maru-comparison-table tbody tr > * { border-top: 1px solid var(--maru-line); }
-  .maru-comparison-table tbody tr[data-selected="true"] { background: var(--color-info-soft, #edf3ff); }
+  .maru-comparison-table tbody tr[data-selected="true"] { background: var(--color-info-soft, #f4f3ef); }
   .maru-comparison-table th:first-child { width: 28%; }
   .maru-comparison-table th:last-child { width: 29%; }
   .maru-flow .maru-comparison-table button {
@@ -1676,7 +1676,7 @@ const maruChatStyles = `
     padding: 14px;
     border: 1px solid var(--maru-line);
     border-radius: 14px;
-    background: var(--color-surface);
+    background: var(--surface-card);
   }
   .maru-flow .maru-preference-score-panel h3 {
     margin: 0 0 12px;
@@ -1694,7 +1694,7 @@ const maruChatStyles = `
   .maru-comparison-more summary { padding: 8px 0; color: var(--maru-green); cursor: pointer; font-size: 13px; font-weight: 700; }
   .maru-comparison-layout .maru-result-detail {
     display: flex; flex-direction: column; max-height: none; min-height: 0; overflow: hidden;
-    border: 1px solid var(--maru-line); border-radius: 12px; padding: 0; background: var(--maru-paper);
+    border: 1px solid var(--maru-line); border-radius: 12px; padding: 0; background: var(--surface-card);
   }
   .maru-result-detail .maru-detail-head { padding: 11px 13px; border-bottom: 1px solid var(--maru-line); }
   .maru-detail-body { min-height: 0; overflow: auto; padding: 12px 13px; }
@@ -1721,7 +1721,7 @@ const maruChatStyles = `
     box-sizing: border-box;
     padding: clamp(16px, 3vw, 32px);
     color: var(--maru-ink);
-    background: var(--maru-paper);
+    background: var(--surface-card);
     border: 1px solid var(--maru-line);
     border-radius: 20px;
     overflow-y: auto;

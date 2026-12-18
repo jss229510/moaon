@@ -39,8 +39,8 @@ function WelcomeRoute({ animated }) {
           <path className="journey-route-reveal" d={ROUTE} pathLength="100" />
         </mask>
         <radialGradient id={glowId}>
-          <stop offset="0" stopColor="#60a5fa" stopOpacity="0.55" />
-          <stop offset="1" stopColor="#60a5fa" stopOpacity="0" />
+          <stop offset="0" stopColor="#a4a29f" stopOpacity="0.55" />
+          <stop offset="1" stopColor="#a4a29f" stopOpacity="0" />
         </radialGradient>
       </defs>
 

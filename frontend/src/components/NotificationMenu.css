@@ -34,10 +34,10 @@
   width: 360px;
   max-width: calc(100vw - 32px);
   overflow: hidden;
-  border: 1px solid #d9e5f8;
+  border: 1px solid #e4e3e0;
   border-radius: 14px;
-  background: #fff;
-  box-shadow: 0 20px 48px #172b4d33;
+  background: var(--surface-card);
+  box-shadow: 0 20px 48px #23222033;
   animation: notification-enter 0.18s ease-out both;
 }
 
@@ -51,11 +51,11 @@
   align-items: center;
   justify-content: space-between;
   padding: 15px 18px;
-  border-bottom: 1px solid #f7faff;
+  border-bottom: 1px solid #f6f6f4;
 }
 
 .notification-panel-head b {
-  color: #172b4d;
+  color: #232220;
   font-size: 15px;
 }
 
@@ -63,14 +63,14 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: #1d4ed8;
+  color: #2a2826;
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
 }
 
 .notification-panel-head button:disabled {
-  color: #596b85;
+  color: #6a6762;
   cursor: default;
 }
 
@@ -98,7 +98,7 @@
   cursor: pointer;
 }
 
-.notification-panel li button:hover { background: #f7faff; }
+.notification-panel li button:hover { background: #f6f6f4; }
 
 .notification-panel li button.unread:after {
   content: "";
@@ -108,7 +108,7 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #1d4ed8;
+  background: #2a2826;
 }
 
 .notification-icon {
@@ -122,7 +122,7 @@
 }
 
 .notification-icon.market { background: #fdecec; color: #e5484d; }
-.notification-icon.property { background: #eff6ff; color: #1d4ed8; }
+.notification-icon.property { background: #f1f1ef; color: #2a2826; }
 .notification-icon.support { background: #fff4e0; color: #d98a00; }
 .notification-icon.document { background: #e8effc; color: #3a6fdc; }
 
@@ -134,24 +134,24 @@
 }
 
 .notification-body b {
-  color: #172b4d;
+  color: #232220;
   font-size: 13px;
 }
 
 .notification-body span {
-  color: #425877;
+  color: #4a4845;
   font-size: 12px;
   line-height: 1.5;
 }
 
 .notification-body small {
-  color: #596b85;
+  color: #6a6762;
   font-size: 11px;
 }
 
 .notification-panel li button:not(.unread) .notification-body b,
 .notification-panel li button:not(.unread) .notification-body span {
-  color: #596b85;
+  color: #6a6762;
 }
 
 @media (max-width: 760px) {

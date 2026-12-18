@@ -33,7 +33,7 @@ export const buttonClass = {
   secondary: cx(buttonBase, "h-12 border border-solid border-border-strong bg-white px-5 font-bold text-ink-900 hover:bg-brand-50"),
   /** 건너뛰기 같은 보조 텍스트 버튼 */
   text: cx(buttonBase, "h-11 border-0 bg-transparent px-3 font-semibold text-ink-500 underline-offset-4 hover:text-ink-900 hover:underline"),
-  /** [수정]·[항목별로 입력] 같은 파란 텍스트 버튼 */
+  /** [수정]·[항목별로 입력] 같은 강조 텍스트 버튼 */
   link: cx(buttonBase, "h-11 border-0 bg-transparent px-3 font-semibold text-brand-600 underline-offset-4 hover:text-brand-700 hover:underline"),
 };
 

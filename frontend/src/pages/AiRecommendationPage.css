@@ -42,9 +42,9 @@
 .maru-toolbar, .maru-detail-head { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
 .maru-toolbar { padding: 11px 14px; border-bottom: 1px solid var(--maru-line); }
 .maru-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.maru-welcome { display: grid; grid-template-columns: 1fr 1.2fr; gap: clamp(12px, 5vw, 54px); align-items: center; min-height: min(550px, 72dvh); padding: clamp(18px, 6vw, 68px); background: radial-gradient(ellipse at 15% 85%, var(--color-primary-tint), transparent 60%), var(--color-background); }
+.maru-welcome { display: grid; grid-template-columns: 1fr 1.2fr; gap: clamp(12px, 5vw, 54px); align-items: center; min-height: min(550px, 72dvh); padding: clamp(18px, 6vw, 68px); background: radial-gradient(ellipse at 15% 85%, var(--color-border), transparent 60%), var(--color-background); }
 .maru-welcome img { width: min(100%,330px); justify-self: center; max-height: 44dvh; object-fit: contain; }
-.maru-welcome > div { border: 1px solid var(--maru-line); padding: clamp(16px, 3vw, 36px); border-radius: 20px; background: var(--maru-paper); }
+.maru-welcome > div { border: 1px solid var(--maru-line); padding: clamp(16px, 3vw, 36px); border-radius: 20px; background: var(--surface-card); }
 .maru-welcome h1 { font-size: clamp(22px, 3vw, 40px); margin: 8px 0 12px; line-height: 1.2; }
 .maru-welcome p + p { margin-top: 7px; }
 .maru-welcome button { margin-top: 16px; }

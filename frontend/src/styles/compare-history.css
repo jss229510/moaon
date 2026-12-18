@@ -9,7 +9,7 @@
 }
 .compare-history-head p {
   margin: 7px 0 0;
-  color: #596b85;
+  color: #6a6762;
   font-size: 12px;
 }
 .compare-history-toolbar {
@@ -17,18 +17,18 @@
   gap: 9px;
   align-items: center;
   padding: 13px;
-  border: 1px solid #d9e5f8;
+  border: 1px solid #e4e3e0;
   border-radius: 12px;
-  background: #fff;
+  background: var(--surface-card);
 }
 .compare-history-toolbar input,
 .compare-history-toolbar select {
   height: 37px;
   padding: 0 10px;
-  border: 1px solid #d9e5f8;
+  border: 1px solid #e4e3e0;
   border-radius: 7px;
-  background: #fff;
-  color: #425877;
+  background: var(--color-surface);
+  color: #4a4845;
   font-size: 12px;
 }
 .compare-history-toolbar input {
@@ -40,17 +40,17 @@
 }
 .compare-room-filter button {
   padding: 8px 9px;
-  border: 1px solid #d9e5f8;
+  border: 1px solid #e4e3e0;
   border-radius: 999px;
-  background: #fff;
-  color: #596b85;
+  background: var(--color-surface);
+  color: #6a6762;
   font-size: 11px;
   font-weight: 900;
 }
 .compare-room-filter button.active {
-  border-color: #1d4ed8;
-  background: #eff6ff;
-  color: #1d4ed8;
+  border-color: #2a2826;
+  background: #f1f1ef;
+  color: #2a2826;
 }
 .compare-history-list {
   display: grid;
@@ -58,9 +58,9 @@
 }
 .compare-history-card {
   padding: 18px;
-  border: 1px solid #d9e5f8;
+  border: 1px solid #e4e3e0;
   border-radius: 14px;
-  background: #fff;
+  background: var(--surface-card);
 }
 .compare-history-top {
   display: flex;
@@ -72,7 +72,7 @@
   font-size: 17px;
 }
 .compare-history-date {
-  color: #596b85;
+  color: #6a6762;
   font-size: 11px;
 }
 .compare-region-chips {
@@ -84,14 +84,14 @@
 .compare-region-chips span {
   padding: 5px 7px;
   border-radius: 5px;
-  background: #f7faff;
-  color: #425877;
+  background: #f6f6f4;
+  color: #4a4845;
   font-size: 11px;
   font-weight: 900;
 }
 .compare-region-chips .candidate {
-  background: #eff6ff;
-  color: #1d4ed8;
+  background: #f1f1ef;
+  color: #2a2826;
 }
 .compare-history-details {
   display: grid;
@@ -99,26 +99,26 @@
   gap: 13px;
   align-items: center;
   padding: 12px 0;
-  border-top: 1px solid #d9e5f8;
-  border-bottom: 1px solid #d9e5f8;
+  border-top: 1px solid #e4e3e0;
+  border-bottom: 1px solid #e4e3e0;
 }
 .compare-history-details p {
   margin: 0;
-  color: #425877;
+  color: #4a4845;
   font-size: 12px;
   line-height: 1.45;
 }
 .compare-history-details small {
   display: block;
-  color: #596b85;
+  color: #6a6762;
   font-size: 10px;
 }
 .compare-history-badge {
   justify-self: start;
   padding: 5px 7px;
   border-radius: 5px;
-  background: #f7faff;
-  color: #425877;
+  background: #f6f6f4;
+  color: #4a4845;
   font-size: 10px;
   font-weight: 900;
 }
@@ -131,27 +131,27 @@
 .compare-history-actions button,
 .compare-history-actions a {
   padding: 8px 10px;
-  border: 1px solid #bfdbfe;
+  border: 1px solid #d3d1cc;
   border-radius: 7px;
-  background: #fff;
-  color: #425877;
+  background: var(--color-surface);
+  color: #4a4845;
   font-size: 11px;
   font-weight: 900;
 }
 .compare-history-actions a {
-  border-color: #1d4ed8;
-  color: #1d4ed8;
+  border-color: #2a2826;
+  color: #2a2826;
 }
 .compare-history-expand {
   margin-top: 13px;
   padding-top: 13px;
-  border-top: 1px solid #f7faff;
+  border-top: 1px solid #f6f6f4;
 }
 .compare-history-expand button {
   padding: 0;
   border: 0;
   background: transparent;
-  color: #1d4ed8;
+  color: #2a2826;
   font-size: 11px;
   font-weight: 900;
 }
@@ -163,30 +163,30 @@
 .compare-mini-table th,
 .compare-mini-table td {
   padding: 8px;
-  border-top: 1px solid #e9f1ee;
+  border-top: 1px solid #f0efeb;
   font-size: 11px;
   text-align: left;
 }
 .compare-mini-table th {
-  color: #596b85;
+  color: #6a6762;
 }
 .compare-history-note {
   margin: 9px 0 0;
-  color: #879992;
+  color: #6a6762;
   font-size: 10px;
 }
 .compare-empty {
   padding: 70px 24px;
-  border: 1px solid #d9e5f8;
+  border: 1px solid #e4e3e0;
   border-radius: 14px;
-  background: #fff;
-  color: #596b85;
+  background: var(--surface-card);
+  color: #6a6762;
   text-align: center;
 }
 .compare-empty button {
   border: 0;
   background: transparent;
-  color: #1d4ed8;
+  color: #2a2826;
   font-weight: 900;
 }
 .compare-modal-backdrop {
@@ -196,14 +196,14 @@
   display: grid;
   place-items: center;
   padding: 20px;
-  background: rgb(15 23 42 / 0.42);
+  background: rgb(25 24 21 / 0.42);
   backdrop-filter: blur(2px);
 }
 .compare-modal {
   width: min(100%, 410px);
   padding: 22px;
   border-radius: 14px;
-  background: #fff;
+  background: var(--surface-card);
 }
 .compare-modal h3 {
   margin: 0 0 14px;
@@ -213,7 +213,7 @@
   width: 100%;
   height: 42px;
   padding: 0 10px;
-  border: 1px solid #bfdbfe;
+  border: 1px solid #d3d1cc;
   border-radius: 8px;
 }
 .compare-modal div {
@@ -224,16 +224,16 @@
 }
 .compare-modal button {
   padding: 9px 12px;
-  border: 1px solid #bfdbfe;
+  border: 1px solid #d3d1cc;
   border-radius: 7px;
-  background: #fff;
-  color: #425877;
+  background: var(--color-surface);
+  color: #4a4845;
   font-weight: 900;
 }
 .compare-modal button[type="submit"],
 .compare-modal .danger {
-  border-color: #1d4ed8;
-  background: #1d4ed8;
+  border-color: #2a2826;
+  background: #2a2826;
   color: #fff;
 }
 .compare-toast {
@@ -246,7 +246,7 @@
   align-items: center;
   padding: 12px 14px;
   border-radius: 9px;
-  background: #172b4d;
+  background: #232220;
   color: #fff;
   font-size: 13px;
   font-weight: 900;
@@ -254,13 +254,13 @@
 .compare-toast button {
   border: 0;
   background: transparent;
-  color: #bfdbfe;
+  color: #d3d1cc;
   font-weight: 900;
 }
 .compare-skeleton {
   height: 140px;
   border-radius: 14px;
-  background: linear-gradient(90deg, #f7faff, #fbfdff, #f7faff);
+  background: linear-gradient(90deg, #f6f6f4, #fdfdfc, #f6f6f4);
   background-size: 200% 100%;
   animation: compare-shimmer 1.2s infinite;
 }

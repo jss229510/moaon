@@ -23,12 +23,14 @@
 @theme inline {
   --font-sans: Arial, "Noto Sans KR", sans-serif;
 
+  --color-white: var(--color-surface);
+
   --color-brand-50: var(--color-background);
-  --color-brand-100: #dbeafe;
+  --color-brand-100: #e9e8e5;
   --color-brand-200: var(--color-primary-tint);
   --color-brand-500: var(--color-primary);
   --color-brand-600: var(--color-primary-strong);
-  --color-brand-700: #1e40af;
+  --color-brand-700: #3d3b38;
 
   /* 본문 글자색. ink-500은 흰 배경 5.4:1, brand-100 배경 위에서는 4.45:1이라 그때는 ink-700을 쓴다. */
   --color-ink-900: var(--color-text);
@@ -37,7 +39,7 @@
 
   /* border-strong은 입력칸 경계용으로 흰 배경 대비 3.3:1(비텍스트 기준 3:1 이상). */
   --color-border-subtle: var(--color-border);
-  --color-border-strong: #7c8fab;
+  --color-border-strong: #8f8d8a;
 
   /* 오류 문구는 danger-600(5.2:1). danger-500은 아이콘·테두리용. */
   --color-danger-50: #fdedee;

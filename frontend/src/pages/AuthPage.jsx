@@ -150,7 +150,7 @@ function AuthPage({ mode, onModeChange, onComplete }) {
     <section className={`auth-v2 ${mode}`}>
       <style>{`
         .housing-app .auth-container{padding:0}
-        .auth-v2{position:relative;display:grid;grid-template-columns:1fr 1fr;height:100vh;height:100dvh;overflow:hidden;background:#fff;font-family:Arial,"Noto Sans KR",sans-serif}
+        .auth-v2{position:relative;display:grid;grid-template-columns:1fr 1fr;height:100vh;height:100dvh;overflow:hidden;background:var(--surface-page);font-family:Arial,"Noto Sans KR",sans-serif}
         .auth-v2 *{box-sizing:border-box}
         .auth-v2:before{content:"";position:absolute;z-index:0;top:-35%;left:-30%;width:80%;height:170%;border-radius:50%;background:linear-gradient(135deg,var(--color-primary),var(--color-primary));box-shadow:0 16px 45px rgb(var(--color-primary-rgb) / 0.322);transition:transform .7s cubic-bezier(.65,0,.35,1)}
         .auth-v2.signup:before{transform:translateX(100%)}
@@ -161,15 +161,15 @@ function AuthPage({ mode, onModeChange, onComplete }) {
         .auth-v2-copy button{margin-top:26px;border:1px solid #fff;border-radius:999px;padding:12px 22px;background:transparent;color:#fff;font-weight:900}
         /* 카드는 화면 높이 안에서 가운데. 화면이 아주 낮을 때만 이 영역 안에서 스크롤된다(페이지는 스크롤되지 않음). */
         .auth-v2-card-wrap{position:relative;z-index:1;display:flex;flex-direction:column;min-height:0;overflow-y:auto;padding:clamp(12px,3vh,42px) 42px}
-        .auth-v2-card{width:min(100%,460px);margin:auto;padding:clamp(20px,3.6vh,36px) 36px;border-radius:22px;background:#fff;box-shadow:0 18px 42px rgb(var(--color-primary-rgb) / 0.149)}
+        .auth-v2-card{width:min(100%,460px);margin:auto;padding:clamp(20px,3.6vh,36px) 36px;border-radius:22px;background:var(--surface-card);box-shadow:0 18px 42px rgb(var(--color-primary-rgb) / 0.149)}
         .auth-v2-logo{display:block;margin-bottom:clamp(6px,1.6vh,20px);color:var(--color-text);font-size:18px;font-weight:900}
         .auth-v2-card h2{margin:0 0 clamp(8px,2vh,24px);color:var(--color-text);font-size:clamp(24px,3.4vh,30px);letter-spacing:-.06em}
         .auth-v2-field{display:grid;gap:clamp(4px,.7vh,7px);margin:clamp(6px,1.2vh,13px) 0;color:var(--color-text-secondary);font-size:13px;font-weight:800}
         .auth-v2-field input{width:100%;min-width:0;height:clamp(40px,5.4vh,47px);padding:0 14px;border:2px solid transparent;border-radius:9px;outline:0;background:var(--color-surface-soft);color:var(--color-text);font-size:14px}
-        .auth-v2-field input:focus{border-color:var(--color-primary);background:#fff}
+        .auth-v2-field input:focus{border-color:var(--color-primary);background:var(--color-surface)}
         .auth-v2-verification{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:end}
         .auth-v2-verification .auth-v2-field{margin:0}
-        .auth-v2-mini-button{height:clamp(40px,5.4vh,47px);padding:0 12px;border:1px solid var(--color-primary);border-radius:9px;background:#fff;color:var(--color-primary-strong);font-size:12px;font-weight:900;white-space:nowrap}
+        .auth-v2-mini-button{height:clamp(40px,5.4vh,47px);padding:0 12px;border:1px solid var(--color-primary);border-radius:9px;background:var(--color-surface);color:var(--color-primary-strong);font-size:12px;font-weight:900;white-space:nowrap}
         .auth-v2-verification-message{margin:4px 0 0;color:var(--color-primary-strong);font-size:12px;font-weight:800}
         /* 회원가입 입력칸: 두 칸씩, 카드가 좁으면 한 칸씩 */
         .auth-v2-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));column-gap:12px}
@@ -182,7 +182,7 @@ function AuthPage({ mode, onModeChange, onComplete }) {
         .auth-v2-divider{display:flex;align-items:center;gap:10px;margin:clamp(10px,2vh,22px) 0 clamp(8px,1.4vh,14px);color:var(--color-text-muted);font-size:11px}
         .auth-v2-divider:before,.auth-v2-divider:after{content:"";height:1px;flex:1;background:var(--color-background)}
         .auth-v2-socials{display:grid;grid-template-columns:1fr;gap:9px}
-        .auth-v2-socials button{display:flex;align-items:center;justify-content:center;gap:9px;height:clamp(38px,5vh,45px);border:1px solid var(--color-background);border-radius:8px;background:#fff;color:var(--color-text);font-size:13px;font-weight:800}
+        .auth-v2-socials button{display:flex;align-items:center;justify-content:center;gap:9px;height:clamp(38px,5vh,45px);border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text);font-size:13px;font-weight:800}
         .auth-v2-socials img{width:18px;height:18px}
         .auth-v2-switch{margin:clamp(10px,2vh,21px) 0 0;text-align:center;color:var(--color-text-muted);font-size:13px}
         .auth-v2-agree{margin:clamp(8px,1.5vh,15px) 0;color:var(--color-text-muted);font-size:12px}
@@ -196,7 +196,7 @@ function AuthPage({ mode, onModeChange, onComplete }) {
           .auth-v2-mini-button,.auth-v2-socials button{font-size:14px}
           .auth-v2-error{font-size:14px;line-height:1.5}
         }
-        /* 태블릿·모바일: 위쪽 파란 헤더 + 그 아래 카드 */
+        /* 태블릿·모바일: 위쪽 차콜 헤더 + 그 아래 카드 */
         @media(max-width:900px){
           .auth-v2{display:flex;flex-direction:column}
           .auth-v2:before{display:none}
