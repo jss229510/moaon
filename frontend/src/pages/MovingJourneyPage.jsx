@@ -5,7 +5,7 @@ import maruMotion from "../assets/maru-motion.mp4";
 import { loadMoveConditions } from "../utils/conditionsStore";
 import PropertyPinMap from "../components/PropertyPinMap";
 import DocumentsPage from "./DocumentsPage";
-import SupportPage from "./SupportPage";
+import JourneyPolicyAnalysis from "../features/journey/JourneyPolicyAnalysis";
 import PageHeader from "../components/PageHeader";
 import { compareHomes } from "../features/journey/compareHomes";
 import CompareHomeCard, { CompareFooter } from "../features/journey/CompareHomeCard";
@@ -260,11 +260,11 @@ export default function MovingJourneyPage({
   const firstOpen = complete.indexOf(false) + 1;
   const currentStep = view === 6 ? 2 : view === 3 ? 3 : 1;
   const mapHomes = useMemo(() => homes.filter(home => Number.isFinite(home.lat) && Number.isFinite(home.lng) && Number.isFinite(home.deposit) && Number.isFinite(home.rent)), [homes]);
-  const summaryItems = view <= 2 ? [
+  const summaryItems = !selected ? [
     ["보증금 예산", conditions?.depositBudget != null ? `${conditions.depositBudget.toLocaleString()}만 원` : "미입력"],
     ["월세 예산", conditions?.rentBudget != null ? `${conditions.rentBudget.toLocaleString()}만 원` : "미입력"],
     ["희망 지역", region || "미선택"], ["거래 유형", conditions?.dealType || "미입력"],
-  ] : [["선택한 집", selected?.title || "미선택"], ["보증금 / 월세", selected ? `${selected.deposit ?? "미확인"} / ${selected.rent ?? "미확인"}만 원` : "미선택"], ["관리비", selected?.maintenance != null ? `${selected.maintenance}만 원` : "미확인"]];
+  ] : [["선택한 집", selected?.title || "미선택"], ["보증금 / 월세", selected ? `${selected.deposit?.toLocaleString("ko-KR") ?? "미확인"} / ${selected.rent?.toLocaleString("ko-KR") ?? "미확인"}만 원` : "미선택"], ["관리비", selected?.maintenance != null ? `${selected.maintenance}만 원` : "미확인"]];
   const journeyStages = [[1, "맞춤 주거 탐색"], [6, "주거지원 맞춤 분석"], [3, "안전한 계약"]];
   const nextTask = firstOpen < 3 ? ["이사 준비 완료", "마루의 맞춤 추천 받기", "계약을 검토할 집 고르기"][firstOpen]
     : stageTasks[firstOpen].find(task => !checked.includes(task));
@@ -287,14 +287,10 @@ export default function MovingJourneyPage({
   function goTo(next) {
     onViewChange(next);
   }
-  // 동네를 정한 뒤(1단계 완료) 2단계 이후에서 '동네 찾기'를 누르면 처음부터 다시 찾을지 묻는다.
   const refindDialog = useRef(null);
-  function openStage(index) {
-    if (index === 1 && !demo && complete[0] && view >= 2) {
-      refindDialog.current?.showModal();
-      return;
-    }
-    goTo(index);
+  function requestRefind() {
+    if (area && !demo) refindDialog.current?.showModal();
+    else onMaru();
   }
   function closeRefind() {
     refindDialog.current?.close();
@@ -346,28 +342,27 @@ export default function MovingJourneyPage({
 
   return (
     <section className={`journey journey-shell${!embedded ? ` journey-workspace journey-step-${currentStep}` : ""}${embedded ? " journey-embedded" : ""}`} aria-label="이사 여정">
-      {!embedded && <nav className="journey-sidebar" aria-label="이사 단계">
-        <h2>이사 여정</h2>
-        <p>STEP {String(currentStep).padStart(2, "0")} / 03</p>
-        {journeyStages.map(([target, name], index) => (
-          <button key={target} type="button" aria-current={(view === target || (target === 1 && view === 2)) ? "step" : undefined} onClick={() => target === 1 && area ? goTo(2) : openStage(target)}>
-            <span>{String(index + 1).padStart(2, "0")}</span><strong>{name}</strong>
-            <small>{["추천 동네와 매물을 비교하고 살 집을 골라요", "선택한 집 기준으로 지원 조건을 확인해요", "원문과 분석 내용을 함께 확인해요"][index]}</small>
-          </button>
-        ))}
-        <button className="journey-management-link" type="button" onClick={onMyPage}>마이페이지 · 이사 관리</button>
+      {!embedded && <nav className="journey-progress" aria-label="이사 단계">
+        <ol className="journey-progress-list">
+          {journeyStages.map(([target, name], index) => {
+            const active = currentStep === index + 1;
+            return <li key={target} data-current={active}>
+              <button type="button" aria-current={active ? "step" : undefined} onClick={() => goTo(target)}>
+                <span className="journey-progress-number">{String(index + 1).padStart(2, "0")}</span>
+                <span className="journey-progress-copy"><strong>{name}</strong><small>{["동네와 매물 선택", "지원 대상과 신청 자료", "원문과 계약 검토"][index]}</small></span>
+              </button>
+            </li>;
+          })}
+        </ol>
+        <button className="journey-progress-account" type="button" onClick={onMyPage}>마이페이지</button>
       </nav>}
       <div className="journey-main">
-        {!embedded && <header className="journey-workspace-header">
-          <div><span className="journey-step-label">STEP {String(currentStep).padStart(2, "0")}</span><h1>{journeyStages[currentStep - 1][1]}</h1><p>{["나에게 맞는 동네와 집을 비교하고 선택하세요.", "선택한 주거지의 지원 대상과 신청 자료를 확인하세요.", "계약서 원문과 확인할 사항을 함께 살펴보세요."][currentStep - 1]}</p></div>
-          <dl className="journey-condition-strip">{summaryItems.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}<div><button type="button" onClick={currentStep === 1 ? onMaru : () => goTo(2)}>{currentStep === 1 ? "조건 변경" : "집 바꾸기"}</button></div></dl>
-        </header>}
         {demo && <aside className="journey-demo-banner">
           <div><strong>발표 예시 · 서울에서 {demoScenario.destination}으로</strong><p>가상 1인 가구의 매물·계약·이사 과정을 체험해요. 실제 정책은 공식 공고를 참고했어요.</p></div>
           <button type="button" onClick={onExitDemo}>예시 나가기</button>
         </aside>}
         {!embedded && (view === 1 || view === 2) && <nav className="journey-explore-tabs" aria-label="맞춤 주거 탐색">
-          <button type="button" aria-current={view === 1 ? "page" : undefined} onClick={() => openStage(1)}>동네 찾기</button>
+          <button type="button" aria-current={view === 1 ? "page" : undefined} onClick={() => goTo(1)}>동네 찾기</button>
           <button type="button" aria-current={view === 2 ? "page" : undefined} onClick={() => goTo(2)}>주거지 비교</button>
         </nav>}
         {view === 0 ? <>
@@ -417,15 +412,32 @@ export default function MovingJourneyPage({
             </section>
           </div>
         </> : <section className="journey-card journey-stage" data-stage={view}>
+          {!embedded && [1, 2, 3, 6].includes(view) && <>
+            <h1 className="journey-accessible-title">{journeyStages[currentStep - 1][1]}</h1>
+            <aside className="journey-residence" aria-label="현재 주거지 정보">
+              <div className="journey-residence-name"><span>{selected ? "선택한 주거지" : "탐색 중인 지역"}</span><strong>{selected?.title || region || "주거지를 선택해 주세요"}</strong>{selected && region && <small>{region}</small>}</div>
+              <dl>{summaryItems.filter(([label]) => !["희망 지역", "선택한 집"].includes(label)).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+              <button type="button" onClick={selected ? () => goTo(2) : requestRefind}>{selected ? "주거지 변경" : "마루와 조건 정하기"}</button>
+            </aside>
+          </>}
           {view === 3 ? <PageHeader title="안전한 계약" description={selected ? `${selected.title}의 계약 전 확인 사항과 서류를 검토하세요.` : "계약 전 확인 사항과 서류를 검토하세요."} /> : <PageHeader title={view === 6 ? "주거지원 맞춤 분석" : view <= 2 ? "맞춤 주거 탐색" : stageNames[view]} description={`${view === 6 ? "선택한 주거지의 정책과 신청 조건" : stageNames[view]} 내용을 확인하세요.`} />}
           <div className="journey-stage-content">
           {view === 1 && <>
-            <h2>마루의 맞춤 추천</h2>
-            <p>{demo ? "근무지와 통근 조건, 예산을 알려주면 살펴볼 동네를 추천해요. 최종 순위에서 동네를 고르고 저장해보세요."
-              : "저장된 이사 조건으로 추천 생활권 3곳을 찾고, 생활권마다 조건에 가장 맞는 매물을 골라 드려요."}</p>
-            {region && <p>저장한 동네 · {region}</p>}
-            <button className="journey-primary" type="button" onClick={onMaru}>마루와 동네 찾기</button>
-            <PolicyCard kind="lh" region={area?.city} />
+            {area ? <>
+              <section className="journey-found-region" aria-label="마루와 정한 동네">
+                <div><span className="journey-meta">마루와 정한 동네</span><h2>{region}</h2><p>{area.conditions || "저장한 동네의 주거지를 살펴보세요."}</p></div>
+                <button type="button" onClick={requestRefind}>마루와 다시 찾기</button>
+              </section>
+              <section className="journey-found-results" aria-label="저장한 주거지">
+                <header><h2>함께 살펴본 매물</h2><span>{homes.length}곳</span></header>
+                {recommendingRegion === region ? <p className="journey-loading-note" role="status">마루와 정한 조건의 매물을 불러오는 중이에요.</p> : !homes.length ? <div className="journey-found-empty"><p>아직 저장한 매물이 없습니다.</p>{onRecommendHomes && <button type="button" onClick={onRecommendHomes}>조건에 맞는 매물 불러오기</button>}{onImportListings && <button type="button" onClick={onImportListings}>매물 검색에서 가져오기</button>}</div> : <div className="journey-found-list">{homes.map(home => <article key={home.id} className="journey-found-home" data-selected={home.id === group?.selectedId}>
+                  <div className="journey-found-home-title"><h3>{home.title}</h3>{home.id === group?.selectedId && <span>희망 주거지</span>}</div>
+                  {home.source && <p className="journey-meta">{home.source}</p>}
+                  {home.address && <p>{home.address}</p>}
+                  <dl><div><dt>보증금 / 월세</dt><dd>{home.deposit?.toLocaleString("ko-KR") ?? "미확인"} / {home.rent?.toLocaleString("ko-KR") ?? "미확인"}만 원</dd></div><div><dt>관리비</dt><dd>{home.maintenance != null ? `${home.maintenance}만 원` : "미확인"}</dd></div><div><dt>교통</dt><dd>{home.stationName ? `${home.stationName}${home.stationMinutes != null ? ` · 도보 ${home.stationMinutes}분` : ""}` : "미확인"}</dd></div><div><dt>전용면적</dt><dd>{home.area != null ? `${home.area}㎡` : "미확인"}</dd></div></dl>
+                </article>)}</div>}
+              </section>
+            </> : <section className="journey-found-empty"><h2>마루와 동네와 매물을 정해보세요.</h2><p>대화에서 정한 지역과 매물이 이 탭에 표시됩니다.</p><button className="journey-primary" type="button" onClick={onMaru}>마루와 동네 찾기</button></section>}
           </>}
           {view === 2 && <>
             {area ? <>
@@ -459,15 +471,11 @@ export default function MovingJourneyPage({
 
             </> : <>
               <p>동네를 먼저 고르면 그 지역의 관심 매물을 모아 비교할 수 있어요.</p>
-              <button type="button" onClick={() => goTo(1)}>동네 찾기로 이동</button>
+              <button type="button" onClick={() => goTo(1)}>저장한 동네 확인</button>
               {!demo && <PolicyCard kind="rent" region={area?.city} />}
             </>}
           </>}
-          {view === 6 && <>
-            <aside className="journey-analysis-notice"><strong>지원 조건 확인이 필요해요</strong><p>개인별 자격 판정과 지원 전후 비용 계산은 아직 연결되지 않았습니다. 정책의 실제 대상·혜택·신청 자료를 확인하세요.</p></aside>
-            <details className="journey-policy-conditions"><summary>내 주거 조건 확인</summary><p>{area?.conditions || "주거 조건 요약이 없습니다."}</p>{conditions && <p>거래 유형 {conditions.dealType || "미입력"} · 보증금 예산 {conditions.depositBudget ?? "미입력"}만 원 · 월세 예산 {conditions.rentBudget ?? "미입력"}만 원</p>}</details>
-            <SupportPage embedded initialRegion={area?.city || ""} />
-          </>}
+          {view === 6 && <JourneyPolicyAnalysis key={`${region}:${selected?.id || "none"}`} home={selected} area={area} conditions={conditions} onChooseHome={() => goTo(2)} onConditions={onMaru} />}
           {view >= 3 && view <= 5 && <>
             {view >= 4 && <section className="journey-tasks"><h2>입주 예정일</h2><p>{dates.move || "등록한 입주 예정일이 없습니다."}</p><button type="button" onClick={() => goTo(0)}>일정 수정</button></section>}
             {view === 3 && (demo ? <DemoContract key={selected?.id ?? "empty"} home={selected} /> : <DocumentsPage embedded onPolicies={onSupport}>{contractReview}</DocumentsPage>)}

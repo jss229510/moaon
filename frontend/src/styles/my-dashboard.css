@@ -3,6 +3,40 @@
   display: grid;
   gap: 16px;
 }
+.my-page .my-dashboard { gap: 28px; }
+.dashboard-shortcuts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-block: 1px solid #dedad3; }
+.dashboard-shortcuts button { display: grid; gap: 8px; padding: 20px; min-width: 0; background: transparent; border: 0; border-right: 1px solid #dedad3; text-align: left; color: #282622; cursor: pointer; }
+.dashboard-shortcuts button:last-child { border-right: 0; }
+.dashboard-shortcuts strong { font-size: 14px; font-weight: 600; }
+.dashboard-shortcuts span { font-size: 12px; color: #817a70; }
+.dashboard-shortcuts button:hover { background: #eeece7; }
+.dashboard-shortcuts button:focus-visible { outline: 2px solid #282622; outline-offset: -3px; }
+.my-page .my-dashboard .dashboard-table-card { padding: 24px; border-radius: 8px; }
+.my-page .my-dashboard .dashboard-filter-bar { padding: 14px 0; border: 0; border-radius: 0; border-top: 1px solid #e4e0d9; background: transparent; }
+.dashboard-market-note { margin: 4px 0 22px; color: #817a70; font-size: 12px; line-height: 1.7; }
+.dashboard-market-note strong { margin-right: 8px; color: #4b463e; font-weight: 600; }
+.my-page .my-dashboard .dashboard-table th, .my-page .my-dashboard .dashboard-table td { padding: 16px 10px; font-size: 13px; }
+.my-page .my-dashboard .dashboard-table th { font-weight: 500; background: #f5f3ef; }
+.my-page .my-dashboard .dashboard-table input[type="checkbox"] { appearance: auto; width: 18px; height: 18px; border-radius: 2px; accent-color: #282622; background: none; }
+.my-page .my-dashboard .dashboard-detail, .my-page .my-dashboard .dashboard-compare-bar button { font-size: 13px !important; }
+.my-page .my-dashboard .dashboard-detail::after, .my-page .my-dashboard .dashboard-compare-bar button::after { content: none; }
+.my-page .my-dashboard .dashboard-detail { min-height: 40px; padding-inline: 10px; }
+.my-page .my-dashboard .dashboard-detail:hover { text-decoration: underline; text-underline-offset: 4px; }
+.my-page .my-dashboard .dashboard-star { color: #282622; }
+.my-page .my-dashboard .dashboard-compare-bar { font-size: 13px; }
+.my-page .my-dashboard .dashboard-compare-bar button { min-height: 42px; padding: 10px 16px; }
+.my-page .my-dashboard .dashboard-note { font-size: 12px; line-height: 1.7; }
+.my-page .my-dashboard .dashboard-history-empty { padding: 26px 12px; white-space: normal; }
+.dashboard-history-empty h4 { margin: 0 0 8px; font-size: 17px; }
+.dashboard-history-empty p { color: #817a70; font-size: 13px; margin-bottom: 16px; }
+.dashboard-history-empty button { min-height: 42px; padding: 9px 14px; border: 1px solid #d8d3ca; border-radius: 5px; background: #fff; color: #282622; cursor: pointer; }
+@media (max-width: 600px) {
+ .dashboard-shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+ .dashboard-shortcuts button { padding: 18px 12px; }
+ .dashboard-shortcuts button:nth-child(2) { border-right: 0; }
+ .dashboard-shortcuts button:nth-child(-n+2) { border-bottom: 1px solid #dedad3; }
+ .my-page .my-dashboard .dashboard-table-card { padding: 16px; }
+}
 .dashboard-page-header {
   display: flex;
   justify-content: space-between;

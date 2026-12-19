@@ -254,7 +254,7 @@ function App() {
       if (chosen?.length) recommendHomes(area, chosen);
       else if (!journeyPlan.regions[region]?.homes?.length) recommendHomes(area);
     }
-    openJourney(2);
+    openJourney(1);
   };
 
   // 마루 동네 찾기 → 집 비교하기: 저장한 동네 매물 중 마루 조건에 맞는 곳을 골라 집 비교에 담는다.

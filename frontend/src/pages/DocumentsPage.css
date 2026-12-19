@@ -24,6 +24,11 @@
 .doc-file-list ul, .doc-check-items, .doc-analysis-box ul { margin: 0; padding: 0; list-style: none; }
 .doc-file-list li { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 10px 0; border-top: 1px solid #f1f0ec; }
 .doc-file-list li > span { color: #363532; font-size: 22px; }
+.doc-file-list li > .doc-file-type-icon { display: inline-flex; justify-content: center; align-items: center; flex: 0 0 36px; width: 36px; height: 42px; font-size: 32px; }
+.doc-file-type-icon svg { display: block; width: 32px; height: 32px; }
+.doc-file-list li > .doc-file-type-pdf { color: #c93830; }
+.doc-file-list li > .doc-file-type-word { color: #185abd; }
+.doc-file-list li > .doc-file-type-image { color: #68635c; }
 .doc-file-list li > div { flex: 1; min-width: 0; }
 .doc-file-list li b, .doc-file-list li small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .doc-file-list li b { font-size: 13px; }
@@ -125,3 +130,56 @@
 .doc-review-results .doc-warning, .doc-review-results .doc-warnings li { border-radius: 4px; background: #f4f3f0; color: var(--color-primary-strong); border-color: #d5d2cc; }
 @media (max-width: 1000px) { .doc-review-workspace { grid-template-columns: 1fr 1fr; } .doc-review-results { padding-inline: 16px; } }
 @media (max-width: 760px) { .doc-review-workspace { display: block; height: auto; } .doc-original-pane { height: 380px; border-right: 0; border-bottom: 1px solid var(--color-border); } .doc-review-results { height: auto; overflow: visible; padding-inline: 16px; } .doc-original-viewer { padding: 12px; } }
+
+/* Embedded document review shares the enlarged journey scale. */
+.journey-workspace .doc-original-pane > header { flex-basis: 58px; padding: 16px 24px; }
+.journey-workspace .doc-original-pane h2 { font-size: var(--journey-section-size); }
+.journey-workspace .doc-original-pane header span { max-width: 55%; font-size: var(--journey-label-size); line-height: 1.6; }
+.journey-workspace .doc-original-empty { gap: 18px; padding: 32px; }
+.journey-workspace .doc-original-empty h3 { font-size: var(--journey-section-size); line-height: 1.5; }
+.journey-workspace .doc-original-empty p { font-size: var(--journey-secondary-size); line-height: 1.8; }
+.journey-workspace .doc-original-empty button { min-height: var(--journey-control-height); padding: 10px 18px; font-size: var(--journey-secondary-size); }
+.journey-workspace .doc-original-pane > .doc-security-note { padding: 12px 20px; font-size: 12px; line-height: 1.7; }
+.journey-workspace .doc-review-results { padding-inline: 28px; }
+.journey-workspace .doc-review-results .doc-card { padding-block: var(--journey-section-gap); }
+.journey-workspace .doc-review-results .doc-card h2 { margin-bottom: 16px; font-size: var(--journey-section-size); }
+.journey-workspace .doc-review-results .doc-upload-zone { gap: 14px; padding: 24px; }
+.journey-workspace .doc-review-results .doc-upload-zone h3 { font-size: 18px; line-height: 1.5; }
+.journey-workspace .doc-review-results .doc-upload-zone p { font-size: var(--journey-secondary-size); line-height: 1.8; }
+.journey-workspace .doc-review-results .doc-upload-zone small { font-size: var(--journey-label-size); }
+.journey-workspace .doc-review-results .doc-upload-zone button { min-height: var(--journey-control-height); padding: 10px 18px; font-size: var(--journey-secondary-size); }
+.journey-workspace .doc-review-results .doc-security-note { margin-block: 14px; font-size: var(--journey-label-size); line-height: 1.8; }
+.journey-workspace .doc-review-results .doc-file-list { margin-top: 20px; }
+.journey-workspace .doc-review-results .doc-file-list h3 { font-size: 17px; }
+.journey-workspace .doc-review-results .doc-file-list p { font-size: var(--journey-secondary-size); }
+.journey-workspace .doc-review-results .doc-file-list li { gap: 10px; flex-wrap: wrap; padding-block: 14px; }
+.journey-workspace .doc-review-results .doc-file-list li > div { min-width: 0; flex: 1 1 180px; overflow-wrap: anywhere; }
+.journey-workspace .doc-review-results .doc-file-list b { font-size: var(--journey-secondary-size); }
+.journey-workspace .doc-review-results .doc-file-list small { font-size: var(--journey-label-size); }
+.journey-workspace .doc-review-results .doc-file-list button { min-height: 38px; padding: 8px 12px; font-size: var(--journey-label-size); }
+.journey-workspace .doc-review-results .doc-check-head { gap: 12px; }
+.journey-workspace .doc-review-results .doc-check-head span { font-size: var(--journey-label-size); }
+.journey-workspace .doc-review-results .doc-check-items li { gap: 16px; padding-block: 16px; }
+.journey-workspace .doc-review-results .doc-check-items b { font-size: 15px; }
+.journey-workspace .doc-review-results .doc-check-items small, .journey-workspace .doc-review-results .doc-check-items em { font-size: var(--journey-label-size); line-height: 1.7; }
+.journey-workspace .doc-review-results .doc-check-items button { min-height: 38px; padding: 8px 12px; font-size: var(--journey-label-size); }
+.journey-workspace .doc-review-results .doc-summary-head { gap: 12px; flex-wrap: wrap; }
+.journey-workspace .doc-review-results .doc-summary-head > span { font-size: var(--journey-label-size); overflow-wrap: anywhere; }
+.journey-workspace .doc-review-results .doc-summary > p, .journey-workspace .doc-review-results .doc-disclaimer { font-size: var(--journey-secondary-size); line-height: 1.8; }
+.journey-workspace .doc-review-results .doc-summary > button { min-height: var(--journey-control-height); padding: 10px 16px; font-size: var(--journey-secondary-size); }
+.journey-workspace .doc-review-results .doc-analysis-fields > div { padding-block: 16px; }
+.journey-workspace .doc-review-results .doc-analysis-fields span { font-size: var(--journey-secondary-size); }
+.journey-workspace .doc-review-results .doc-analysis-fields b { font-size: var(--journey-section-size); }
+.journey-workspace .doc-review-results .doc-analysis-box { padding: 20px; border-radius: 5px; }
+.journey-workspace .doc-review-results .doc-analysis-box h3 { font-size: 18px; }
+.journey-workspace .doc-review-results .doc-analysis-box p, .journey-workspace .doc-review-results .doc-analysis-box li { font-size: var(--journey-secondary-size); line-height: 1.75; }
+.journey-workspace .doc-review-results .doc-warnings li { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 16px; }
+.journey-workspace .doc-review-results .doc-warnings small { font-size: var(--journey-label-size); overflow-wrap: anywhere; }
+.journey-workspace .doc-review-results .doc-warnings button { grid-column: 1; grid-row: auto; justify-self: start; min-height: 38px; font-size: var(--journey-label-size); }
+@media (max-width: 760px) {
+ .journey-workspace .doc-review-results { padding-inline: 16px; }
+ .journey-workspace .doc-original-pane > header { padding-inline: 16px; }
+ .journey-workspace .doc-original-empty { padding: 24px; }
+ .journey-workspace .doc-review-results .doc-upload-zone { padding: 18px; }
+ .journey-workspace .doc-review-results .doc-check-items li { gap: 10px; }
+}

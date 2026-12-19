@@ -1,3 +1,5 @@
 .vscode/backend/.gradle/
 # 공공데이터 원본 CSV (night-walk-points 생성용)
 data-raw/
+*.md
+!README.md

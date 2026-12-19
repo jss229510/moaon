@@ -1,0 +1,12 @@
+<!doctype html><html lang="ko"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>대시보드 및 파일 아이콘 검증</title><div id="root"></div><script type="module">
+import React,{useState} from 'react';
+import {createRoot} from 'react-dom/client';
+import MyPage from '/src/pages/MyPage.jsx';
+import FileIcon from '/src/components/DocumentFileIcon.jsx';
+import '/src/styles/index.css';import '/src/styles/theme.css';import '/src/pages/DocumentsPage.css';
+const memory=new Map();const storage={getItem:key=>memory.get(key)??null,setItem:(key,value)=>memory.set(key,value),removeItem:key=>memory.delete(key)};
+Object.defineProperty(window,'localStorage',{value:storage});Object.defineProperty(window,'sessionStorage',{value:storage});
+window.fetch=async()=>({ok:true,json:async()=>null});
+function Fixture(){const[active,setActive]=useState('dashboard');const[empty,setEmpty]=useState(false);const[action,setAction]=useState('');const home={id:'fixture',title:'긴 이름을 가진 검증용 가상 주거지 · 투룸 빌라',deposit:1000,rent:50,maintenance:8};return React.createElement('div',{},React.createElement('div',{style:{padding:12,display:'flex',gap:12}},React.createElement('button',{onClick:()=>{setEmpty(v=>!v);setActive('dashboard')}},'매물 없음 전환'),React.createElement('output',{'aria-label':'이동 결과'},action)),React.createElement(MyPage,{key:String(empty),active,onSectionChange:setActive,onNavigate:x=>setAction(x),onCompareRegions(){},onOpenRegionSearch(){},onOpenJourney:x=>setAction('journey:'+x),authUser:{nickname:'화면검증'},journeyPlan:empty?{area:null,regions:{},dates:{}}:{area:{city:'부산',name:'검증동'},regions:{'부산 검증동':{homes:[home],selectedId:'fixture',progress:{}}},dates:{move:'2099-03-25'}},journeyPanel:()=>React.createElement('p',{},'연결된 일정 화면')}),React.createElement('section',{className:'doc-file-list',style:{padding:24}},React.createElement('h2',{},'파일 형식 검증'),React.createElement('ul',{},['example.PDF','example.docx','example.DOC','example.jpg','example.hwp'].map(name=>React.createElement('li',{key:name},React.createElement(FileIcon,{name}),React.createElement('b',{},name))))));}
+createRoot(document.getElementById('root')).render(React.createElement(Fixture));
+</script></html>

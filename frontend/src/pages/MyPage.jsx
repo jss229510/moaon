@@ -19,6 +19,7 @@ import PageHeader from "../components/PageHeader";
 import NotificationsPage from "./NotificationsPage";
 import "../styles/my-condition-insights.css";
 import FilterBar from "../features/mypage/FilterBar";
+import DashboardOverview from "../features/mypage/DashboardOverview";
 import { links } from "../links";
 import { formatRegionShort, loadMoveConditions } from "../utils/conditionsStore";
 import {
@@ -173,13 +174,12 @@ function loadFavoriteRegions() {
   });
 }
 
-function Dashboard({ onNavigate, onOpenTab, onCompareRegions, onOpenRegionSearch, userName }) {
+function Dashboard({ onNavigate, onOpenTab, onCompareRegions, onOpenRegionSearch, userName, plan, onOpenJourney }) {
   const [filters, setFilters] = useState({ room: "원룸", deal: "월세" });
   const [regionFilter, setRegionFilter] = useState("전체");
   const [selected, setSelected] = useState([]);
   const [favorites, setFavorites] = useState(loadFavoriteRegionNames);
   const [notice, setNotice] = useState("");
-  const status = "ready";
   const market = useMarketPrices(filters.room, filters.deal);
   const recentRegions = loadRecentRegions().map((region) => {
     const matched = findMarketRegion(market?.regions, region.name);
@@ -213,101 +213,12 @@ function Dashboard({ onNavigate, onOpenTab, onCompareRegions, onOpenRegionSearch
     setSelected([...selected, id]);
   };
   const toggleFavorite = (name) => setFavorites(toggleFavoriteRegion(name));
-  if (status === "loading")
-    return (
-      <div className="dashboard-table-card">
-        {[1, 2, 3].map((item) => (
-          <div className="contracts-skeleton" key={item} />
-        ))}
-      </div>
-    );
-  if (status === "error")
-    return (
-      <div className="dashboard-table-card">
-        지역 기록을 불러오지 못했어요.{" "}
-        <button type="button" className="dashboard-action-button">
-          다시 시도
-        </button>
-      </div>
-    );
-  if (!recentRegions.length)
-    return (
-      <div className="dashboard-table-card">
-        아직 본 지역이 없어요 ·{" "}
-        <button
-          type="button"
-          className="dashboard-action-button"
-          onClick={() => onNavigate("property-map-search")}
-        >
-          지역 둘러보기
-        </button>
-      </div>
-    );
   return (
     <section className="my-dashboard">
-      <header className="dashboard-page-header">
-        <div>
-          <span>마이페이지</span>
-          <h2>관심 주거지와 탐색 기록</h2>
-          <p>
-            마루 추천과 지역 검색에서 최근 조회한 지역 {recentRegions.length}
-            곳을 확인할 수 있어요.
-          </p>
-        </div>
-        <button type="button" onClick={() => onOpenTab("conditions")}>
-          내 조건 수정
-        </button>
-      </header>
-      {largestChange && (
-        <section className="dashboard-insight">
-          <span>
-            <b>{filters.room} {filters.deal}</b> 기준 최근 본 지역 중 1년 변동률이 가장 큰
-            곳은 <b>{largestChange.name}</b>이에요. 지난 1년간{" "}
-            <ChangeText change={largestChange.change} /> 변했어요.
-          </span>
-          <a
-            href={links.region(largestChange.marketId)}
-            target="_blank"
-            rel="noreferrer"
-          >
-            자세히 보기
-          </a>
-        </section>
-      )}
-      <FilterBar value={filters} onChange={setFilters} />
-      <section className="dashboard-kpis">
-        {[
-          ["이사 준비", "체크리스트 확인", "moving"],
-          ["관심 목록", `${favorites.length}곳`, "favorites"],
-          ["계약서 분석", "분석 내역 보기", "documents"],
-          ["비교 기록", "저장 기록 보기", "history"],
-        ].map(([label, value, tab]) => (
-          <button
-            className="dashboard-kpi"
-            type="button"
-            key={label}
-            onClick={() => onOpenTab(tab)}
-          >
-            <span>
-              {label}
-              <b>{value}</b>
-
-            </span>
-          </button>
-        ))}
-      </section>
-      <section className="dashboard-next">
-        <div>
-          <span>다음 단계 · 정책 확인</span>
-          <h3>내 조건에 맞는 주거 지원 정책을 확인해 보세요.</h3>
-          <p>
-            희망 지역과 예산을 기준으로 신청 가능성을 먼저 살펴볼 수 있어요.
-          </p>
-        </div>
-        <button type="button" onClick={() => onNavigate("support")}>
-          정책 확인하기
-        </button>
-      </section>
+      <DashboardOverview plan={plan} userName={userName} onOpenTab={onOpenTab} onOpenJourney={onOpenJourney} />
+      <nav className="dashboard-shortcuts" aria-label="주거 관리 바로가기">
+        {[["관심 지역", `${favorites.length}곳 저장됨`, "favorites"], ["비교 기록", "저장한 비교 보기", "history"], ["계약 서류", "분석 내역 보기", "documents"], ["관심 정책", "저장한 자료 보기", "policies"]].map(([label, detail, tab]) => <button type="button" key={tab} onClick={() => onOpenTab(tab)}><strong>{label}</strong><span>{detail}</span></button>)}
+      </nav>
       <section className="dashboard-table-card">
         <div className="dashboard-card-head">
           <h3>최근 본 지역</h3>
@@ -324,6 +235,8 @@ function Dashboard({ onNavigate, onOpenTab, onCompareRegions, onOpenRegionSearch
             ))}
           </div>
         </div>
+        <FilterBar value={filters} onChange={setFilters} />
+        <p className="dashboard-market-note"><strong>시세 예시</strong> {filters.room} · {filters.deal} 기준{largestChange ? ` · 최근 본 지역 중 1년 변동폭이 가장 큰 곳은 ${largestChange.name}입니다.` : " · 지역을 둘러보면 탐색 기록을 이곳에서 비교할 수 있어요."}</p>
         <div className="dashboard-table-wrap">
           <table className="dashboard-table">
             <thead>
@@ -339,6 +252,7 @@ function Dashboard({ onNavigate, onOpenTab, onCompareRegions, onOpenRegionSearch
               </tr>
             </thead>
             <tbody>
+              {!regions.length && <tr><td colSpan={8}><div className="dashboard-history-empty"><h4>{recentRegions.length ? "이 분류의 탐색 기록이 없어요" : "아직 살펴본 지역이 없어요"}</h4><p>동네를 둘러보고 관심 지역을 비교해 보세요.</p><button type="button" onClick={() => onNavigate("property-map-search")}>지역 둘러보기</button></div></td></tr>}
               {regions.map((region) => (
                 <tr
                   className="dashboard-selectable-row"
@@ -2026,13 +1940,14 @@ function MyPage({
     if (active === "dashboard")
       return (
         <>
-        <MaruAssistant plan={journeyPlan} userName={authUser?.nickname} onOpenTab={go} onOpenJourney={onOpenJourney} onNavigate={onNavigate} compact />
         <Dashboard
           onNavigate={onNavigate}
           onOpenTab={go}
           onCompareRegions={onCompareRegions}
           onOpenRegionSearch={onOpenRegionSearch}
           userName={authUser?.nickname || "회원"}
+          plan={journeyPlan}
+          onOpenJourney={onOpenJourney}
         />
         </>
       );
