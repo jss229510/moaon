@@ -99,18 +99,18 @@ export default function JourneyWelcome({ onStart, fallback }) {
         <strong>이사 여정 시작하기</strong>
         <h1 id="journey-welcome">안녕하세요, 마루예요!</h1>
         <p>새 직장 근처에서 살 동네를 찾고 계신가요? 마루와 함께 통근과 예산에 맞는 동네를 찾아봐요.</p>
-        <p>관심 있는 집을 비교하고, 계약과 보증 확인부터 이사 예약과 입주 후 할 일까지 한 곳에서 챙길 수 있어요. 지역의 청년 월세·이사비 지원과 LH 공공임대 공고도 필요한 때에 살펴봐요.</p>
+        <p>나에게 맞는 동네와 집을 찾고, 주거지원 정책과 계약 서류를 확인하세요. 이사 준비와 입주 후 관리는 마이페이지에서 이어갈 수 있어요.</p>
         <div className="journey-actions">
           <button className="journey-primary journey-start" type="button" onClick={start}>
             자, 그럼 시작해볼까요?
             <FiArrowRight className="journey-start-arrow" aria-hidden="true" />
           </button>
         </div>
-        <small className="journey-welcome-note">동네 찾기부터 입주 준비까지 한곳에서</small>
+        <small className="journey-welcome-note">주거 탐색부터 안전한 계약까지 3단계</small>
         <div className="journey-welcome-steps" aria-label="이사 여정 단계">
-          <span><FiMapPin aria-hidden="true" /> 동네 찾기</span>
-          <span><FiHome aria-hidden="true" /> 집 비교하기</span>
-          <span><FiCalendar aria-hidden="true" /> 이사 준비하기</span>
+          <span><FiMapPin aria-hidden="true" /> 맞춤 주거 탐색</span>
+          <span><FiHome aria-hidden="true" /> 주거지원 맞춤 분석</span>
+          <span><FiCalendar aria-hidden="true" /> 안전한 계약</span>
         </div>
       </div>
       <div className="journey-maru-stage">

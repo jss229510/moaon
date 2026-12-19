@@ -25,6 +25,7 @@ function NotificationsPage({ embedded = false }) {
   const [savedSettings, setSavedSettings] = useState(initialSettings);
   const [preview, setPreview] = useState(null);
   const [toast, setToast] = useState("");
+  const [saving, setSaving] = useState(false);
   const isDirty = useMemo(() => JSON.stringify(settings) !== JSON.stringify(savedSettings), [settings, savedSettings]);
   const hasChannel = settings.channels.email || settings.channels.push;
 
@@ -54,12 +55,15 @@ function NotificationsPage({ embedded = false }) {
   const updateChannel = (key, checked) => setSettings((value) => ({ ...value, channels: { ...value.channels, [key]: checked } }));
   const toggleRoom = (room) => setSettings((value) => ({ ...value, rooms: value.rooms.includes(room) ? value.rooms.filter((item) => item !== room) : [...value.rooms, room] }));
   const save = () => {
+    if (saving) return;
+    setSaving(true);
     saveUserState("notifications", settings)
       .then(() => {
         setSavedSettings(settings);
         setToast("알림 설정을 저장했어요.");
       })
-      .catch(() => setToast("알림 설정을 저장하지 못했어요."));
+      .catch(() => setToast("알림 설정을 저장하지 못했어요."))
+      .finally(() => setSaving(false));
   };
   const cancel = () => setSettings(savedSettings);
 
@@ -71,13 +75,13 @@ function NotificationsPage({ embedded = false }) {
         @media(max-width:760px){.notifications-page.is-embedded .notification-sticky{position:static;margin-top:16px;padding:0}}
       `}</style>
 
-      <header className="notifications-head"><h1>알림 설정</h1><p>이사 준비에 필요한 변화와 일정만 골라 받아보세요.</p></header>
+      <header className="notifications-head"><h1>알림 설정</h1><p>이사 준비에 필요한 변화와 일정의 수신 선호를 저장하세요. 실제 알림 발송 서비스는 아직 연결되지 않았습니다.</p></header>
       <div className="notifications-grid">
         <section className="notification-card"><div className="notification-card-head"><div><h2>알림 종류</h2><p>받고 싶은 알림을 선택하세요.</p></div></div><div className="notification-toggle-list">{notificationTypes.map((item) => <React.Fragment key={item.key}><NotificationToggleRow icon={item.icon} title={item.title} description={item.description} checked={settings.types[item.key]} onChange={(checked) => updateType(item.key, checked)} /><button type="button" className="notification-preview-btn" onClick={() => setPreview(preview === item.key ? null : item.key)}>미리보기</button>{preview === item.key && <div className="notification-preview"><b>알림 예시</b>{item.preview}</div>}</React.Fragment>)}</div></section>
         <section className="notification-card"><div className="notification-card-head"><div><h2>변동 기준</h2><p>월세 변동과 알림 대상을 세밀하게 조정하세요.</p></div></div><div className="notification-fields"><label className="notification-field"><span>월세 변동 기준</span><div className="notification-range"><input type="range" min="1" max="10" value={settings.threshold} onChange={(event) => setSettings((value) => ({ ...value, threshold: Number(event.target.value) }))} /><b>±{settings.threshold}%</b></div></label><div className="notification-field"><span>대상 방 유형</span><div className="notification-chips">{["원룸", "투룸", "오피스텔", "아파트"].map((room) => <button type="button" className={settings.rooms.includes(room) ? "active" : ""} key={room} onClick={() => toggleRoom(room)}>{room}</button>)}</div></div><div className="notification-field"><span>대상 지역</span><div className="notification-chips">{["전체", "선택 지역"].map((scope) => <button type="button" className={settings.regionScope === scope ? "active" : ""} key={scope} onClick={() => setSettings((value) => ({ ...value, regionScope: scope }))}>{scope}</button>)}</div></div></div></section>
         <section className="notification-card"><div className="notification-card-head"><div><h2>수신 채널</h2><p>알림을 받을 채널과 방해 금지 시간을 설정하세요.</p></div></div>{!hasChannel && <div className="notification-warn"><FaBell aria-hidden="true" />수신 채널이 연결되지 않았어요. 이메일 또는 앱 푸시를 켜 주세요.</div>}<div className="notification-channel-list">{[["email", "이메일"], ["push", "앱 푸시"]].map(([key, label]) => <label className="notification-channel-row" key={key}>{label}<input type="checkbox" checked={settings.channels[key]} onChange={(event) => updateChannel(key, event.target.checked)} /></label>)}</div><div className="notification-quiet"><label htmlFor="quiet-hours">방해 금지 시간</label><select id="quiet-hours" value={settings.quietHours} onChange={(event) => setSettings((value) => ({ ...value, quietHours: event.target.value }))}><option>22:00 - 08:00</option><option>23:00 - 07:00</option><option>설정 안 함</option></select></div></section>
       </div>
-      <footer className="notification-sticky"><button type="button" disabled={!isDirty} onClick={cancel}>변경 취소</button><button type="button" className="save" disabled={!isDirty} onClick={save}>저장</button></footer>
+      <footer className="notification-sticky"><button type="button" disabled={!isDirty || saving} onClick={cancel}>변경 취소</button><button type="button" className="save" disabled={!isDirty || saving} onClick={save}>{saving ? "저장 중…" : "저장"}</button></footer>
       {toast && <div className="notification-toast" role="status">{toast}</div>}
     </section>
   );

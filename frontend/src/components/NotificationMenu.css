@@ -158,3 +158,11 @@
   .housing-app > .header .header-notification-button { font-size: 16px; }
   .notification-panel { position: fixed; top: 64px; right: 16px; left: 16px; width: auto; max-width: none; }
 }
+
+.notification-inbox { min-width: 0; overflow-wrap: anywhere; }
+.notification-inbox ul { margin: 0; padding: 0; list-style: none; }
+.notification-inbox li > button { display: flex; width: 100%; gap: 12px; text-align: left; white-space: normal; }
+.notification-inbox .notification-body { min-width: 0; overflow-wrap: anywhere; }
+.notification-detail { padding: 16px; border-top: 1px solid var(--color-border); }
+.notification-detail p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.notification-empty { padding: 16px; line-height: 1.6; overflow-wrap: anywhere; }

@@ -76,7 +76,9 @@ const navigationKey = "passNavigation";
 function getNavigationEntry(state) {
   const entry = state?.[navigationKey];
   // 발표 예시 모드는 없앴으므로, 예전 탭에 남은 예시 상태(demoMode)는 복원하지 않는다.
-  return entry && availableSteps.has(entry.step) ? { ...entry, demoMode: false } : null;
+  if (!entry || !availableSteps.has(entry.step)) return null;
+  const managementSection = entry.step === "moving-journey" && { 0: "journey-dashboard", 4: "moving", 5: "move-in" }[entry.journeyView];
+  return managementSection ? { ...entry, step: "mypage", section: managementSection, demoMode: false } : { ...entry, demoMode: false };
 }
 
 function createInitialNavigation() {
@@ -109,23 +111,28 @@ function App() {
   const [recommendingRegion, setRecommendingRegion] = useState(null);
 
   useEffect(() => {
+    let active = true;
+    setIsJourneyStateHydrated(false);
     if (authUser) {
       hydrateRecentRegionState();
       hydrateMoveConditions();
       loadUserState("journey")
         .then((value) => {
+          if (!active) return;
           if (value?.regions && value?.dates) setJourneyPlan((current) => ({ ...current, ...value }));
+          setIsJourneyStateHydrated(true);
         })
-        .catch(() => undefined)
-        .finally(() => setIsJourneyStateHydrated(true));
-    } else {
-      setIsJourneyStateHydrated(false);
+        .catch(() => {
+          if (active) setToast("이사계획을 동기화하지 못했습니다. 현재 화면의 변경은 이 기기에만 보관됩니다.");
+        });
     }
+    return () => { active = false; };
   }, [authUser]);
 
   useEffect(() => {
     const expireSession = () => {
       setAuthUser(null);
+      navigate("login", {}, true);
       setToast("로그인이 만료되었습니다. 다시 로그인해 주세요.");
       window.setTimeout(() => setToast(""), 2400);
     };
@@ -206,6 +213,11 @@ function App() {
   }, [demoPlan]);
 
   const openJourney = (view = -1) => {
+    if ([0, 4, 5].includes(view)) {
+      navigate("mypage", { section: { 0: "journey-dashboard", 4: "moving", 5: "move-in" }[view] });
+      window.scrollTo(0, 0);
+      return;
+    }
     navigate("moving-journey", { journeyView: view, demoMode: view !== -1 && Boolean(navigationRef.current.demoMode) });
     window.scrollTo(0, 0);
   };
@@ -441,7 +453,8 @@ function App() {
         />}
         {step === "moving-journey" && (
           <MovingJourneyPage
-            view={journeyView}
+            view={[0, 4, 5].includes(journeyView) ? 1 : journeyView}
+            onMyPage={() => navigate("mypage", { section: "dashboard" })}
             onViewChange={openJourney}
             onBack={() => goBack(() => openJourney(journeyView - 1))}
             demo={Boolean(demoMode)}
@@ -453,7 +466,7 @@ function App() {
             plan={demoMode ? demoPlan : journeyPlan}
             onUpdate={demoMode ? setDemoPlan : setJourneyPlan}
             onMaru={() => startJourneyAnalysis(Boolean(demoMode))}
-            onSupport={() => setStep("journey-support")}
+            onSupport={() => openJourney(6)}
             onDocuments={() => setStep("journey-documents")}
           />
         )}
@@ -467,8 +480,9 @@ function App() {
         )}
         {step === "journey-support" && (
           <>
-            <button className="back" type="button" onClick={() => openJourney(0)}>이사 여정 대시보드</button>
+            <button className="back" type="button" onClick={() => openJourney(1)}>맞춤 주거 탐색</button>
             <SupportPage onDocuments={() => setStep("journey-documents")} />
+            <button className="back" type="button" onClick={() => openJourney(3)}>안전한 계약으로 이동</button>
           </>
         )}
         {step === "journey-documents" && (
@@ -484,7 +498,16 @@ function App() {
         {step === "documents" && <DocumentsPage onNotify={notify} onPolicies={() => setStep("support")} />}
         {step === "contracts" && <ContractsPage onNavigate={setStep} />}
         {step === "notifications" && <NotificationsPage />}
-        {step === "mypage" && <MyPage active={navigation.section ?? "dashboard"} onSectionChange={section => navigate(step, { section })} onNavigate={setStep} onCompareRegions={openRegionComparison} onOpenRegionSearch={openRegionSearch} onEditCondition={stepId => navigate("conditions-edit", { editStep: stepId })} onNotify={notify} authUser={authUser} />}
+        {step === "mypage" && <MyPage
+          journeyPlan={journeyPlan} authUser={authUser} onOpenJourney={openJourney}
+          journeyPanel={view => <MovingJourneyPage embedded view={view} plan={journeyPlan} onUpdate={setJourneyPlan}
+            onViewChange={openJourney} onBack={() => navigate("mypage", { section: "dashboard" })}
+            onMaru={() => startJourneyAnalysis(false)} onSupport={() => openJourney(6)}
+            onDocuments={() => setStep("journey-documents")} onMyPage={() => navigate("mypage", { section: "dashboard" })} />}
+          active={navigation.section ?? "dashboard"} onSectionChange={section => navigate(step, { section })}
+          onNavigate={setStep} onCompareRegions={openRegionComparison} onOpenRegionSearch={openRegionSearch}
+          onEditCondition={stepId => navigate("conditions-edit", { editStep: stepId })} onNotify={notify}
+        />}
         {step === "guide" && <GuidePage onNavigate={setStep} />}
         {step === "customer-center" && <CustomerCenterPage onNavigate={setStep} onNotify={notify} />}
         {step === "community-qna" && <CommunityQnaPage onNavigate={setStep} onNotify={notify} />}

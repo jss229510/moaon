@@ -112,10 +112,9 @@ function FeatureIcon({ type }) {
 
 function LandingPage({ onStartAnalysis, onNavigate, onOpenRegionSearch }) {
   const guideSteps = [
-    ["조건 입력", "희망 지역과 예산, 통근 조건을 정해요."],
-    ["매물 추천", "내 조건에 맞는 동네와 매물을 살펴봐요."],
-    ["매물 비교", "보증금과 월세, 생활환경을 비교해요."],
-    ["계약 점검", "계약서와 필요한 서류를 확인해요."],
+    ["맞춤 주거 탐색", "동네와 매물을 비교하고 희망 주거지를 선택해요."],
+    ["주거지원 맞춤 분석", "지원 대상과 신청 자료를 확인해요."],
+    ["안전한 계약", "계약서와 준비 서류를 검토해요."],
   ];
   const landingRef = useRef(null);
   useEffect(() => {
@@ -217,9 +216,9 @@ function LandingPage({ onStartAnalysis, onNavigate, onOpenRegionSearch }) {
         </div>
         <section className="flow-row">
           <div className="flow-intro"><small className="landing-section-kicker">처음 찾는 집도 차근차근</small><b>이사 여정 한눈에 보기</b><span>동네를 고르는 순간부터 입주 준비까지, 필요한 순서를 따라가 보세요.</span></div>
-          <div className="flow-step"><small>01</small><b>동네 찾기</b><span>희망 지역과 통근 조건, 예산을 바탕으로 나에게 맞는 후보를 살펴봐요.</span></div>
-          <div className="flow-step"><small>02</small><b>집 비교하기</b><span>관심 매물의 보증금과 월세, 주변 생활환경을 함께 비교해요.</span></div>
-          <div className="flow-step"><small>03</small><b>계약부터 입주까지</b><span>계약서와 보증을 확인하고 이사 준비와 입주 후 할 일을 챙겨요.</span></div>
+          <div className="flow-step"><small>01</small><b>맞춤 주거 탐색</b><span>희망 지역과 통근 조건, 예산에 맞는 동네와 집을 함께 비교해요.</span></div>
+          <div className="flow-step"><small>02</small><b>주거지원 맞춤 분석</b><span>선택한 주거지와 내 조건을 바탕으로 정책의 대상과 혜택을 확인해요.</span></div>
+          <div className="flow-step"><small>03</small><b>안전한 계약</b><span>계약서 분석과 계약 전 체크리스트를 확인해요. 이사 준비는 마이페이지에서 이어가요.</span></div>
         </section>
         <div className="bottom-row"><section className="policy-banner"><div className="policy-body"><div className="policy-copy"><small className="landing-section-kicker">나에게 맞는 주거 지원</small><b>내가 받을 수 있는<br />청년 주거 혜택을 찾으세요.</b><span>지역별 월세 지원과 LH·SH 청약 정보를 확인하고, 신청 전 자격과 일정을 살펴보세요.</span><button className="policy-entry-button" type="button" onClick={() => onNavigate("support")}>주거지원 정책 보기</button></div><div className="policy-details"><ul className="policy-highlights"><li><span className="policy-list-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M3 10.5 12 3l9 7.5M5.5 9.5V21h13V9.5M9 21v-6h6v6" /></svg></span><div><strong>월세 지원</strong><small>지역별 청년 주거비 지원을 살펴봐요.</small></div></li><li><span className="policy-list-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M4 21V5l8-2v18M12 8h8v13M7 8h2M7 12h2M7 16h2M15 11h2M15 15h2M2 21h20" /></svg></span><div><strong>공공 주택</strong><small>LH·SH 청약 정보를 확인해요.</small></div></li><li><span className="policy-list-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="5" width="16" height="16" rx="2" /><path d="M8 3v4M16 3v4M4 10h16M8 15l2 2 5-5" /></svg></span><div><strong>신청 전 확인</strong><small>지원 대상과 접수 일정을 살펴봐요.</small></div></li></ul><p className="policy-note">지원 조건과 모집 일정은 각 공고와 공식 기관에서 최종 확인해 주세요.</p></div></div></section><section className="guide-entry"><div className="guide-entry-body"><small className="landing-section-kicker">처음이어도 어렵지 않게</small><b>이용 가이드</b><span>조건 입력부터 계약 전 점검까지,<br />서비스 이용 순서를 확인해 보세요.</span><ol className="guide-entry-steps">{guideSteps.map(([label, description], index) => <li key={label}><i>{String(index + 1).padStart(2, "0")}</i><strong>{label}</strong><small>{description}</small></li>)}</ol><button className="guide-entry-button" type="button" onClick={() => onNavigate("guide")}>이용 가이드 보기</button></div></section></div>
         <style>{`
@@ -335,7 +334,7 @@ function LandingPage({ onStartAnalysis, onNavigate, onOpenRegionSearch }) {
           .policy-entry-button:hover { background: var(--color-primary-hover); }
           .policy-banner b, .guide-entry-body > b { font-size: clamp(28px, 3vw, 42px); line-height: 1.3; }
           .policy-banner span, .guide-entry-body > span { font-size: 16px; line-height: 1.7; }
-          .guide-entry-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; margin-top: 36px; }
+          .guide-entry-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-top: 36px; }
           .guide-entry-steps li { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 18px 0 0; border-top: 2px solid var(--color-border); border-radius: 0; background: transparent; font-size: 15px; }
           .guide-entry-steps i { font-size: 12px; }
           .guide-entry-steps strong { color: var(--color-text); font-size: 16px; }
