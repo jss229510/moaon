@@ -8,21 +8,113 @@ import "./DocumentsPage.css";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const ACCEPT = ".pdf,.png,.jpg,.jpeg";
-const ITEMS = [
-  { name: "신분 확인 서류", detail: "주민등록증, 운전면허증, 여권 등" },
-  { name: "주민등록등본", detail: "주소지 및 세대원 확인" },
-  { name: "임대차계약서", detail: "보증금, 월세, 계약기간 및 특약사항 확인" },
-  { name: "소득 증빙 서류", detail: "소득금액증명원 등" },
-  { name: "통장 사본", detail: "지원금 수령 계좌 확인" },
-];
+import { applySharing, changePreparation, restoreChecks, sharingCandidate, summarizeStages } from "./documentStages";
 
-function documentIndex(name) {
-  if (/계약서|임대차|contract|lease/i.test(name)) return 2;
-  if (/등본|주민등록표/.test(name)) return 1;
-  if (/신분증|주민등록증|운전면허|여권|passport/i.test(name)) return 0;
-  if (/소득|원천징수|급여|income/i.test(name)) return 3;
-  if (/통장|계좌|bank/i.test(name)) return 4;
-  return null;
+function ShareDialog({ request, busy, onApply, onDismiss }) {
+  const ref = useRef(null);
+  const [confirmed, setConfirmed] = useState(false);
+  useEffect(() => {
+    const dialog = ref.current;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+  const { source, target, fileIds } = request;
+  return (
+    <dialog ref={ref} className="doc-dialog doc-share" aria-labelledby="doc-share-title"
+      onCancel={event => { event.preventDefault(); if (!busy) onDismiss(); }}>
+      <div className="doc-dialog-body">
+        <h2 id="doc-share-title">다른 단계에도 적용할까요?</h2>
+        <p>현재 항목 · {source.step} › {source.name}</p>
+        <label className="doc-check-label">
+          <input type="checkbox" checked={confirmed} disabled={busy}
+            onChange={event => setConfirmed(event.target.checked)} />
+          <strong>{target.step} › {target.name}</strong>
+        </label>
+        <p>두 항목 모두 같은 임대인의 신분을 확인하는 경우에만 선택하세요.</p>
+        <p>{fileIds.length ? `파일 ${fileIds.length}개를 함께 연결합니다. 파일을 삭제하면 두 항목에서 모두 사라집니다.`
+          : "체크 상태만 적용합니다. 이후 각 항목은 따로 해제할 수 있어요."}</p>
+        {request.error && <p role="alert">{request.error}</p>}
+        <footer>
+          <button type="button" disabled={busy} onClick={onDismiss}>현재 단계만 적용</button>
+          <button type="button" disabled={!confirmed || busy} onClick={onApply}>함께 적용</button>
+        </footer>
+      </div>
+    </dialog>
+  );
+}
+
+function TaxChecklist({ item, busy, onCheck }) {
+  const { id, name, checked, parts, legacyCount } = item;
+  const ready = parts.filter(part => part.checked).length;
+  const partial = ready === 1;
+  const [open, setOpen] = useState(partial || legacyCount > 0);
+  const box = useRef(null);
+  const panelId = React.useId();
+  useEffect(() => {
+    box.current.indeterminate = partial;
+    if (partial || legacyCount) setOpen(true);
+  }, [partial, legacyCount]);
+  return (
+    <li className={`doc-tax ${checked ? "is-ready" : partial ? "is-partial" : ""}`}>
+      <label className="doc-check-label">
+        <input ref={box} type="checkbox" checked={checked} disabled={busy}
+          onChange={event => onCheck(id, event.target.checked)} />
+        <b>{name}</b>
+      </label>
+      <button type="button" aria-expanded={open} aria-controls={panelId}
+        aria-label={`납세증명서 세부 항목 ${ready}/2 ${open ? "접기" : "펼치기"}`}
+        onClick={() => setOpen(!open)}>{ready}/2 <span aria-hidden="true">{open ? "⌃" : "⌄"}</span></button>
+      <div id={panelId} hidden={!open} className="doc-tax-parts">
+        {parts.map(part => (
+          <label className="doc-check-label" key={part.id}>
+            <input type="checkbox" checked={part.checked} disabled={busy}
+              onChange={event => onCheck(part.id, event.target.checked)} />
+            {part.name}
+            {part.count > 0 && <small>파일 {part.count}개</small>}
+          </label>
+        ))}
+        {partial && <p role="status">{parts.find(part => !part.checked).name}가 더 필요해요.</p>}
+        {legacyCount > 0 && <p>기존 파일 {legacyCount}개는 국세와 지방세 구분이 없어요. 내용을 확인한 뒤 직접 체크해 주세요.</p>}
+      </div>
+    </li>
+  );
+}
+
+function StageChecklist({ group, busy, onCheck }) {
+  const { title, items, completed, optional } = group;
+  return (
+    <section className="doc-card doc-stages">
+      <div className="doc-check-head">
+        <h2 aria-live="polite">{title}</h2>
+        <span>{optional && "선택 "}{completed} / {items.length} 준비</span>
+      </div>
+      <div className="doc-progress" role="progressbar" aria-label={title + " 준비율"}
+        aria-valuenow={completed} aria-valuemin={0} aria-valuemax={items.length}>
+        <div key={title} style={{ transform: `scaleX(${completed / items.length})` }} />
+      </div>
+      <p>준비한 서류는 직접 체크하세요. 항목에 파일을 올리면 자동으로 체크돼요.</p>
+      <ul className="doc-check-items">
+        {items.map(item => {
+          const { id, name, count, checked, classified, mismatch } = item;
+          if (item.parts) return <TaxChecklist key={id} item={item} busy={busy} onCheck={onCheck} />;
+          return (
+          <li key={id} className={checked ? "is-ready" : undefined}>
+            <label className="doc-check-label">
+              <input type="checkbox" checked={checked} disabled={busy}
+                onChange={(event) => onCheck(id, event.target.checked)} />
+              <span>
+                <b>{name}</b>
+                {count > 0 && <small>파일 {count}개</small>}
+              </span>
+            </label>
+            {mismatch ? <em className="pending">분류 불일치</em>
+              : classified && <em className="done">AI 분류됨</em>}
+          </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
 }
 
 function verifiedDocumentIndex(documentType) {
@@ -45,7 +137,7 @@ function formatSize(bytes) {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-function AnalysisContent({ analysis, checked, files, fileTypes, onPreview }) {
+function AnalysisContent({ analysis, overview, onPreview }) {
   const fields = [["보증금", analysis.deposit], ["월세", analysis.monthlyRent], ["계약기간", analysis.period]];
   const found = fields.filter(([, value]) => value).length;
   const warnings = Array.isArray(analysis.warnings) ? analysis.warnings : [];
@@ -54,17 +146,26 @@ function AnalysisContent({ analysis, checked, files, fileTypes, onPreview }) {
     <div className="doc-analysis-fields">{fields.map(([label, value]) => <div key={label}><span>{label}</span><b>{value || "문서에서 확인되지 않음"}</b></div>)}</div>
     <div className="doc-analysis-columns">
       <section className="doc-analysis-box"><h3>계약 주요 항목</h3><div className="doc-donut" style={{ "--complete": `${found / fields.length * 100}%` }}><strong>{found}/{fields.length}</strong><small>확인된 항목</small></div><p>계약서에서 읽힌 금액과 기간만 표시합니다. 검토 점수는 산정하지 않습니다.</p></section>
-      <section className="doc-analysis-box"><h3>체크리스트 준비 현황</h3><div className="doc-progress">{ITEMS.map((item, index) => <i key={item.name} className={checked[index] ? "done" : ""} />)}</div><p>{ITEMS.filter((_, index) => checked[index]).length}개 AI 분류 완료 · {ITEMS.length - ITEMS.filter((_, index) => checked[index]).length}개 미분류</p><ul>{ITEMS.map((item, index) => <li key={item.name}><span>{item.name}</span><b>{checked[index] ? "AI 분류 완료" : files.some((file) => (fileTypes[file.fileId] ?? documentIndex(file.originalName)) === index) ? "업로드됨 · 확인 전" : "미업로드"}</b></li>)}</ul></section>
+      <section className="doc-analysis-box">
+        <h3>단계별 서류 준비 현황</h3>
+        <ul>{overview.groups.map(({ title, items, completed, optional }) => (
+          <li key={title}><span>{title}{optional && " (선택)"}</span><b>{completed} / {items.length}</b></li>
+        ))}</ul>
+      </section>
     </div>
     <section className="doc-analysis-box"><h3>확인할 내용 {warnings.length}건</h3>{warnings.length ? <ul className="doc-warnings">{warnings.map((warning, index) => <li key={`${warning.message}-${index}`}><span>{warning.message}</span><small>원문: {warning.evidence}</small><button type="button" onClick={onPreview}>원본 보기</button></li>)}</ul> : <p>AI가 근거 문구와 함께 표시한 확인 사항이 없습니다. 중요한 조항은 원본에서 직접 확인해 주세요.</p>}</section>
     <p className="doc-disclaimer">AI 분석은 참고용이며 법률 자문이 아니에요.</p>
   </>;
 }
 
-function DocumentsPage({ onNotify, onPolicies, embedded = false, children }) {
+function DocumentsPage({ onNotify, embedded = false, children }) {
+  const [activeStage, setActiveStage] = useState(0);
   const [files, setFiles] = useState([]);
   const [verifiedFiles, setVerifiedFiles] = useState({});
   const [fileTypes, setFileTypes] = useState({});
+  const [checks, setChecks] = useState({});
+  const [sharing, setSharing] = useState(null);
+  const [uploadTarget, setUploadTarget] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -90,14 +191,55 @@ function DocumentsPage({ onNotify, onPolicies, embedded = false, children }) {
         setFiles(Array.isArray(storedFiles) ? storedFiles : []);
         const fileIds = new Set(Array.isArray(storedFiles) ? storedFiles.map((file) => String(file.fileId)) : []);
         setVerifiedFiles(saved?._verifiedFiles && typeof saved._verifiedFiles === "object"
-          ? Object.fromEntries(Object.entries(saved._verifiedFiles).filter(([id, index]) => fileIds.has(id) && Number.isInteger(index) && index >= 0 && index < ITEMS.length))
+          ? Object.fromEntries(Object.entries(saved._verifiedFiles).filter(([id, index]) => fileIds.has(id) && Number.isInteger(index) && index >= 0 && index <= 4))
           : {});
         setFileTypes(saved?._fileTypes && typeof saved._fileTypes === "object" ? saved._fileTypes : {});
+        setChecks(restoreChecks(saved?._checks));
       })
       .catch(() => { if (!cancelled) setError("서류 목록을 불러오지 못했어요. 로그인 상태와 서버 연결을 확인해 주세요."); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, []);
+
+  const saveDocuments = (changes) => saveUserState("documents", {
+    _verifiedFiles: verifiedFiles, _fileTypes: fileTypes, _checks: checks, ...changes,
+  });
+
+  const offerSharing = (id, fileIds = []) => {
+    const candidate = sharingCandidate(overview.groups, id);
+    if (candidate) setSharing({ ...candidate, fileIds });
+  };
+
+  const confirmSharing = async () => {
+    const changes = applySharing(sharing, checks, fileTypes);
+    setBusy(true);
+    try {
+      await saveDocuments(changes);
+      setChecks(changes._checks);
+      setFileTypes(changes._fileTypes);
+      setSharing(null);
+    } catch {
+      setSharing({ ...sharing, error: "현재 단계만 저장됐어요. 다시 시도해 주세요." });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const changeCheck = async (id, checked) => {
+    const next = changePreparation(checks, id, checked);
+    setBusy(true);
+    setError("");
+    setChecks(next);
+    try {
+      await saveDocuments({ _checks: next });
+      if (checked) offerSharing(id);
+    } catch {
+      setChecks(checks);
+      setError("체크 상태를 저장하지 못했어요. 다시 시도해 주세요.");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const chooseFile = (index = null) => {
     targetIndexRef.current = index;
@@ -105,25 +247,32 @@ function DocumentsPage({ onNotify, onPolicies, embedded = false, children }) {
   };
 
   const uploadFiles = async (chosen) => {
-    if (!chosen.length || busy) { targetIndexRef.current = null; return; }
+    if (!chosen.length || busy || loading) { targetIndexRef.current = null; return; }
+    const target = targetIndexRef.current ?? uploadItems.find(item => String(item.id) === uploadTarget)?.id;
     const rejected = chosen.map((file) => ({ name: file.name, reason: fileIsValid(file) })).find((item) => item.reason);
     if (rejected) { setError(`${rejected.name}: ${rejected.reason}`); targetIndexRef.current = null; return; }
     setError("");
     setBusy(true);
     try {
       const nextFileTypes = { ...fileTypes };
+      const uploadedIds = [];
       for (const file of chosen) {
         const body = new FormData();
         body.append("file", file);
         const uploaded = await apiRequest("/api/my/contract-files", { method: "POST", body });
+        uploadedIds.push(uploaded.fileId);
         setFiles((current) => [uploaded, ...current]);
-        if (targetIndexRef.current !== null) nextFileTypes[uploaded.fileId] = targetIndexRef.current;
+        if (target != null) nextFileTypes[uploaded.fileId] = target;
       }
-      if (targetIndexRef.current !== null) {
-        await saveUserState("documents", { _verifiedFiles: verifiedFiles, _fileTypes: nextFileTypes });
+      if (target != null) {
+        const nextChecks = { ...checks };
+        if (nextChecks[target] === false) delete nextChecks[target];
+        await saveDocuments({ _fileTypes: nextFileTypes, _checks: nextChecks });
+        setChecks(nextChecks);
         setFileTypes(nextFileTypes);
+        offerSharing(target, uploadedIds);
       }
-      onNotify?.("파일을 서버에 저장했어요. AI 분석이 끝나면 확인된 서류가 자동으로 반영돼요.");
+      onNotify?.(target != null ? "선택한 항목에 파일을 등록했어요." : "파일을 저장했어요. 분석에서 지원하는 서류는 자동으로 연결돼요.");
     } catch (failure) {
       setError(failure.message || "파일을 저장하지 못했어요.");
     } finally {
@@ -163,6 +312,7 @@ function DocumentsPage({ onNotify, onPolicies, embedded = false, children }) {
   };
 
   const deleteFile = async (file) => {
+    setBusy(true);
     setError("");
     try {
       await apiRequest(`/api/my/contract-files/${encodeURIComponent(file.fileId)}`, { method: "DELETE" });
@@ -173,15 +323,14 @@ function DocumentsPage({ onNotify, onPolicies, embedded = false, children }) {
       const nextVerifiedFiles = { ...verifiedFiles };
       delete nextVerifiedFiles[file.fileId];
       setVerifiedFiles(nextVerifiedFiles);
-      if (fileTypes[file.fileId] !== undefined) {
-        const nextFileTypes = { ...fileTypes };
-        delete nextFileTypes[file.fileId];
-        setFileTypes(nextFileTypes);
-      }
-      await saveUserState("documents", { _verifiedFiles: nextVerifiedFiles, _fileTypes: fileTypes[file.fileId] !== undefined ? Object.fromEntries(Object.entries(fileTypes).filter(([id]) => id !== file.fileId)) : fileTypes });
+      const nextFileTypes = { ...fileTypes };
+      delete nextFileTypes[file.fileId];
+      setFileTypes(nextFileTypes);
+      await saveDocuments({ _verifiedFiles: nextVerifiedFiles, _fileTypes: nextFileTypes });
       if (analysisFile?.fileId === file.fileId) { dialogRef.current?.close(); setAnalysis(null); setAnalysisFile(null); }
       onNotify?.("파일을 삭제했어요.");
     } catch { setError("파일을 삭제하지 못했어요."); }
+    finally { setBusy(false); }
   };
 
   const analyze = async (file) => {
@@ -193,12 +342,14 @@ function DocumentsPage({ onNotify, onPolicies, embedded = false, children }) {
       const nextVerifiedFiles = { ...verifiedFiles };
       if (verifiedIndex !== null) nextVerifiedFiles[file.fileId] = verifiedIndex;
       else delete nextVerifiedFiles[file.fileId];
-      await saveUserState("documents", { _verifiedFiles: nextVerifiedFiles, _fileTypes: fileTypes });
+      await saveDocuments({ _verifiedFiles: nextVerifiedFiles });
       setVerifiedFiles(nextVerifiedFiles);
       setAnalysis(result);
       setAnalysisFile(file);
       if (embedded) openPreview(file);
       else dialogRef.current?.showModal();
+      if (fileTypes[file.fileId] == null && verifiedFiles[file.fileId] !== verifiedIndex
+        && checks[verifiedIndex] !== false) offerSharing(verifiedIndex, [file.fileId]);
     } catch (failure) { setError(failure.message || "계약서를 분석하지 못했어요."); }
     finally { setBusy(false); }
   };
@@ -213,14 +364,39 @@ function DocumentsPage({ onNotify, onPolicies, embedded = false, children }) {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-  const checked = Object.fromEntries(Object.values(verifiedFiles).map((index) => [index, true]));
-  const completed = ITEMS.filter((_, index) => checked[index]).length;
+  const overview = summarizeStages(files, fileTypes, verifiedFiles, checks);
+  const uploadItems = overview.groups[activeStage].items.flatMap(item => item.parts ?? [item]);
   const warnings = Array.isArray(analysis?.warnings) ? analysis.warnings : [];
 
+  const stageNavigation = (
+    <div className="doc-stage-overview">
+      <div className="doc-total" role="status">
+        <strong>전체 준비율 <small>선택 항목 포함</small></strong>
+        <span>{loading ? "불러오는 중…" : <>{overview.completed} / {overview.total}개
+          <b>{Math.round(100 * overview.completed / overview.total)}%</b></>}</span>
+      </div>
+      <nav className="doc-steps" aria-label="계약 단계별 서류">
+        {overview.groups.map(({ step, completed, items }, index) => (
+          <button key={step} type="button" aria-current={activeStage === index ? "step" : undefined}
+            onClick={() => { setActiveStage(index); setUploadTarget(""); }}>
+            <i aria-hidden="true">{completed === items.length ? "✓" : index + 1}</i>
+            {step}
+            <small>{loading ? "…" : `${completed} / ${items.length}`}</small>
+            <span className="doc-step-meter" aria-hidden="true">
+              <span style={{ transform: `scaleX(${completed / items.length})` }} />
+            </span>
+          </button>
+        ))}
+      </nav>
+    </div>
+  );
+
   return <section className={`doc-page${embedded ? " is-embedded" : ""}`}>
-    {!embedded && <PageHeader title="서류 검토" description="계약서와 신청 서류를 올려 AI 분석 결과와 준비 상태를 확인할 수 있어요.">
-      <div className="doc-steps"><span className="current"><i>1</i>서류 업로드</span><span><i>2</i>체크리스트 확인</span><span><i>3</i>맞춤 정책 찾기</span></div>
-    </PageHeader>}
+    {embedded ? stageNavigation : (
+      <PageHeader title="서류 검토" description="계약서와 신청 서류를 올려 AI 분석 결과와 준비 상태를 확인할 수 있어요.">
+        {stageNavigation}
+      </PageHeader>
+    )}
     {error && <p className="doc-error" role="alert">{error}</p>}
     <div className={embedded ? "doc-review-workspace" : undefined}>
     {embedded && <aside className="doc-original-pane" aria-label="계약서 원문">
@@ -230,14 +406,21 @@ function DocumentsPage({ onNotify, onPolicies, embedded = false, children }) {
     </aside>}
     <div className={embedded ? "doc-review-results" : undefined}>
     <div className="doc-main-grid">
-      <section className="doc-card"><h2>계약 서류 업로드</h2><div className="doc-upload-zone" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); uploadFiles(Array.from(event.dataTransfer.files)); }}><span className="doc-upload-icon" aria-hidden="true">＋</span><h3>계약서 또는 서류를 올려주세요</h3><p>파일을 업로드하면 목록에 표시해요. 분석을 완료하면 확인된 서류가 체크리스트에 자동 반영돼요.</p><button type="button" onClick={() => chooseFile()} disabled={busy}>{busy ? "처리 중…" : "파일 선택"}</button><small>PDF, PNG, JPG · 파일당 최대 10MB</small></div><input ref={inputRef} type="file" accept={ACCEPT} multiple hidden onChange={(event) => { uploadFiles(Array.from(event.target.files)); event.target.value = ""; }} /><p className="doc-security-note">업로드 파일은 로그인한 사용자만 열 수 있어요. AI 분석을 누르면 해당 파일이 OpenAI API로 전송됩니다.</p><div className="doc-file-list"><h3>업로드된 파일 ({files.length})</h3>{loading ? <p>목록을 불러오는 중…</p> : files.length ? <ul>{files.map((file) => <li key={file.fileId}><DocumentFileIcon name={file.originalName} /><div><b>{file.originalName}</b><small>{formatSize(file.size)} · 서버 저장 완료</small></div><button type="button" onClick={() => openPreview(file)} aria-label={`${file.originalName} 미리보기`}>미리보기</button><button type="button" onClick={() => analyze(file)} disabled={busy} aria-label={`${file.originalName} AI 분석`}>분석</button><button type="button" onClick={() => deleteFile(file)} aria-label={`${file.originalName} 삭제`}>삭제</button></li>)}</ul> : <p>아직 업로드한 파일이 없어요.</p>}</div></section>
-      <section className="doc-card"><div className="doc-check-head"><h2>월세 계약 · 청년 지원 체크리스트</h2><span>{completed} / {ITEMS.length} AI 분류 완료</span></div><div className="doc-progress" aria-label={`${ITEMS.length}개 중 ${completed}개 AI 분류 완료`}>{ITEMS.map((item, index) => <i key={item.name} className={checked[index] ? "done" : ""} />)}</div><ul className="doc-check-items">{ITEMS.map((item, index) => <li key={item.name}><span className="doc-check-label"><b>{item.name}</b><small>{item.detail}</small></span><div>{checked[index] ? <em className="done">AI 분류 완료</em> : files.some((file) => (fileTypes[file.fileId] ?? documentIndex(file.originalName)) === index) ? <em className="pending">업로드됨 · 확인 전</em> : <em>미업로드</em>}<button type="button" onClick={() => chooseFile(index)} aria-label={`${item.name} 파일 업로드`}>업로드</button></div></li>)}</ul></section>
+      <section className="doc-card"><h2>서류 업로드</h2><div className="doc-upload-zone" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); uploadFiles(Array.from(event.dataTransfer.files)); }}><span className="doc-upload-icon" aria-hidden="true">＋</span><h3>계약서 또는 서류를 올려주세요</h3><p>항목을 선택하고 파일을 올리면 자동으로 체크돼요.</p>
+        <select className="doc-upload-target" aria-label="업로드할 체크리스트 항목" value={uploadTarget}
+          disabled={busy || loading} onChange={(event) => setUploadTarget(event.target.value)}>
+          <option value="">항목 지정 없이 업로드</option>
+          {uploadItems.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+        </select>
+        <button type="button" onClick={() => chooseFile()} disabled={busy}>{busy ? "처리 중…" : "파일 선택"}</button><small>PDF, PNG, JPG · 파일당 최대 10MB</small></div><input ref={inputRef} onCancel={() => { targetIndexRef.current = null; }} type="file" accept={ACCEPT} multiple hidden onChange={(event) => { uploadFiles(Array.from(event.target.files)); event.target.value = ""; }} /><p className="doc-security-note">업로드 파일은 로그인한 사용자만 열 수 있어요. AI 분석을 누르면 해당 파일이 OpenAI API로 전송됩니다.</p><div className="doc-file-list"><h3>업로드된 파일 ({files.length})</h3>{loading ? <p>목록을 불러오는 중…</p> : files.length ? <ul>{files.map((file) => <li key={file.fileId}><DocumentFileIcon name={file.originalName} /><div><b>{file.originalName}</b><small>{formatSize(file.size)} · 서버 저장 완료</small></div><button type="button" onClick={() => openPreview(file)} aria-label={`${file.originalName} 미리보기`}>미리보기</button><button type="button" onClick={() => analyze(file)} disabled={busy} aria-label={`${file.originalName} AI 분석`}>분석</button><button type="button" disabled={busy} onClick={() => deleteFile(file)} aria-label={`${file.originalName} 삭제`}>삭제</button></li>)}</ul> : <p>아직 업로드한 파일이 없어요.</p>}</div></section>
+      <StageChecklist group={overview.groups[activeStage]} busy={busy || loading} onCheck={changeCheck} />
     </div>
-    <section className="doc-card doc-summary"><div className="doc-summary-head"><h2>AI 계약서 요약</h2>{analysis && <span>{analysisFile?.originalName} · 확인할 내용 {warnings.length}건</span>}</div>{analysis ? embedded ? <><AnalysisContent analysis={analysis} checked={checked} files={files} fileTypes={fileTypes} onPreview={() => analysisFile && openPreview(analysisFile)} /><button type="button" onClick={downloadResult}>분석 결과 다운로드</button></> : <><div className="doc-analysis-fields"><div><span>보증금</span><b>{analysis.deposit || "확인되지 않음"}</b></div><div><span>월세</span><b>{analysis.monthlyRent || "확인되지 않음"}</b></div><div><span>계약기간</span><b>{analysis.period || "확인되지 않음"}</b></div></div>{warnings.slice(0, 2).map((warning, index) => <p className="doc-warning" key={index}>{warning.message}</p>)}<button type="button" onClick={() => dialogRef.current?.showModal()}>전체 결과 보기</button></> : <><p>업로드한 서류를 선택해 실제 내용을 분석할 수 있어요. 계약서가 아니면 계약 항목이 비어 있을 수 있어요.</p>{files.map((file) => <button type="button" key={file.fileId} onClick={() => analyze(file)} disabled={busy}>{busy ? "분석 중…" : `${file.originalName} 분석하기`}</button>)}</>}<small>AI 분석은 참고용이며 법률 자문이 아니에요.</small></section>
-    {!embedded && <section className="doc-card doc-policy"><div><h2>조건에 맞는 정책 찾기</h2><p>신청 가능한 정책과 필요 서류는 공식 공고에서 확인해 주세요.</p><span>청년 월세 지원　 LH·SH 청약</span></div><button type="button" onClick={onPolicies}>정책 자세히 보기</button></section>}
+    <section className="doc-card doc-summary"><div className="doc-summary-head"><h2>AI 계약서 요약</h2>{analysis && <span>{analysisFile?.originalName} · 확인할 내용 {warnings.length}건</span>}</div>{analysis ? embedded ? <><AnalysisContent analysis={analysis} overview={overview} onPreview={() => analysisFile && openPreview(analysisFile)} /><button type="button" onClick={downloadResult}>분석 결과 다운로드</button></> : <><div className="doc-analysis-fields"><div><span>보증금</span><b>{analysis.deposit || "확인되지 않음"}</b></div><div><span>월세</span><b>{analysis.monthlyRent || "확인되지 않음"}</b></div><div><span>계약기간</span><b>{analysis.period || "확인되지 않음"}</b></div></div>{warnings.slice(0, 2).map((warning, index) => <p className="doc-warning" key={index}>{warning.message}</p>)}<button type="button" onClick={() => dialogRef.current?.showModal()}>전체 결과 보기</button></> : <><p>업로드한 서류를 선택해 실제 내용을 분석할 수 있어요. 계약서가 아니면 계약 항목이 비어 있을 수 있어요.</p>{files.map((file) => <button type="button" key={file.fileId} onClick={() => analyze(file)} disabled={busy}>{busy ? "분석 중…" : `${file.originalName} 분석하기`}</button>)}</>}<small>AI 분석은 참고용이며 법률 자문이 아니에요.</small></section>
     {embedded && children}
     </div></div>
-    <dialog ref={dialogRef} className="doc-dialog" aria-labelledby="doc-dialog-title" onClick={(event) => { if (event.target === dialogRef.current) dialogRef.current.close(); }}><div className="doc-dialog-body"><header><div><h2 id="doc-dialog-title">AI 상세 분석 결과</h2><p>{analysisFile?.originalName} · 분석 완료</p></div><button type="button" onClick={() => dialogRef.current?.close()} aria-label="분석 결과 닫기">닫기</button></header>{analysis && <AnalysisContent analysis={analysis} checked={checked} files={files} fileTypes={fileTypes} onPreview={() => openPreview(analysisFile)} />}<footer><button type="button" onClick={() => dialogRef.current?.close()}>체크리스트로 돌아가기</button><button type="button" onClick={downloadResult}>결과 다운로드</button><button type="button" onClick={() => dialogRef.current?.close()}>확인 완료</button></footer></div></dialog>
+    {sharing && <ShareDialog request={sharing} busy={busy} onApply={confirmSharing}
+      onDismiss={() => setSharing(null)} />}
+    <dialog ref={dialogRef} className="doc-dialog" aria-labelledby="doc-dialog-title" onClick={(event) => { if (event.target === dialogRef.current) dialogRef.current.close(); }}><div className="doc-dialog-body"><header><div><h2 id="doc-dialog-title">AI 상세 분석 결과</h2><p>{analysisFile?.originalName} · 분석 완료</p></div><button type="button" onClick={() => dialogRef.current?.close()} aria-label="분석 결과 닫기">닫기</button></header>{analysis && <AnalysisContent analysis={analysis} overview={overview} onPreview={() => openPreview(analysisFile)} />}<footer><button type="button" onClick={() => dialogRef.current?.close()}>체크리스트로 돌아가기</button><button type="button" onClick={downloadResult}>결과 다운로드</button><button type="button" onClick={() => dialogRef.current?.close()}>확인 완료</button></footer></div></dialog>
   </section>;
 }
 
