@@ -8,3 +8,4 @@ class MaruState(TypedDict, total =False):
     missing_fields: list[str] # 빠진 항목
     result: dict # 결과
     next_agent: str # 다음에 갈 곳
+    error_code: str | None

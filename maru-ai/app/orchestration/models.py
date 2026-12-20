@@ -1,0 +1,272 @@
+from datetime import date
+from enum import StrEnum
+import re
+from typing import Annotated, Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, StringConstraints, field_validator, model_validator
+
+Text = Annotated[str, StringConstraints(min_length=1, max_length=128, strip_whitespace=True)]
+Money = Annotated[int, Field(strict=True, ge=0, le=1_000_000_000_000)]
+
+
+def redact_identifiers(text):
+    text = re.sub(r"(?<!\d)\d{6}[- ]?[1-8]\d{6}(?!\d)", "[주민등록번호 숨김]", text)
+    return re.sub(r"(?<!\d)01[016789][- ]?\d{3,4}[- ]?\d{4}(?!\d)", "[전화번호 숨김]", text)
+
+
+class Schema(BaseModel):
+    model_config = ConfigDict(extra="forbid", validate_assignment=True)
+
+
+class Intent(StrEnum):
+    CHAT = "chat"
+    CONDITIONS = "conditions"
+    CHANGE_CONDITIONS = "change_conditions"
+    NEIGHBORHOOD = "neighborhood"
+    PROPERTY_SEARCH = "property_search"
+    COMPARE = "compare"
+    POLICY = "policy"
+    DOCUMENT = "document"
+    SCHEDULE = "schedule"
+    NOTIFICATIONS = "notifications"
+    PREVIOUS = "previous"
+    HELP = "help"
+    UNSUPPORTED = "unsupported"
+    UNCLEAR = "unclear"
+
+
+class Agent(StrEnum):
+    NEIGHBORHOOD = "neighborhood"
+    PROPERTY = "property_search"
+    COMPARE = "house_compare"
+    POLICY = "policy"
+    OCR = "ocr"
+    DOCUMENT = "document"
+    MANAGEMENT = "management"
+
+
+class Conditions(Schema):
+    region: Text | None = None
+    workplace: Text | None = None
+    deposit_won: Money | None = None
+    monthly_rent_won: Money | None = None
+    income_won: Money | None = None
+    income_basis: Literal["pre_tax", "post_tax"] | None = None
+    age_years: Annotated[int, Field(strict=True, ge=0, le=120)] | None = None
+    homeless: Literal["yes", "no"] | None = None
+    lives_apart: Literal["yes", "no"] | None = None
+    lease_type: Literal["MONTHLY", "JEONSE"] | None = None
+    room_type: Literal["ONE_ROOM", "ONE_AND_HALF_ROOM", "TWO_ROOM"] | None = None
+    max_commute_minutes: Annotated[int, Field(strict=True, ge=1, le=240)] | None = None
+    transport_mode: Literal["CAR", "BUS_ONLY", "SUBWAY_ONLY", "TRANSIT"] | None = None
+    move_date: date | None = None
+
+
+class Interpretation(Schema):
+    intent: Intent
+    updates: Conditions = Field(default_factory=Conditions)
+
+
+class Property(Schema):
+    id: Text
+    title: Annotated[str, Field(min_length=1, max_length=200)]
+    region: Text
+    deposit_won: Money | None = None
+    monthly_rent_won: Money | None = None
+    maintenance_won: Money | None = None
+    area_square_meters: Annotated[float, Field(gt=0, le=10000, allow_inf_nan=False)] | None = None
+
+
+class Document(Schema):
+    id: Text
+    content_type: Literal["application/pdf", "image/png", "image/jpeg"]
+    size: Annotated[int, Field(strict=True, gt=0, le=10 * 1024 * 1024)]
+
+
+class Context(Schema):
+    """Snapshot resolved by Spring under the end user's credentials, never by an LLM."""
+    conditions: Conditions = Field(default_factory=Conditions)
+    income_consent: bool = False
+    stage: Literal["before_journey", "explore", "policy", "contract"] = "before_journey"
+    properties: Annotated[list[Property], Field(max_length=20)] = Field(default_factory=list)
+    selected_property_id: Text | None = None
+    documents: Annotated[list[Document], Field(max_length=50)] = Field(default_factory=list)
+    # Geocoding is a trusted service's responsibility. The LLM cannot invent coordinates.
+    workplace_coordinates_verified: bool = False
+
+
+class Evidence(Schema):
+    url: HttpUrl
+    title: Annotated[str, Field(min_length=1, max_length=200)]
+    as_of: date
+
+    @model_validator(mode="after")
+    def safe_source(self):
+        if self.url.scheme != "https" or self.url.username or self.url.password:
+            raise ValueError("Evidence needs a public HTTPS source")
+        if self.as_of > date.today():
+            raise ValueError("Evidence cannot be dated in the future")
+        return self
+
+
+class Candidate(Schema):
+    region: Text
+    properties: Annotated[list[Property], Field(max_length=10)] = Field(default_factory=list)
+
+
+class Recommendation(Schema):
+    candidates: Annotated[list[Candidate], Field(max_length=10)]
+
+
+class Policy(Schema):
+    id: Text
+    title: Annotated[str, Field(min_length=1, max_length=200)]
+    eligibility: Literal["eligible", "needs_check", "ineligible"]
+    monthly_support_won: Money | None = None
+    support_months: Annotated[int, Field(strict=True, ge=1, le=120)] | None = None
+    one_time_support_won: Money | None = None
+    stacking: Literal["allowed", "exclusive", "unknown"] = "unknown"
+    evidence: Annotated[list[Evidence], Field(max_length=10)] = Field(default_factory=list)
+    checks: Annotated[list[Text], Field(max_length=10)] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def evidence_for_claims(self):
+        if (self.eligibility == "eligible" or self.monthly_support_won or self.one_time_support_won) and not self.evidence:
+            raise ValueError("Policy claims need dated source evidence")
+        if self.monthly_support_won and self.support_months is None:
+            raise ValueError("Monthly support needs its duration")
+        return self
+
+
+class PolicyResult(Schema):
+    policies: Annotated[list[Policy], Field(max_length=20)]
+
+
+class OcrResult(Schema):
+    artifact_id: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$")]
+    pages: Annotated[int, Field(strict=True, ge=1, le=100)]
+
+
+class DocumentResult(Schema):
+    summary: Annotated[str, Field(max_length=1500)]
+    warnings: Annotated[list[Text], Field(max_length=20)] = Field(default_factory=list)
+    checks: Annotated[list[Text], Field(max_length=20)] = Field(default_factory=list)
+
+    @field_validator("summary", "warnings", "checks")
+    @classmethod
+    def redact_identifiers(cls, value):
+        return redact_identifiers(value) if isinstance(value, str) else [redact_identifiers(item) for item in value]
+
+
+class ManagementResult(Schema):
+    """Proposals/queries only. No notification sending or service-data writes."""
+    proposals: Annotated[list[Text], Field(max_length=20)]
+    requires_confirmation: Literal[True] = True
+
+
+class ComparisonResult(Schema):
+    property_ids: Annotated[list[Text], Field(min_length=2, max_length=3)]
+    observations: Annotated[list[Text], Field(max_length=20)]
+
+    @field_validator("property_ids")
+    @classmethod
+    def unique_property_ids(cls, value):
+        if len(value) != len(set(value)):
+            raise ValueError("Comparison property IDs must be unique")
+        return value
+
+
+RESULT_MODELS = {
+    Agent.NEIGHBORHOOD: Recommendation, Agent.PROPERTY: Recommendation,
+    Agent.POLICY: PolicyResult, Agent.OCR: OcrResult,
+    Agent.DOCUMENT: DocumentResult, Agent.MANAGEMENT: ManagementResult,
+    Agent.COMPARE: ComparisonResult,
+}
+
+
+class Turn(Schema):
+    request_id: UUID
+    expected_revision: Annotated[int, Field(strict=True, ge=0)]
+    message: Annotated[str, StringConstraints(min_length=1, max_length=2000, strip_whitespace=True)]
+    document_id: Text | None = None
+    property_ids: Annotated[list[Text], Field(max_length=3)] = Field(default_factory=list)
+    condition_decision: Literal["confirm", "cancel"] | None = None
+    refresh: bool = False
+
+    @field_validator("property_ids")
+    @classmethod
+    def unique_property_ids(cls, value):
+        if len(value) != len(set(value)):
+            raise ValueError("Comparison property IDs must be unique")
+        return value
+
+
+class AgentCall(Schema):
+    request_id: UUID
+    conversation_id: UUID
+    condition_version: int
+    agent: Agent
+    conditions: Conditions
+    property: Property | None = None
+    properties: list[Property] = Field(default_factory=list)
+    document: Document | None = None
+    ocr_artifact_id: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$")] | None = None
+    intent: Intent
+
+
+class AgentReply(Schema):
+    request_id: UUID
+    conversation_id: UUID
+    condition_version: int
+    agent: Agent
+    property_id: Text | None = None
+    document_id: Text | None = None
+    status: Literal["ok", "empty", "needs_input", "error"]
+    data: dict = Field(default_factory=dict)
+    missing_fields: Annotated[list[Text], Field(max_length=15)] = Field(default_factory=list)
+    source_kind: Literal["real", "mock"] = "real"
+
+
+class Reply(Schema):
+    conversation_id: UUID
+    request_id: UUID
+    revision: int
+    condition_version: int
+    stage: str
+    intent: Intent
+    status: Literal["ok", "needs_input", "needs_confirmation", "waiting", "empty", "error", "stale"]
+    message: str
+    data: dict = Field(default_factory=dict)
+    missing_fields: list[str] = Field(default_factory=list)
+    error_code: str | None = None
+    retryable: bool = False
+
+
+class CachedResult(Schema):
+    fingerprint: str
+    agent: Agent
+    data: dict
+    created_at: float = 0
+    adapter_versions: dict[str, str] = Field(default_factory=dict)
+
+
+class Conversation(Schema):
+    id: UUID
+    revision: int = 0
+    condition_version: int = 0
+    conditions: Conditions = Field(default_factory=Conditions)
+    pending_conditions: Conditions | None = None
+    stage: str = "before_journey"
+    context_fingerprint: str = ""
+    properties_fingerprint: str = ""
+    documents_fingerprint: str = ""
+    spring_conditions_fingerprint: str = ""
+    spring_conditions: Conditions = Field(default_factory=Conditions)
+    pending_intent: Intent | None = None
+    pending_document_id: Text | None = None
+    pending_property_ids: Annotated[list[Text], Field(max_length=3)] = Field(default_factory=list)
+    pending_missing_fields: Annotated[list[Text], Field(max_length=15)] = Field(default_factory=list)
+    pending_refresh: bool = False
+    result_cache: dict[str, CachedResult] = Field(default_factory=dict)
+    summary: Annotated[str, Field(max_length=1000)] = ""

@@ -8,7 +8,9 @@ def supervisor(state:MaruState):
     action = state["action"]
 
     # 2. action에 맞는 검사기 꺼내기
-    model = PAYLOAD_MODELS[action]
+    model = PAYLOAD_MODELS.get(action)
+    if model is None:
+        return {"status": "error", "result": {}, "error_code": "UNSUPPORTED_ACTION", "next_agent": "stop"}
 
     try:
         data = model.model_validate(state["payload"])

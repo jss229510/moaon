@@ -4,30 +4,23 @@ from app.agents.supervisor import supervisor
 from app.graph.state import MaruState
 
 
-# 가짜 주방: 팀원 코드가 오기 전까지 사용
-def mock_agent(name):
-    def run(state: MaruState):
-        return {"status": "ok", "result": {"agent": name, "source": "mock"}}
-    return run
+def unavailable(state: MaruState):
+    return {"status": "error", "result": {}, "error_code": "AGENT_UNAVAILABLE"}
 
 
-builder = StateGraph(MaruState)
-builder.add_node("supervisor", supervisor)
+def build_graph(test_agents=None):
+    """Legacy shape retained. The deployed graph never fabricates successful results."""
+    builder = StateGraph(MaruState)
+    builder.add_node("supervisor", supervisor)
+    for name in ("neighborhood", "house_compare", "ocr_review"):
+        builder.add_node(name, (test_agents or {}).get(name, unavailable))
+        builder.add_edge(name, END)
+    builder.add_edge(START, "supervisor")
+    builder.add_conditional_edges("supervisor", lambda state: state["next_agent"], {
+        "neighborhood": "neighborhood", "house_compare": "house_compare",
+        "ocr_review": "ocr_review", "stop": END,
+    })
+    return builder.compile()
 
-for name in ("neighborhood", "house_compare", "ocr_review"):
-    builder.add_node(name, mock_agent(name))
-    builder.add_edge(name, END)
 
-builder.add_edge(START, "supervisor")
-builder.add_conditional_edges(
-    "supervisor",
-    lambda state: state["next_agent"],
-    {
-        "neighborhood": "neighborhood",
-        "house_compare": "house_compare",
-        "ocr_review": "ocr_review",
-        "stop": END,
-    },
-)
-
-graph = builder.compile()
+graph = build_graph()

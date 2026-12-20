@@ -4,6 +4,7 @@
   gap: 16px;
 }
 .my-page .my-dashboard { gap: 28px; }
+.my-page > .my-content, .my-page > .my-side, .my-page .my-dashboard, .my-page .dashboard-table-card { min-width: 0; }
 .dashboard-shortcuts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-block: 1px solid #dedad3; }
 .dashboard-shortcuts button { display: grid; gap: 8px; padding: 20px; min-width: 0; background: transparent; border: 0; border-right: 1px solid #dedad3; text-align: left; color: #282622; cursor: pointer; }
 .dashboard-shortcuts button:last-child { border-right: 0; }
