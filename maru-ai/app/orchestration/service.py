@@ -15,12 +15,14 @@ from .models import Agent, AgentCall, CachedResult, Conditions, Context, Intent,
 from .store import SavedReply
 
 LOG = logging.getLogger("maru.execution")
+# 요청 의도에 따라 담당 전문 에이전트를 선택한다.
 ROUTES = {
     Intent.NEIGHBORHOOD: Agent.NEIGHBORHOOD, Intent.PROPERTY_SEARCH: Agent.PROPERTY,
     Intent.COMPARE: Agent.COMPARE, Intent.POLICY: Agent.POLICY,
     Intent.DOCUMENT: Agent.DOCUMENT, Intent.SCHEDULE: Agent.MANAGEMENT,
     Intent.NOTIFICATIONS: Agent.MANAGEMENT,
 }
+# 조건이 바뀌면 영향을 받는 이전 결과를 다시 계산하도록 연결한다.
 DEPENDENCIES = {
     Agent.NEIGHBORHOOD: {"region", "workplace", "deposit_won", "monthly_rent_won", "lease_type", "room_type", "max_commute_minutes", "transport_mode"},
     Agent.PROPERTY: {"region", "deposit_won", "monthly_rent_won", "lease_type", "room_type"},
@@ -44,6 +46,7 @@ def fingerprint(value) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":"), default=str).encode()).hexdigest()
 
 
+# 인증과 현재 맥락 확인부터 전문 에이전트 실행 및 결과 저장까지 조율한다.
 class Orchestrator:
     def __init__(self, store, gateway, interpreter, agents: AgentRegistry, *, deadline=25):
         self.store, self.gateway, self.interpreter, self.agents = store, gateway, interpreter, agents
@@ -59,8 +62,9 @@ class Orchestrator:
         except (ValidationError, ValueError, TypeError):
             raise CoordinationError("SPRING_CONTEXT_INVALID", 502) from None
 
+    # 저장된 대화를 불러올 때 현재 권한과 동의 상태를 다시 확인한다.
     async def restore(self, principal, conversation):
-        # Build a current read view without overwriting an in-flight turn's state.
+        # 진행 중인 요청의 상태를 덮어쓰지 않고 현재 조회 결과를 만든다.
         try:
             async with asyncio.timeout(6):
                 await self.gateway.authorize(principal)
@@ -78,8 +82,9 @@ class Orchestrator:
         return fingerprint({"snapshot": context.model_dump(mode="json"),
                             "adapters": {agent.value: self.agents.version(agent) for agent in Agent}})
 
+    # 요청의 중복 여부와 처리권을 확인하고 결과를 저장한다.
     async def turn(self, principal: Principal, conversation: UUID, turn: Turn) -> Reply:
-        # Authenticate even idempotent replays; expired JWTs cannot retrieve cached replies.
+        # 같은 요청의 재응답도 인증해 만료된 JWT로 캐시를 조회하지 못하게 한다.
         try:
             async with asyncio.timeout(6):
                 await self.gateway.authorize(principal)
@@ -105,7 +110,7 @@ class Orchestrator:
                 receipt_context = self._receipt_context(context)
                 self._sync(state, context)
                 result = await self._execute(state, context, turn)
-                # Reject a late result if Spring changed property, document or relevant conditions.
+                # 처리 중 매물, 문서 또는 관련 조건이 바뀌었다면 늦게 도착한 결과를 거부한다.
                 latest = await self.gateway.snapshot(principal)
                 if fingerprint(context) != fingerprint(latest):
                     self._sync(state, latest)
@@ -131,11 +136,12 @@ class Orchestrator:
         except BaseException:
             await asyncio.to_thread(self.store.release, principal.owner, conversation, generation)
             raise
-        # No user identifier, prompt, token, file name, income or agent data in logs.
+        # 로그에 사용자 ID, 프롬프트, 토큰, 파일명, 소득과 에이전트 데이터를 남기지 않는다.
         LOG.info("execution request=%s intent=%s status=%s code=%s elapsed_ms=%d", turn.request_id, result.intent, result.status, result.error_code, (time.monotonic()-started)*1000)
         return result
 
     @staticmethod
+    # 최신 사용자 정보와 저장된 조건을 동기화하고 영향을 받는 결과를 비운다.
     def _sync(state, context):
         spring = context.conditions.model_dump(mode="json")
         if not context.income_consent:
@@ -155,7 +161,7 @@ class Orchestrator:
             for key in list(state.result_cache):
                 if DEPENDENCIES[state.result_cache[key].agent] & changed:
                     del state.result_cache[key]
-        # Resource changes invalidate only results that depend on those resources.
+        # 자료 변경 시 해당 자료에 의존하는 결과만 무효화한다.
         selected = next((item for item in context.properties if item.id == context.selected_property_id), None)
         resources = fingerprint(selected)
         if state.context_fingerprint and state.context_fingerprint != resources:
@@ -189,6 +195,7 @@ class Orchestrator:
                 or (intent == Intent.DOCUMENT and turn.document_id is not None and turn.document_id != state.pending_document_id)
                 or (intent == Intent.COMPARE and bool(turn.property_ids) and turn.property_ids != state.pending_property_ids))
 
+    # 이어서 처리할 작업과 선택한 문서 또는 매물을 준비한다.
     def _prepare_task(self, state, context, turn, intent):
         if self._task_changed(state, turn, intent):
             self._clear_task(state)
@@ -204,20 +211,19 @@ class Orchestrator:
             state.pending_property_ids = list(turn.property_ids)
         state.pending_refresh = state.pending_refresh or turn.refresh
         if state.pending_refresh:
-            # Persist refresh intent before any agent call or confirmation wait.
-            # Exceptions cannot leave an earlier success available as a fallback.
+            # 호출이나 확인 대기 전에 새로고침 의도를 저장해 이전 성공 결과로 대체하지 않게 한다.
             state.result_cache.pop(ROUTES[intent].value, None)
 
     def _finish_agent_reply(self, state, reply):
         if reply.status != "ok" and state.pending_intent in ROUTES:
-            # A refresh that needs more input (or is now empty) supersedes an
-            # earlier successful result; it must not bypass the pending task.
+            # 새로고침에 입력이 필요하거나 결과가 비면 이전 성공보다 현재 대기 작업을 우선한다.
             state.result_cache.pop(ROUTES[state.pending_intent].value, None)
         if reply.status == "needs_input":
             state.pending_missing_fields = list(reply.missing_fields)
         elif reply.status in ("ok", "empty"):
             self._clear_task(state)
 
+    # 확인과 취소, 입력 부족, 에이전트 호출 순서에 따라 요청을 처리한다.
     async def _execute(self, state, context, turn):
         if turn.condition_decision == "cancel":
             state.pending_conditions = None
@@ -252,7 +258,7 @@ class Orchestrator:
         else:
             if parsed is None:
                 parsed = await self.interpreter.interpret(turn.message, state.conditions.model_copy(deep=True), income_consent=context.income_consent)
-            # An injected interpreter cannot bypass the same schema as the real LLM.
+            # 주입된 해석기도 실제 LLM과 동일한 스키마 검증을 거친다.
             from .models import Interpretation
             parsed = Interpretation.model_validate(parsed.model_dump(mode="json"))
             interpretation_intent = parsed.intent
@@ -346,7 +352,7 @@ class Orchestrator:
             self._clear_task(state)
             return self._reply(state, turn, intent, "ok", "같은 입력으로 확인한 결과를 다시 보여드릴게요.", data=cached.data)
         if agent == Agent.DOCUMENT:
-            # OCR is a separate dependency, not a parallel contract-analysis call.
+            # OCR은 계약서 분석과 병렬로 실행하는 작업이 아니라 선행 단계다.
             ocr = call.model_copy(update={"agent": Agent.OCR, "conditions": Conditions()})
             ocr_reply = await self.agents.execute(ocr)
             if ocr_reply.status != "ok":

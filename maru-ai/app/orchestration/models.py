@@ -10,6 +10,7 @@ Text = Annotated[str, StringConstraints(min_length=1, max_length=128, strip_whit
 Money = Annotated[int, Field(strict=True, ge=0, le=1_000_000_000_000)]
 
 
+# 문서 결과에 포함된 민감한 식별 정보를 가린다.
 def redact_identifiers(text):
     text = re.sub(r"(?<!\d)\d{6}[- ]?[1-8]\d{6}(?!\d)", "[주민등록번호 숨김]", text)
     return re.sub(r"(?<!\d)01[016789][- ]?\d{3,4}[- ]?\d{4}(?!\d)", "[전화번호 숨김]", text)
@@ -46,6 +47,7 @@ class Agent(StrEnum):
     MANAGEMENT = "management"
 
 
+# 사용자의 주거 조건과 요청 해석 결과를 정의한다.
 class Conditions(Schema):
     region: Text | None = None
     workplace: Text | None = None
@@ -91,6 +93,7 @@ class Document(Schema):
                     and self.checklist_stage in ("PRE_CONTRACT", "CONTRACT"))
 
 
+# Spring에서 확인한 사용자 정보와 보유 자료를 대화 맥락으로 묶는다.
 class Context(Schema):
     """Snapshot resolved by Spring under the end user's credentials, never by an LLM."""
     conditions: Conditions = Field(default_factory=Conditions)
@@ -99,10 +102,11 @@ class Context(Schema):
     properties: Annotated[list[Property], Field(max_length=20)] = Field(default_factory=list)
     selected_property_id: Text | None = None
     documents: Annotated[list[Document], Field(max_length=50)] = Field(default_factory=list)
-    # Geocoding is a trusted service's responsibility. The LLM cannot invent coordinates.
+    # 좌표 변환은 신뢰할 수 있는 서비스가 담당하며 LLM이 좌표를 만들어서는 안 된다.
     workplace_coordinates_verified: bool = False
 
 
+# 정책의 출처와 기준일을 검증하기 위한 근거다.
 class Evidence(Schema):
     url: HttpUrl
     title: Annotated[str, Field(min_length=1, max_length=200)]
@@ -126,6 +130,7 @@ class Recommendation(Schema):
     candidates: Annotated[list[Candidate], Field(max_length=10)]
 
 
+# 정책의 수혜 여부와 금액 등은 근거와 함께 검증한다.
 class Policy(Schema):
     id: Text
     title: Annotated[str, Field(min_length=1, max_length=200)]
@@ -172,6 +177,7 @@ class ManagementResult(Schema):
     requires_confirmation: Literal[True] = True
 
 
+# 비교 결과의 매물 ID는 중복되지 않아야 한다.
 class ComparisonResult(Schema):
     property_ids: Annotated[list[Text], Field(min_length=2, max_length=3)]
     observations: Annotated[list[Text], Field(max_length=20)]
@@ -192,6 +198,7 @@ RESULT_MODELS = {
 }
 
 
+# 사용자 요청과 에이전트 간 입출력 형식을 정의한다.
 class Turn(Schema):
     request_id: UUID
     expected_revision: Annotated[int, Field(strict=True, ge=0)]
@@ -258,6 +265,7 @@ class CachedResult(Schema):
     adapter_versions: dict[str, str] = Field(default_factory=dict)
 
 
+# 대화의 조건, 대기 작업, 버전과 재사용할 결과를 저장한다.
 class Conversation(Schema):
     id: UUID
     revision: int = 0

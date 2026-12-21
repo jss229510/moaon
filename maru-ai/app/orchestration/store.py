@@ -17,6 +17,7 @@ class SavedReply:
     context_fingerprint: str = ""
 
 
+# 대화 상태와 요청 처리 이력만 SQLite에 저장한다.
 class StateStore:
     def __init__(self, path: str | Path, lease_seconds: float = 35):
         self.path = str(path)
@@ -34,6 +35,7 @@ class StateStore:
             """)
 
     @contextmanager
+    # 하나의 작업을 트랜잭션으로 묶고 성공 시 반영하며 실패 시 되돌린다.
     def _db(self):
         db = sqlite3.connect(self.path, timeout=2)
         db.row_factory = sqlite3.Row
@@ -46,6 +48,7 @@ class StateStore:
         finally:
             db.close()
 
+    # 쓰기 잠금을 먼저 확보해 동시에 생성할 때 사용자별 제한을 지킨다.
     def create(self, owner: str) -> Conversation:
         state = Conversation(id=uuid4())
         with self._db() as db:
@@ -55,6 +58,7 @@ class StateStore:
             db.execute("INSERT INTO conversations(id, owner, state) VALUES (?, ?, ?)", (str(state.id), owner, state.model_dump_json()))
         return state
 
+    # 대화 ID뿐 아니라 소유자도 함께 확인한다.
     def read(self, owner: str, conversation: UUID) -> Conversation:
         with self._db() as db:
             row = db.execute("SELECT state FROM conversations WHERE id=? AND owner=?", (str(conversation), owner)).fetchone()
@@ -62,6 +66,7 @@ class StateStore:
             raise CoordinationError("CONVERSATION_NOT_FOUND", 404)
         return Conversation.model_validate_json(row[0])
 
+    # 중복 요청, 상태 버전, 처리 중인 요청과 사용량 제한을 확인한 뒤 처리권을 얻는다.
     def claim(self, owner: str, conversation: UUID, request: UUID, revision: int, digest: str):
         now = time.time()
         with self._db() as db:
@@ -77,7 +82,7 @@ class StateStore:
                     saved = json.loads(previous["response"])
                     if "reply" in saved:
                         return SavedReply(Reply.model_validate(saved["reply"]), saved.get("context_fingerprint", ""))
-                    # Old receipts have no provenance and cannot be safely replayed.
+                    # 출처 정보가 없는 과거 응답은 안전하게 재사용할 수 없다.
                     return SavedReply(Reply.model_validate(saved))
             state = Conversation.model_validate_json(row["state"])
             if state.revision != revision:
@@ -96,9 +101,10 @@ class StateStore:
             db.execute("INSERT INTO requests(conversation, request, digest, started) VALUES (?, ?, ?, ?) ON CONFLICT(conversation, request) DO UPDATE SET started=excluded.started", (str(conversation), str(request), digest, now))
             return state, generation
 
+    # 아직 유효한 처리권을 가진 요청만 결과와 응답을 저장한다.
     def finish(self, owner: str, state: Conversation, request: UUID, generation: int, reply: Reply, context_fingerprint: str = ""):
         serialized = state.model_dump_json()
-        # Limits are checked before persistence as well as on external responses.
+        # 외부 응답뿐 아니라 저장 직전에도 크기 제한을 확인한다.
         if len(serialized.encode()) > 128 * 1024:
             raise CoordinationError("STATE_TOO_LARGE", 413)
         with self._db() as db:
@@ -109,6 +115,7 @@ class StateStore:
             saved = json.dumps({"reply": reply.model_dump(mode="json"), "context_fingerprint": context_fingerprint}, ensure_ascii=False)
             db.execute("UPDATE requests SET response=? WHERE conversation=? AND request=?", (saved, str(state.id), str(request)))
 
+    # 실패한 요청이 보유한 처리권을 해제한다.
     def release(self, owner: str, conversation: UUID, generation: int):
         with self._db() as db:
             db.execute("UPDATE conversations SET lease=0 WHERE id=? AND owner=? AND generation=?", (str(conversation), owner, generation))

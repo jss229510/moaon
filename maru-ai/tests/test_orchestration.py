@@ -22,6 +22,7 @@ from app.orchestration.service import Orchestrator, fingerprint
 from app.orchestration.store import StateStore
 
 
+# 외부 Spring 서버 없이 인증과 사용자 맥락을 재현하는 테스트 대역이다.
 class Gateway:
     def __init__(self, context=None):
         self.context = context or Context()
@@ -35,6 +36,7 @@ class Gateway:
         return self.context.model_copy(deep=True)
 
 
+# 테스트마다 원하는 의도와 조건을 반환하는 해석기 대역이다.
 class Interpreter:
     def __init__(self, intent=Intent.POLICY, **updates):
         self.value = Interpretation(intent=intent, updates=Conditions(**updates))
@@ -65,6 +67,7 @@ def response(call, data=None, **overrides):
     return AgentReply(**(values | overrides))
 
 
+# 테스트마다 별도의 임시 SQLite와 에이전트 대역을 사용한다.
 def setup(tmp_path, interpreter=None, context=None, handlers=None, **options):
     store = StateStore(tmp_path / f"state-{uuid4()}.sqlite")
     gateway = Gateway(context or owned_context())
@@ -228,7 +231,7 @@ def test_replay_after_withdrawal_never_returns_old_income(tmp_path):
     assert replay.status == "stale" and not replay.data
     assert "3000000" not in replay.model_dump_json()
     assert parser.calls == 1
-    # A fresh turn must not make the old receipt valid again.
+    # 새 요청이 이전 응답의 접근 권한을 되살려서는 안 된다.
     service.interpreter = Interpreter(Intent.CHAT)
     execute(service, state)
     again = asyncio.run(service.turn(principal, state.id, request))
@@ -270,7 +273,7 @@ def test_document_selection_survives_wait_and_is_reauthorized(tmp_path, deleted)
     service, gateway, state = setup(tmp_path, Interpreter(Intent.DOCUMENT), context,
                                    {agent: Adapter(handler, test_only=True) for agent in (Agent.OCR, Agent.DOCUMENT)})
     assert execute(service, state, document_id="doc-a").missing_fields == ["selected_property"]
-    # Restore the persisted coordinator to verify this is not process-local memory.
+    # 저장된 상태를 다시 불러와 프로세스 내부 메모리에만 의존하지 않는지 확인한다.
     service.store = StateStore(service.store.path)
     gateway.context.selected_property_id = "home-a"
     if deleted:
@@ -308,7 +311,7 @@ def test_old_receipt_without_provenance_cannot_be_replayed(tmp_path):
     request = Turn(request_id=uuid4(), expected_revision=0, message="안녕")
     principal = Principal("alice", "Bearer user")
     first = asyncio.run(service.turn(principal, state.id, request))
-    # Simulate the original JSON format stored before context-bound receipts.
+    # 맥락 정보가 포함되기 전의 기존 JSON 저장 형식을 재현한다.
     with sqlite3.connect(service.store.path) as db:
         db.execute("UPDATE requests SET response=? WHERE conversation=? AND request=?", (first.model_dump_json(), str(state.id), str(request.request_id)))
     replay = asyncio.run(service.turn(principal, state.id, request))
@@ -730,6 +733,23 @@ def test_korean_money_dates_and_slot_normalization():
     assert result.updates.move_date == date(2099, 3, 25)
 
 
+# 실제 표현과 모호한 입력을 함께 검사해 로컬 해석 결과의 회귀를 방지한다.
+@pytest.mark.parametrize("message,expected", [
+    ("보증금은 천만 원이고 월세는 70만 원이야", {"deposit_won": 10_000_000, "monthly_rent_won": 700_000}),
+    ("보증금 삼천오백만원", {"deposit_won": 35_000_000}),
+    ("보증금 일억 원", {"deposit_won": 100_000_000}),
+    ("지하철로 40분 안에 갈 수 있는 동네 찾아줘", {"max_commute_minutes": 40, "transport_mode": "SUBWAY_ONLY"}),
+    ("회사 위치는 서울시청이야", {"workplace": "서울시청"}),
+    ("버스로 30분 이내 동네 추천", {"max_commute_minutes": 30, "transport_mode": "BUS_ONLY"}),
+    ("버스로 또는 지하철로 동네 추천", {"transport_mode": None}),
+    ("보증금 십백만원", {"deposit_won": None}),
+])
+def test_rule_interpreter_korean_money_commute_and_workplace(message, expected):
+    result = asyncio.run(RuleInterpreter().interpret(message, Conditions()))
+    for field, value in expected.items():
+        assert getattr(result.updates, field) == value
+
+
 def test_missing_slots_do_not_call_agent_and_followup_resumes(tmp_path):
     interpreter = Interpreter(Intent.PROPERTY_SEARCH)
     calls = []
@@ -806,7 +826,7 @@ def test_policy_cache_reuse_and_property_change_invalidates(tmp_path):
     gateway.context.properties[0].maintenance_won = 100_000
     assert execute(service, state).status == "ok"
     assert len(calls) == 2
-    # Adding a document should not delete a policy result for the same property.
+    # 문서를 추가해도 같은 매물의 정책 결과는 삭제되지 않아야 한다.
     gateway.context.documents = [confirmed_lease("own-doc")]
     execute(service, state)
     assert len(calls) == 2
@@ -877,6 +897,7 @@ def test_policy_claims_need_evidence_and_money_bounds():
     with pytest.raises(ValidationError): Interpretation(intent="arbitrary_tool")
 
 
+# 중복 요청의 재처리 방지와 사용자별 대화 격리를 검증한다.
 def test_request_idempotency_and_owner_isolation(tmp_path):
     interpreter = Interpreter(Intent.CHAT)
     service, _, state = setup(tmp_path, interpreter)
@@ -893,6 +914,7 @@ def test_request_idempotency_and_owner_isolation(tmp_path):
     assert restored.revision == 1
 
 
+# 동시 요청과 처리 시간 초과 시 상태가 안전하게 보호되는지 확인한다.
 def test_concurrent_requests_and_timeout(tmp_path):
     async def scenario():
         entered = asyncio.Event()
@@ -939,6 +961,7 @@ def test_expired_generation_cannot_overwrite_new_claim(tmp_path):
     assert generation > old_generation
 
 
+# Spring 응답의 단위 변환과 사용자별 조회 경로를 확인한다.
 def test_spring_adapter_maps_actual_units_and_owner_scoped_paths():
     requests = []
     def transport(request):
@@ -970,6 +993,7 @@ def test_spring_auth_failure_does_not_become_success():
         asyncio.run(gateway.snapshot(Principal("alice", "Bearer test")))
 
 
+# 모델 응답 형식과 외부로 전송되는 정보의 범위를 검증한다.
 def test_openai_structured_output_and_no_income_or_history_sent():
     seen = []
     def handler(request):
@@ -1143,3 +1167,56 @@ def test_authentication_timeout_has_stable_error(tmp_path):
     with pytest.raises(CoordinationError, match="USER_AUTH_UNAVAILABLE"):
         execute(service, state)
     assert service.store.read("alice", state.id).revision == 0
+
+
+# 임시 DB의 잠금 오류가 재시도 가능하게 반환되고 잠금 해제 후 복구되는지 확인한다.
+def test_sqlite_lock_returns_retryable_error_and_recovers(tmp_path):
+    service, _, _ = setup(tmp_path)
+    headers = {"Authorization": "Bearer " + "s"*32, "X-Authenticated-User": "alice", "X-User-Authorization": "Bearer user"}
+    lock = sqlite3.connect(service.store.path)
+    try:
+        lock.execute("BEGIN IMMEDIATE")
+        before = lock.execute("SELECT COUNT(*) FROM conversations").fetchone()[0]
+        with TestClient(create_app(service, service_token="s"*32, testing=True), raise_server_exceptions=False) as client:
+            blocked = client.post("/internal/ai/v1/conversations", headers=headers)
+            assert blocked.status_code == 503
+            assert blocked.json() == {"error_code": "STATE_STORE_BUSY", "retryable": True}
+            assert lock.execute("SELECT COUNT(*) FROM conversations").fetchone()[0] == before
+
+            lock.rollback()
+            recovered = client.post("/internal/ai/v1/conversations", headers=headers)
+            assert recovered.status_code == 200
+            assert recovered.json()["revision"] == 0
+    finally:
+        lock.close()
+
+
+def test_sqlite_lock_during_store_initialization_is_retryable(tmp_path, monkeypatch):
+    path = tmp_path / "locked.sqlite"
+    StateStore(path)
+    monkeypatch.setenv("MARU_STATE_DB", str(path))
+    monkeypatch.setenv("MARU_SPRING_ORIGIN", "http://localhost:8080")
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    lock = sqlite3.connect(path)
+    try:
+        lock.execute("BEGIN EXCLUSIVE")
+        headers = {"Authorization": "Bearer " + "s"*32, "X-Authenticated-User": "alice", "X-User-Authorization": "Bearer user"}
+        with TestClient(create_app(service_token="s"*32), raise_server_exceptions=False) as client:
+            blocked = client.post("/internal/ai/v1/conversations", headers=headers)
+        assert blocked.status_code == 503
+        assert blocked.json() == {"error_code": "STATE_STORE_BUSY", "retryable": True}
+    finally:
+        lock.rollback()
+        lock.close()
+
+
+def test_other_sqlite_operational_error_remains_internal_error(tmp_path, monkeypatch):
+    service, _, _ = setup(tmp_path)
+    def fail(owner):
+        raise sqlite3.OperationalError("private database detail")
+    monkeypatch.setattr(service.store, "create", fail)
+    headers = {"Authorization": "Bearer " + "s"*32, "X-Authenticated-User": "alice", "X-User-Authorization": "Bearer user"}
+    with TestClient(create_app(service, service_token="s"*32, testing=True), raise_server_exceptions=False) as client:
+        result = client.post("/internal/ai/v1/conversations", headers=headers)
+    assert result.status_code == 500
+    assert result.json() == {"error_code": "INTERNAL_ERROR", "retryable": False}
