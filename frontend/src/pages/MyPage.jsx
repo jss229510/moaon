@@ -3,11 +3,16 @@ import React, { useEffect, useState } from "react";
 import {
   FaBell,
   FaCheckCircle,
+  FaCalendarAlt,
   FaChartBar,
+  FaChevronDown,
+  FaCommentDots,
   FaFileAlt,
+  FaFolderOpen,
   FaHeart,
   FaHome,
   FaMapMarkerAlt,
+  FaTruckMoving,
   FaUserCircle,
 } from "react-icons/fa";
 import { journeyTasks } from "./MovingJourneyPage";
@@ -18,8 +23,9 @@ import ContractsPage from "./ContractsPage";
 import PageHeader from "../components/PageHeader";
 import NotificationsPage from "./NotificationsPage";
 import "../styles/my-condition-insights.css";
-import FilterBar from "../features/mypage/FilterBar";
+import FilterBar, { dealTypes, roomTypes } from "../features/mypage/FilterBar";
 import DashboardOverview from "../features/mypage/DashboardOverview";
+import ScheduleCalendarModal, { ScheduleGroups, scheduleEnd, sortSchedules } from "../features/mypage/ScheduleCalendarModal";
 import { links } from "../links";
 import { formatRegionShort, loadMoveConditions } from "../utils/conditionsStore";
 import {
@@ -44,22 +50,128 @@ import "../styles/compare-history.css";
 import "../styles/condition-cost-snapshot.css";
 import "../styles/move-checklist.css";
 import "../styles/account-settings.css";
+import "../styles/mypage-shell.css";
 
 const menus = [
   ["dashboard", "내 대시보드", FaHome],
   ["journey-dashboard", "이사 일정·현황", FaHome],
-  ["moving", "이사 준비", FaCheckCircle],
-  ["move-in", "입주 후 관리", FaCheckCircle],
-  ["maru", "개인비서 마루", FaUserCircle],
+  ["maru", "개인비서 마루", FaCommentDots],
   ["conditions", "내 이사 조건", FaMapMarkerAlt],
   ["favorites", "관심 목록", FaHeart],
   ["history", "비교 기록", FaChartBar],
   ["policies", "관심 정책", FaHeart],
   ["documents", "계약서 분석 내역", FaFileAlt],
-  ["checklist", "이사 체크리스트", FaCheckCircle],
-  ["alerts", "알림 설정", FaBell],
   ["account", "계정 정보", FaUserCircle],
 ];
+// 사이드바는 단일 메뉴와 접히는 그룹으로 나눠 보여줍니다.
+const menuGroups = [
+  { id: "dashboard" },
+  { id: "maru" },
+  { id: "move", label: "이사 관리", icon: FaTruckMoving, items: ["journey-dashboard", "conditions"] },
+  { id: "saved", label: "관심·기록", icon: FaFolderOpen, items: ["favorites", "history", "policies", "documents"] },
+  { id: "account" },
+];
+const menuById = Object.fromEntries(menus.map((menu) => [menu[0], menu]));
+const groupOf = (section) => menuGroups.find((group) => group.items?.includes(section))?.id;
+
+function MySidebar({ active, onSelect, userName }) {
+  const [open, setOpen] = useState(() => new Set([groupOf(active) ?? "move"]));
+  useEffect(() => {
+    const group = groupOf(active);
+    if (group) setOpen((current) => (current.has(group) ? current : new Set([...current, group])));
+  }, [active]);
+  const toggle = (id) =>
+    setOpen((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const item = (id, sub = false) => {
+    const [, label, Icon] = menuById[id];
+    return (
+      <button
+        type="button"
+        key={id}
+        className={`my-side-item${sub ? " sub" : ""}${active === id ? " active" : ""}`}
+        aria-current={active === id ? "page" : undefined}
+        onClick={() => onSelect(id)}
+      >
+        {!sub && <Icon aria-hidden="true" />}
+        <span>{label}</span>
+      </button>
+    );
+  };
+  return (
+    <aside className="my-side" aria-label="마이페이지 메뉴">
+      <div className="my-side-brand">
+        <span className="my-side-avatar" aria-hidden="true">{(userName || "회").slice(0, 1)}</span>
+        <div>
+          <h1>마이페이지</h1>
+          <p>{userName || "회원"}님</p>
+        </div>
+      </div>
+      <nav className="my-side-nav">
+        {menuGroups.map((group) => {
+          if (!group.items) return item(group.id);
+          const Icon = group.icon;
+          const expanded = open.has(group.id);
+          const hasActive = group.items.includes(active);
+          return (
+            <div className={`my-side-group${expanded ? " open" : ""}${hasActive ? " has-active" : ""}`} key={group.id}>
+              <button
+                type="button"
+                className="my-side-group-head"
+                aria-expanded={expanded}
+                aria-controls={`my-side-${group.id}`}
+                onClick={() => toggle(group.id)}
+              >
+                <Icon aria-hidden="true" />
+                <span>{group.label}</span>
+                <FaChevronDown className="my-side-chevron" aria-hidden="true" />
+              </button>
+              <div className="my-side-sublist" id={`my-side-${group.id}`}>
+                {group.items.map((id) => item(id, true))}
+              </div>
+            </div>
+          );
+        })}
+      </nav>
+    </aside>
+  );
+}
+// 개인비서 마루 페이지 안의 하위 탭입니다. 섹션 ID는 기존 바로가기(App·대시보드·알림)와 호환되도록 유지합니다.
+const maruSections = [
+  ["maru", "마루 홈", FaUserCircle],
+  ["moving", "이사 준비", FaCheckCircle],
+  ["move-in", "입주 후 관리", FaCheckCircle],
+  ["alerts", "알림 설정", FaBell],
+];
+const maruSectionIds = new Set(maruSections.map(([id]) => id));
+// 이사 체크리스트는 입주 후 관리 화면 안으로 합쳐졌습니다. 예전 "checklist" 링크·저장 상태는 입주 후 관리로 엽니다.
+const sectionAliases = { checklist: "move-in" };
+
+function MaruHub({ active, onSelect, children }) {
+  return (
+    <section className="maru-hub">
+      <nav className="maru-hub-tabs" aria-label="개인비서 마루 메뉴">
+        {maruSections.map(([id, label, Icon]) => (
+          <button
+            type="button"
+            key={id}
+            className={active === id ? "active" : ""}
+            aria-current={active === id ? "page" : undefined}
+            onClick={() => onSelect(id)}
+          >
+            <Icon aria-hidden="true" />
+            {label}
+          </button>
+        ))}
+      </nav>
+      <div className="maru-hub-body">{children}</div>
+    </section>
+  );
+}
 const defaultUserProfile = {
   name: "",
   email: "",
@@ -78,18 +190,28 @@ function loadUserProfile() {
 }
 
 // 홈 시세 카드와 같은 /api/market-prices 응답(실패 시 같은 규칙의 목업)을 씁니다.
-function useMarketPrices(roomType, dealType) {
-  const [market, setMarket] = useState(null);
+// 필터가 풀린 유형은 모든 값을 조합해 각 조합의 시세를 불러옵니다.
+function marketCombos(filters) {
+  const rooms = filters.room ? [filters.room] : roomTypes;
+  const deals = filters.deal ? [filters.deal] : dealTypes;
+  return rooms.flatMap((room) => deals.map((deal) => ({ room, deal, key: `${room}|${deal}` })));
+}
+
+function useMarketPriceSet(combos) {
+  const [markets, setMarkets] = useState({});
+  const comboKey = combos.map((combo) => combo.key).join(",");
   useEffect(() => {
     let cancelled = false;
-    fetchMarketPrices(roomType, dealType).then((value) => {
-      if (!cancelled) setMarket(value);
+    Promise.all(combos.map((combo) => fetchMarketPrices(combo.room, combo.deal))).then((values) => {
+      if (!cancelled) setMarkets(Object.fromEntries(combos.map((combo, index) => [combo.key, values[index]])));
     });
     return () => {
       cancelled = true;
     };
-  }, [roomType, dealType]);
-  return market;
+    // comboKey가 같으면 조합도 같으므로 배열 참조 변화로 다시 부르지 않습니다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [comboKey]);
+  return markets;
 }
 
 const FAVORITE_ROOM_TYPES = ["원룸", "1.5룸", "투룸"];
@@ -180,25 +302,35 @@ function Dashboard({ onNavigate, onOpenTab, onCompareRegions, onOpenRegionSearch
   const [selected, setSelected] = useState([]);
   const [favorites, setFavorites] = useState(loadFavoriteRegionNames);
   const [notice, setNotice] = useState("");
-  const market = useMarketPrices(filters.room, filters.deal);
+  const combos = marketCombos(filters);
+  const markets = useMarketPriceSet(combos);
+  const showType = combos.length > 1;
+  const filterLabel = `${filters.room ?? "전체 방 유형"} · ${filters.deal ?? "전체 거래 유형"}`;
   const recentRegions = loadRecentRegions().map((region) => {
-    const matched = findMarketRegion(market?.regions, region.name);
+    const prices = combos.map((combo) => {
+      const matched = findMarketRegion(markets[combo.key]?.regions, region.name);
+      return {
+        key: combo.key,
+        label: `${combo.room} · ${combo.deal}`,
+        marketLabel: matched?.label ?? null,
+        snapshot: matched?.snapshot ?? null,
+        change: matched ? matched.snapshot.change : null,
+      };
+    });
     return {
       id: `${region.source}-${region.name}`,
       name: region.name,
       type: region.source === "maru" ? "마루 추천" : "지역 검색",
       viewed: formatViewedAt(region.viewedAt),
-      marketId: matched?.id ?? null,
-      marketLabel: matched?.label ?? null,
-      snapshot: matched?.snapshot ?? null,
-      change: matched ? matched.snapshot.change : null,
+      marketLabel: prices.find((price) => price.marketLabel)?.marketLabel ?? null,
+      prices,
     };
   });
   const regions = recentRegions.filter(
     (region) => regionFilter === "전체" || region.type === regionFilter,
   );
   const largestChange = recentRegions
-    .filter((region) => region.snapshot)
+    .flatMap((region) => region.prices.filter((price) => price.snapshot).map((price) => ({ name: region.name, label: price.label, change: price.change })))
     .sort((left, right) => Math.abs(right.change) - Math.abs(left.change))[0];
   const toggleSelected = (id) => {
     if (selected.includes(id)) {
@@ -236,13 +368,14 @@ function Dashboard({ onNavigate, onOpenTab, onCompareRegions, onOpenRegionSearch
           </div>
         </div>
         <FilterBar value={filters} onChange={setFilters} />
-        <p className="dashboard-market-note"><strong>시세 예시</strong> {filters.room} · {filters.deal} 기준{largestChange ? ` · 최근 본 지역 중 1년 변동폭이 가장 큰 곳은 ${largestChange.name}입니다.` : " · 지역을 둘러보면 탐색 기록을 이곳에서 비교할 수 있어요."}</p>
+        <p className="dashboard-market-note"><strong>시세 예시</strong> {filterLabel} 기준{largestChange ? ` · 최근 본 지역 중 1년 변동폭이 가장 큰 곳은 ${largestChange.name}${showType ? `(${largestChange.label})` : ""}입니다.` : " · 지역을 둘러보면 탐색 기록을 이곳에서 비교할 수 있어요."}</p>
         <div className="dashboard-table-wrap">
           <table className="dashboard-table">
             <thead>
               <tr>
                 <th>선택</th>
                 <th>지역</th>
+                {showType && <th>유형</th>}
                 <th>1년 추이</th>
                 <th>최근 중위값</th>
                 <th>1년 변동</th>
@@ -252,79 +385,88 @@ function Dashboard({ onNavigate, onOpenTab, onCompareRegions, onOpenRegionSearch
               </tr>
             </thead>
             <tbody>
-              {!regions.length && <tr><td colSpan={8}><div className="dashboard-history-empty"><h4>{recentRegions.length ? "이 분류의 탐색 기록이 없어요" : "아직 살펴본 지역이 없어요"}</h4><p>동네를 둘러보고 관심 지역을 비교해 보세요.</p><button type="button" onClick={() => onNavigate("property-map-search")}>지역 둘러보기</button></div></td></tr>}
-              {regions.map((region) => (
-                <tr
-                  className="dashboard-selectable-row"
-                  key={region.id}
-                  onClick={(event) => {
-                    if (event.target.closest("input, button, a")) return;
-                    toggleSelected(region.id);
-                  }}
-                >
-                  <td>
-                    <input
-                      type="checkbox"
-                      checked={selected.includes(region.id)}
-                      onChange={() => toggleSelected(region.id)}
-                      aria-label={`${region.name} 비교 선택`}
-                    />
-                  </td>
-                  <td className="dashboard-region-cell">
-                    <b>
-                      {region.name}
-                      <span
-                        className={`dashboard-badge ${region.type === "마루 추천" ? "candidate" : ""}`}
-                      >
-                        {region.type}
-                      </span>
-                    </b>
-                    <small>
-                      최근 조회 {region.viewed}
-                      {region.marketLabel && region.marketLabel !== region.name && ` · ${region.marketLabel} 시세`}
-                    </small>
-                  </td>
-                  <td>
-                    {region.snapshot ? <Sparkline points={sparklinePoints(region.snapshot.series, 70, 22)} /> : "-"}
-                  </td>
-                  <td>
-                    {!region.snapshot ? (
-                      "시세 없음"
-                    ) : region.snapshot.rent === null ? (
-                      <>전세 {formatDeposit(region.snapshot.deposit)}원</>
-                    ) : (
-                      <>
-                        보증금 {formatDeposit(region.snapshot.deposit)}원
-                        <br />
-                        월세 {region.snapshot.rent}만원
-                      </>
-                    )}
-                  </td>
-                  <td className={changeClass(region.change, "dashboard")}>
-                    <ChangeText change={region.change} />
-                  </td>
-                  <td>{region.snapshot ? `${region.snapshot.samples}건` : "-"}</td>
-                  <td>
-                    <button
-                      type="button"
-                      className="dashboard-star"
-                      onClick={() => toggleFavorite(region.name)}
-                      aria-label={`${region.name} 관심 토글`}
-                    >
-                      {favorites.includes(region.name) ? "★" : "☆"}
-                    </button>
-                  </td>
-                  <td>
-                    <button
-                      type="button"
-                      className="dashboard-detail"
-                      onClick={() => onOpenRegionSearch(region.name)}
-                    >
-                      상세
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {!regions.length && <tr><td colSpan={showType ? 9 : 8}><div className="dashboard-history-empty"><h4>{recentRegions.length ? "이 분류의 탐색 기록이 없어요" : "아직 살펴본 지역이 없어요"}</h4><p>동네를 둘러보고 관심 지역을 비교해 보세요.</p><button type="button" onClick={() => onNavigate("property-map-search")}>지역 둘러보기</button></div></td></tr>}
+              {regions.map((region, regionIndex) => {
+                const span = region.prices.length;
+                const select = (event) => {
+                  if (event.target.closest("input, button, a")) return;
+                  toggleSelected(region.id);
+                };
+                return region.prices.map((price, index) => (
+                  <tr
+                    className={`dashboard-selectable-row${span > 1 ? " dashboard-combo-row" : ""}${index === 0 ? " first" : ""}${index === span - 1 ? " last" : ""}${regionIndex === regions.length - 1 ? " final-group" : ""}`}
+                    key={`${region.id}-${price.key}`}
+                    onClick={select}
+                  >
+                    {index === 0 && <>
+                      <td rowSpan={span}>
+                        <input
+                          type="checkbox"
+                          checked={selected.includes(region.id)}
+                          onChange={() => toggleSelected(region.id)}
+                          aria-label={`${region.name} 비교 선택`}
+                        />
+                      </td>
+                      <td className="dashboard-region-cell" rowSpan={span}>
+                        <b>
+                          {region.name}
+                          <span
+                            className={`dashboard-badge ${region.type === "마루 추천" ? "candidate" : ""}`}
+                          >
+                            {region.type}
+                          </span>
+                        </b>
+                        <small>
+                          최근 조회 {region.viewed}
+                          {region.marketLabel && region.marketLabel !== region.name && ` · ${region.marketLabel} 시세`}
+                        </small>
+                      </td>
+                    </>}
+                    {showType && <td className="dashboard-combo-type">{price.label}</td>}
+                    <td>
+                      {price.snapshot ? <Sparkline points={sparklinePoints(price.snapshot.series, 70, 22)} /> : "-"}
+                    </td>
+                    <td>
+                      {!price.snapshot ? (
+                        "시세 없음"
+                      ) : price.snapshot.rent === null ? (
+                        <>전세 {formatDeposit(price.snapshot.deposit)}원</>
+                      ) : (
+                        <>
+                          보증금 {formatDeposit(price.snapshot.deposit)}원
+                          <br />
+                          월세 {price.snapshot.rent}만원
+                        </>
+                      )}
+                    </td>
+                    <td className={changeClass(price.change, "dashboard")}>
+                      <ChangeText change={price.change} />
+                    </td>
+                    <td>{price.snapshot ? `${price.snapshot.samples}건` : "-"}</td>
+                    {index === 0 && <>
+                      <td rowSpan={span}>
+                        <button
+                          type="button"
+                          className="dashboard-star"
+                          onClick={() => toggleFavorite(region.name)}
+                          aria-label={`${region.name} 관심 토글`}
+                        >
+                          {favorites.includes(region.name) ? "★" : "☆"}
+                        </button>
+                      </td>
+                      <td rowSpan={span}>
+                        <button
+                          type="button"
+                          className="dashboard-detail"
+                          onClick={() => onOpenRegionSearch(region.name)}
+                        >
+                          상세
+                        </button>
+                      </td>
+                    </>}
+                  </tr>
+                ));
+              })}
             </tbody>
           </table>
         </div>
@@ -344,7 +486,7 @@ function Dashboard({ onNavigate, onOpenTab, onCompareRegions, onOpenRegionSearch
           </button>
         </div>
         <p className="dashboard-note">
-          * 홈 시세 카드와 같은 {market?.baseMonth ?? ""} 기준 중위값·표본 수예요. 데모
+          * 홈 시세 카드와 같은 {Object.values(markets).find((item) => item?.baseMonth)?.baseMonth ?? ""} 기준 중위값·표본 수예요. 데모
           데이터이며, 실제 계약 전 최신 매물 정보를 확인해야 합니다.
         </p>
       </section>
@@ -1868,28 +2010,57 @@ function AccountSettings({ profile, setProfile, onNotify }) {
   );
 }
 
-function MaruAssistant({ plan, userName, onOpenTab, onOpenJourney, onNavigate, compact = false }) {
+function MaruAssistant({ plan, userName, onOpenTab, onOpenJourney, onNavigate, onUpdatePlan, compact = false }) {
   const [question, setQuestion] = useState("");
+  // null이면 닫힘, { initialEditor }가 있으면 그 일정의 입력 모달까지 함께 엽니다.
+  const [calendar, setCalendar] = useState(null);
   const area = plan?.area;
   const region = area ? `${area.city} ${area.name}` : "";
   const group = plan?.regions?.[region];
   const home = group?.homes?.find(item => item.id === group.selectedId);
-  const dates = Object.entries(plan?.dates ?? {}).filter(([, value]) => value).sort((a, b) => a[1].localeCompare(b[1]));
   const pending = home ? [...journeyTasks[4], ...journeyTasks[5]].filter(task => !(group.progress?.[home.id] ?? []).includes(task)) : [];
   const today = new Date().toLocaleDateString("sv-SE");
-  const upcoming = dates.filter(([, value]) => value >= today);
-  const labels = { contract: "계약 예정일", balance: "잔금 예정일", move: "입주 예정일" };
+  // 다가오는 일정은 사용자가 일정 관리 캘린더에서 직접 입력한 일정(plan.schedules)으로 보여줍니다.
+  const schedules = Array.isArray(plan?.schedules) ? plan.schedules : [];
+  // 여러 날 일정은 마지막 날이 지나기 전까지 다가오는 일정에 남깁니다.
+  const upcoming = sortSchedules(schedules.filter(item => scheduleEnd(item) >= today));
   return <section className="maru-management" aria-label="개인비서 마루">
     <header><img src={maruImage} alt="개인비서 마루" /><div><h2>{userName || "회원"}님, 마루와 주거 관리를 이어가요.</h2><p>{home ? `${region} · ${home.title}` : region || "아직 선택한 주거지가 없어요."}</p></div></header>
     <div className="maru-management-columns">
-      <section><h3>현재 이사여정</h3><p>{home ? "희망 주거지 선택됨 · 정책과 계약을 확인하세요." : area ? "추천 지역 저장됨 · 주거지를 비교해 보세요." : "주거 조건에 맞는 동네부터 찾아보세요."}</p>
-        <button type="button" onClick={() => onOpenJourney(home ? 6 : area ? 2 : 1)}>이사여정 이어가기</button>
-        <button type="button" onClick={() => onOpenTab("journey-dashboard")}>일정·미완료 항목 확인</button>
+      {/* 왼쪽 칼럼: 오른쪽 일정 보드가 길어도 빈 공간이 생기지 않게 바로가기와 준비 항목을 함께 쌓습니다. */}
+      <div className="maru-main-column">
+        <section><h3>현재 이사여정</h3><p>{home ? "희망 주거지 선택됨 · 정책과 계약을 확인하세요." : area ? "추천 지역 저장됨 · 주거지를 비교해 보세요." : "주거 조건에 맞는 동네부터 찾아보세요."}</p>
+          <button type="button" onClick={() => onOpenJourney(home ? 6 : area ? 2 : 1)}>이사여정 이어가기</button>
+          <button type="button" onClick={() => onOpenTab("journey-dashboard")}>일정·미완료 항목 확인</button>
+        </section>
+        <nav className="journey-actions maru-shortcuts" aria-label="주거 관리 바로가기"><button type="button" onClick={() => onOpenTab("favorites")}>관심 주거지</button><button type="button" onClick={() => onOpenTab("policies")}>관심 정책</button><button type="button" onClick={() => onOpenTab("documents")}>계약 분석 내역</button></nav>
+        <section className="maru-pending"><h3>오늘 확인할 준비 항목</h3>{pending.length ? <><p>미완료 {pending.length}개</p><ul>{pending.slice(0, 3).map(task => <li key={task}>{task}</li>)}</ul></> : <p>{home ? "저장된 준비 체크리스트를 모두 확인했습니다." : "주거지를 선택하면 해당 주거지의 준비 항목을 확인할 수 있어요."}</p>}</section>
+      </div>
+      <section className="maru-upcoming">
+        {/* 제목·안내 문구 옆에 캘린더 버튼을 두고, 그 아래로 일정 보드를 붙입니다. */}
+        <div className="maru-upcoming-head">
+          <div>
+            <h3>다가오는 일정</h3>
+            <p>{upcoming.length ? `일정 ${upcoming.length}개가 있어요.` : "등록된 일정이 없어요."}</p>
+          </div>
+          <button type="button" className="maru-calendar-button" aria-haspopup="dialog" onClick={() => setCalendar({})}><span aria-hidden="true">📅</span>캘린더</button>
+        </div>
+        {/* 일정이 없어도 보드를 두고, 일정이 생기면 같은 보드 위에 날짜별 목록을 띄웁니다. */}
+        <div className={`maru-schedule-board${upcoming.length ? "" : " empty"}`}>
+          {upcoming.length
+            ? <ScheduleGroups items={upcoming} onSelect={item => setCalendar({ initialEditor: { date: item.date, id: item.id } })} />
+            : <>
+              <div className="maru-schedule-empty">
+                <span className="maru-schedule-empty-icon" aria-hidden="true"><FaCalendarAlt /></span>
+                <strong>아직 등록된 일정이 없어요</strong>
+                <p>이삿짐 견적, 전입신고처럼 챙길 일을 날짜별로 모아 보세요.</p>
+                <button type="button" className="maru-schedule-add" aria-haspopup="dialog"
+                  onClick={() => setCalendar({ initialEditor: { date: today, id: null } })}>+ 첫 일정 추가</button>
+              </div>
+            </>}
+        </div>
       </section>
-      <section><h3>다가오는 일정</h3>{upcoming.length ? <ul>{upcoming.map(([key, value]) => <li key={key}>{labels[key] || key} <time dateTime={value}>{value}</time></li>)}</ul> : <p>다가오는 일정이 없습니다.</p>}<button type="button" onClick={() => onOpenTab("journey-dashboard")}>일정 관리</button></section>
     </div>
-    <nav className="journey-actions" aria-label="주거 관리 바로가기"><button type="button" onClick={() => onOpenTab("moving")}>이사 준비</button><button type="button" onClick={() => onOpenTab("move-in")}>입주 후 관리</button><button type="button" onClick={() => onOpenTab("favorites")}>관심 주거지</button><button type="button" onClick={() => onOpenTab("policies")}>관심 정책</button><button type="button" onClick={() => onOpenTab("documents")}>계약 분석 내역</button></nav>
-    <section><h3>오늘 확인할 준비 항목</h3>{pending.length ? <><p>미완료 {pending.length}개</p><ul>{pending.slice(0, 3).map(task => <li key={task}>{task}</li>)}</ul></> : <p>{home ? "저장된 준비 체크리스트를 모두 확인했습니다." : "주거지를 선택하면 해당 주거지의 준비 항목을 확인할 수 있어요."}</p>}</section>
     {!compact && <>
       <section><h3>마루에게 물어보기</h3><p>관리 에이전트 대화는 아직 연결되지 않았습니다. 질문은 전송되지 않습니다.</p>
         <label htmlFor="maru-management-question">질문 미리 작성</label><textarea id="maru-management-question" maxLength={500} value={question} onChange={event => setQuestion(event.target.value)} placeholder="이사 전에 무엇을 준비해야 할까요?" />
@@ -1899,6 +2070,8 @@ function MaruAssistant({ plan, userName, onOpenTab, onOpenJourney, onNavigate, c
       <section><h3>알림</h3><NotificationInbox onNavigate={onNavigate} /><button type="button" onClick={() => onOpenTab("alerts")}>알림 수신 설정</button></section>
     </>}
     {compact && <button type="button" onClick={() => onOpenTab("maru")}>개인비서 마루 열기</button>}
+    {calendar && <ScheduleCalendarModal schedules={schedules} initialEditor={calendar.initialEditor} onClose={() => setCalendar(null)}
+      onChange={update => onUpdatePlan?.(current => ({ ...current, schedules: update(Array.isArray(current.schedules) ? current.schedules : []) }))} />}
   </section>;
 }
 
@@ -1913,6 +2086,7 @@ function MyPage({
   journeyPlan,
   journeyPanel,
   onOpenJourney,
+  onUpdateJourney,
   authUser,
 }) {
   // 이사 조건은 온보딩과 같은 저장소(conditionsStore)를 쓴다. 수정 화면에서 돌아오면 다시 마운트되며 새로 읽는다.
@@ -1934,9 +2108,20 @@ function MyPage({
       })
       .catch(() => undefined);
   }, []);
-  const current = menus.find(([id]) => id === active) ?? menus[0];
+  const section = sectionAliases[active] ?? active;
+  const inMaru = maruSectionIds.has(section);
+  const sideActive = inMaru ? "maru" : active;
+  const current = menus.find(([id]) => id === sideActive) ?? menus[0];
   const go = onSectionChange;
+  const maruPanel = () => {
+    if (section === "moving") return journeyPanel(4);
+    if (section === "move-in")
+      return journeyPanel(5, <MoveChecklist conditionDraft={checklistPlaces} onOpenTab={go} />);
+    if (section === "alerts") return <NotificationsPage embedded />;
+    return <MaruAssistant plan={journeyPlan} userName={authUser?.nickname} onOpenTab={go} onOpenJourney={onOpenJourney} onNavigate={onNavigate} onUpdatePlan={onUpdateJourney} />;
+  };
   const panel = () => {
+    if (inMaru) return <MaruHub active={section} onSelect={go}>{maruPanel()}</MaruHub>;
     if (active === "dashboard")
       return (
         <>
@@ -1966,13 +2151,7 @@ function MyPage({
     if (active === "history") return <CompareHistory onNavigate={onNavigate} />;
     if (active === "documents")
       return <ContractsPage embedded onNavigate={onNavigate} />;
-    if (active === "checklist")
-      return <MoveChecklist conditionDraft={checklistPlaces} onOpenTab={go} />;
     if (active === "journey-dashboard") return journeyPanel(0);
-    if (active === "moving") return journeyPanel(4);
-    if (active === "move-in") return journeyPanel(5);
-    if (active === "maru") return <MaruAssistant plan={journeyPlan} userName={authUser?.nickname} onOpenTab={go} onOpenJourney={onOpenJourney} onNavigate={onNavigate} />;
-    if (active === "alerts") return <NotificationsPage embedded />;
     if (active === "account")
       return (
         <>
@@ -1988,22 +2167,10 @@ function MyPage({
   };
   return (
     <section className="my-page">
-      <style>{`.my-page{display:grid;grid-template-columns:220px 1fr;gap:26px;max-width:1540px;margin:0 auto;color:#232220}.my-side{padding:28px 14px;border:1px solid #e4e3e0;border-radius:18px;background:var(--surface-card)}.my-side h1{margin:0 12px 20px;font-size:22px;color:#2a2826}.my-side button{display:flex;gap:11px;align-items:center;width:100%;padding:12px;border:0;border-radius:9px;background:transparent;color:#4a4845;text-align:left;font-weight:800}.my-side button.active{background:#e9e8e5;color:#2a2826}.my-side button svg{width:17px;color:#2a2826}.my-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0}.my-stats button,.my-panel{border:1px solid #e4e3e0;border-radius:14px;background:var(--surface-card)}.my-stats button{padding:16px;text-align:left}.my-stats i{color:#2a2826;font-style:normal}.my-stats span,.my-stats b{display:block;margin-top:6px}.my-stats span,.my-panel p{color:#6a6762;font-size:12px}.my-stats b{font-size:19px}.my-panel{padding:25px}.my-panel h2{margin:0;font-size:21px}.my-panel p{margin:8px 0 18px}.my-panel dl{margin:0}.my-panel dl div,.my-list,.my-switch{display:flex;justify-content:space-between;gap:15px;align-items:center;padding:14px 0;border-top:1px solid #e4e3e0}.my-panel dl div:first-child,.my-list:first-of-type{border-top:0}.my-panel dt{color:#6a6762;font-size:13px}.my-panel dd{margin:0;font-weight:800;font-size:13px}.my-primary,.my-list button,.my-next button{padding:11px 14px;border:0;border-radius:8px;background:#2a2826;color:#fff;font-weight:900}.my-list i{color:#2a2826;font-style:normal}.my-list div{flex:1}.my-list b,.my-list span,.my-next b,.my-next span{display:block}.my-list span,.my-next span{margin-top:4px;color:#6a6762;font-size:12px}.my-check{display:block;padding:13px 0;border-top:1px solid #e4e3e0;font-size:14px;font-weight:800}.my-check input{margin-right:10px;accent-color:#2a2826}.my-switch input{accent-color:#2a2826}.my-field{display:grid;gap:7px;margin:13px 0;font-size:13px;font-weight:800}.my-field input{padding:11px;border:1px solid #e4e3e0;border-radius:8px}.my-progress{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:25px 0}.my-progress span{padding:10px;border-radius:8px;background:#f6f5f4;color:#6a6762;text-align:center;font-size:12px;font-weight:800}.my-progress .active{background:#e9e8e5;color:#2a2826}.my-next{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:16px;border-radius:10px;background:#f1f1ef}.my-condition-head{display:flex;justify-content:space-between;gap:14px;align-items:start}.my-condition-head .my-primary{flex:none}.my-condition-edit{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin-top:18px}.my-condition-edit label{display:grid;gap:6px;color:#4a4845;font-size:12px;font-weight:800}.my-condition-edit input,.my-condition-edit select{box-sizing:border-box;width:100%;padding:10px;border:1px solid #e4e3e0;border-radius:8px;color:#232220}.my-condition-edit .my-primary{grid-column:1/-1;justify-self:end}.my-condition-link{margin-top:18px;border:0;background:transparent;color:#2a2826;font-size:12px;font-weight:900}@media(max-width:760px){.my-page{grid-template-columns:1fr;margin-top:0}.my-side{display:flex;overflow:auto;padding:10px}.my-side h1{display:none}.my-side button{min-width:max-content}.my-stats{grid-template-columns:1fr 1fr}.my-progress{grid-template-columns:1fr 1fr}.my-next{display:block}.my-next button{margin-top:14px;width:100%}.my-condition-edit{grid-template-columns:1fr}.my-condition-edit .my-primary{width:100%}}`}</style>
-      <aside className="my-side">
-        <h1>마이페이지</h1>
-        {menus.map(([id, label, Icon]) => (
-          <button
-            className={active === id ? "active" : ""}
-            key={id}
-            onClick={() => go(id)}
-          >
-            <Icon aria-hidden="true" />
-            {label}
-          </button>
-        ))}
-      </aside>
+      <style>{`.my-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0}.my-stats button,.my-panel{border:1px solid #e4e3e0;border-radius:14px;background:var(--surface-card)}.my-stats button{padding:16px;text-align:left}.my-stats i{color:#2a2826;font-style:normal}.my-stats span,.my-stats b{display:block;margin-top:6px}.my-stats span,.my-panel p{color:#6a6762;font-size:12px}.my-stats b{font-size:19px}.my-panel{padding:25px}.my-panel h2{margin:0;font-size:21px}.my-panel p{margin:8px 0 18px}.my-panel dl{margin:0}.my-panel dl div,.my-list,.my-switch{display:flex;justify-content:space-between;gap:15px;align-items:center;padding:14px 0;border-top:1px solid #e4e3e0}.my-panel dl div:first-child,.my-list:first-of-type{border-top:0}.my-panel dt{color:#6a6762;font-size:13px}.my-panel dd{margin:0;font-weight:800;font-size:13px}.my-primary,.my-list button,.my-next button{padding:11px 14px;border:0;border-radius:8px;background:#2a2826;color:#fff;font-weight:900}.my-list i{color:#2a2826;font-style:normal}.my-list div{flex:1}.my-list b,.my-list span,.my-next b,.my-next span{display:block}.my-list span,.my-next span{margin-top:4px;color:#6a6762;font-size:12px}.my-check{display:block;padding:13px 0;border-top:1px solid #e4e3e0;font-size:14px;font-weight:800}.my-check input{margin-right:10px;accent-color:#2a2826}.my-switch input{accent-color:#2a2826}.my-field{display:grid;gap:7px;margin:13px 0;font-size:13px;font-weight:800}.my-field input{padding:11px;border:1px solid #e4e3e0;border-radius:8px}.my-progress{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:25px 0}.my-progress span{padding:10px;border-radius:8px;background:#f6f5f4;color:#6a6762;text-align:center;font-size:12px;font-weight:800}.my-progress .active{background:#e9e8e5;color:#2a2826}.my-next{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:16px;border-radius:10px;background:#f1f1ef}.my-condition-head{display:flex;justify-content:space-between;gap:14px;align-items:start}.my-condition-head .my-primary{flex:none}.my-condition-edit{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin-top:18px}.my-condition-edit label{display:grid;gap:6px;color:#4a4845;font-size:12px;font-weight:800}.my-condition-edit input,.my-condition-edit select{box-sizing:border-box;width:100%;padding:10px;border:1px solid #e4e3e0;border-radius:8px;color:#232220}.my-condition-edit .my-primary{grid-column:1/-1;justify-self:end}.my-condition-link{margin-top:18px;border:0;background:transparent;color:#2a2826;font-size:12px;font-weight:900}@media(max-width:760px){.my-stats{grid-template-columns:1fr 1fr}.my-progress{grid-template-columns:1fr 1fr}.my-next{display:block}.my-next button{margin-top:14px;width:100%}.my-condition-edit{grid-template-columns:1fr}.my-condition-edit .my-primary{width:100%}}`}</style>
+      <MySidebar active={sideActive} onSelect={go} userName={authUser?.nickname} />
       <main className="my-content">
-        <PageHeader title={current[1]} description="내 주거 조건, 비교 기록, 계약 준비를 한곳에서 관리할 수 있어요." />
+        <PageHeader title={current[1]} />
         {panel()}
       </main>
     </section>

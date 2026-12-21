@@ -499,8 +499,8 @@ function App() {
         {step === "contracts" && <ContractsPage onNavigate={setStep} />}
         {step === "notifications" && <NotificationsPage />}
         {step === "mypage" && <MyPage
-          journeyPlan={journeyPlan} authUser={authUser} onOpenJourney={openJourney}
-          journeyPanel={view => <MovingJourneyPage embedded view={view} plan={journeyPlan} onUpdate={setJourneyPlan}
+          journeyPlan={journeyPlan} authUser={authUser} onOpenJourney={openJourney} onUpdateJourney={setJourneyPlan}
+          journeyPanel={(view, stageExtra) => <MovingJourneyPage embedded view={view} stageExtra={stageExtra} plan={journeyPlan} onUpdate={setJourneyPlan}
             onViewChange={openJourney} onBack={() => navigate("mypage", { section: "dashboard" })}
             onMaru={() => startJourneyAnalysis(false)} onSupport={() => openJourney(6)}
             onDocuments={() => setStep("journey-documents")} onMyPage={() => navigate("mypage", { section: "dashboard" })} />}

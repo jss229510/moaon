@@ -7,6 +7,7 @@ import PropertyPinMap from "../components/PropertyPinMap";
 import DocumentsPage from "./DocumentsPage";
 import JourneyPolicyAnalysis from "../features/journey/JourneyPolicyAnalysis";
 import PageHeader from "../components/PageHeader";
+import { ScheduleCalendar } from "../features/mypage/ScheduleCalendarModal";
 import { compareHomes } from "../features/journey/compareHomes";
 import CompareHomeCard, { CompareFooter } from "../features/journey/CompareHomeCard";
 import JourneyWelcome from "../features/journey/JourneyWelcome";
@@ -235,6 +236,8 @@ function HomeCard({ entry, picked, onPick, onEdit, onRemove }) {
 export default function MovingJourneyPage({
   view, onViewChange, onBack, plan, onUpdate, onMaru, onSupport, onDocuments,
   demo, onStart, onExitDemo, onImportListings, recommendingRegion, onRecommendHomes, embedded = false, onMyPage,
+  // 마이페이지에 넣었을 때 안내 카드 바로 위에 끼워 넣을 내용 (예: 입주 후 관리의 이사 체크리스트)
+  stageExtra = null,
 }) {
   const stageTasks = demo ? demoStageTasks : tasks;
   const [conditions] = useState(loadMoveConditions);
@@ -370,14 +373,21 @@ export default function MovingJourneyPage({
             {firstOpen > 0 && <button className="journey-primary" type="button" onClick={() => goTo(firstOpen)}>다음 할 일 · {nextTask}</button>}
           </PageHeader>
           <div className="journey-cards">
-            <section className="journey-card">
-              <h2>내가 고른 동네·집</h2>
+            <section className="journey-card journey-home-card">
+              <div className="journey-card-head">
+                <h2>내가 고른 동네·집</h2>
+                <button type="button" onClick={() => goTo(area ? 2 : 1)}>{area ? "관심 매물 보기" : "동네 찾기"}</button>
+              </div>
               <p>{region || "아직 선택한 동네가 없어요."}</p>
               {area?.conditions && <p>{area.conditions}</p>}
               {area && <p>{selected?.title ?? "비교 중인 집 " + homes.length + "곳"}</p>}
-              <button type="button" onClick={() => goTo(area ? 2 : 1)}>{area ? "관심 매물 보기" : "동네 찾기"}</button>
             </section>
-            <section className="journey-card">
+            {embedded ? <section className="journey-card journey-schedule-card">
+              {/* 마이페이지 "이사 일정·현황"에서는 마루 홈의 일정 관리 캘린더를 그대로 둡니다. 같은 plan.schedules를 쓰므로 양쪽이 연동됩니다. */}
+              <h2>주요 일정</h2>
+              <ScheduleCalendar schedules={Array.isArray(plan.schedules) ? plan.schedules : []}
+                onChange={update => onUpdate(current => ({ ...current, schedules: update(Array.isArray(current.schedules) ? current.schedules : []) }))} />
+            </section> : <section className="journey-card">
               <h2>주요 일정</h2>
               <div className="journey-fields">
                 {dateFields.map(([key, label]) => {
@@ -398,7 +408,7 @@ export default function MovingJourneyPage({
                   );
                 })}
               </div>
-            </section>
+            </section>}
             <section className="journey-card">
               <h2>아직 확인할 것</h2>
               {openItems.length ? openItems.map(([name, index]) => (
@@ -496,9 +506,13 @@ export default function MovingJourneyPage({
               </section>}
             </> : view === 3 && !demo ? null : <><p>집을 선택하면 해당 집의 할 일과 확인 상태를 기록할 수 있어요.</p><button type="button" onClick={() => goTo(area ? 2 : 1)}>{area ? "집 비교로 이동" : "동네 찾기로 이동"}</button></>}
             {(!demo || !selected) && movingQuoteLink}
-            {(view !== 3 || demo) && <PolicyCard policy={protectionByStage[view]} />}
-            {!demo && view >= 4 && <PolicyCard kind="moving" region={area?.city} />}
-            {!demo && view === 5 && <PolicyCard kind="rent" region={area?.city} />}
+            {stageExtra}
+            {/* 마이페이지(embedded)의 이사 준비·입주 후 관리에서는 하단 안내 카드를 숨깁니다. */}
+            {!embedded && <>
+              {(view !== 3 || demo) && <PolicyCard policy={protectionByStage[view]} />}
+              {!demo && view >= 4 && <PolicyCard kind="moving" region={area?.city} />}
+              {!demo && view === 5 && <PolicyCard kind="rent" region={area?.city} />}
+            </>}
           </>}
           </div>
           {view === 2 && area && <CompareFooter confirmLabel="선택한 주거지로 주거지원 맞춤 분석" hasHomes={homes.length > 0} canAdd={canAddHome} picked={picked}

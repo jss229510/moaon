@@ -646,24 +646,6 @@
 .my-page {
   color: var(--color-text) !important;
 }
-.my-page .my-side {
-  border-color: var(--color-border) !important;
-  background: var(--surface-card) !important;
-}
-.my-page .my-side h1,
-.my-page .my-side button svg {
-  color: var(--color-primary-strong) !important;
-}
-.my-page .my-side button {
-  color: var(--color-text-muted) !important;
-}
-.my-page .my-side button.active {
-  background: var(--color-primary) !important;
-  color: #fff !important;
-}
-.my-page .my-side button.active svg {
-  color: #fff !important;
-}
 .my-page
   :is(.my-stats i, .my-list i, .my-condition-link) {
   color: var(--color-primary-strong) !important;
@@ -763,21 +745,6 @@
 }
 .my-page .account-modal-backdrop {
   background: rgb(25 24 21 / 0.32) !important;
-}
-.my-page {
-  align-items: start !important;
-}
-.my-page .my-side {
-  position: sticky;
-  top: 92px;
-  align-self: start;
-  height: max-content;
-}
-@media (max-width: 760px) {
-  .my-page .my-side {
-    position: static;
-    height: auto;
-  }
 }
 
 /* 마이페이지의 링크·이동 화살표는 문구만 남긴다. 변동률의 ▲/▼ 표기는 유지한다. */

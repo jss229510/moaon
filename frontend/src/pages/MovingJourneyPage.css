@@ -824,3 +824,8 @@
  .journey-found-home { padding: 20px 0; }
  .journey-found-home[data-selected="true"] { padding-top: 19px; }
 }
+
+/* 카드 제목 줄: 제목 왼쪽, 바로가기 버튼 오른쪽 위 */
+.journey-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.journey-card-head h2 { margin: 0; min-width: 0; }
+.journey-card-head button { flex: none; margin: 0 !important; }

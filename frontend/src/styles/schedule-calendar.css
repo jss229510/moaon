@@ -1,0 +1,393 @@
+/* 마루 홈 "일정 관리" 캘린더 모달과 일정 입력 모달. 포털로 body에 붙으므로 .my-page 규칙과 섞이지 않습니다. */
+/* 색 변수는 모달 배경과 달력 둘 다에 둡니다. 달력은 모달 밖("이사 일정·현황" 카드)에도 놓이기 때문입니다. */
+.schedule-modal-backdrop,
+.schedule-calendar {
+  --sc-line: #efeeeb;
+  --sc-soft: #efeeeb;
+  --sc-soft-border: #dfddd9;
+  --sc-soft-hover: #e2e0dc;
+  --sc-sun: #b5543f;
+  --sc-sat: #4f6b86;
+}
+.schedule-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(var(--color-primary-rgb) / 0.48);
+  animation: schedule-fade 0.16s ease-out;
+}
+/* 캘린더 위에 한 겹 더 뜨는 일정 입력 모달 */
+.schedule-editor-backdrop { z-index: 2100; background: rgb(var(--color-primary-rgb) / 0.32); }
+
+.schedule-modal {
+  display: flex;
+  flex-direction: column;
+  width: min(960px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  border-radius: 22px;
+  background: var(--color-surface);
+  box-shadow: 0 24px 60px rgb(var(--color-primary-rgb) / 0.28);
+  color: var(--color-text);
+  animation: schedule-rise 0.2s ease-out;
+}
+.schedule-modal button { font: inherit; cursor: pointer; }
+.schedule-modal :is(button, input, textarea):focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+
+.schedule-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 26px 28px 18px;
+  border-bottom: 1px solid var(--sc-line);
+}
+.schedule-modal-head h2 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+.schedule-modal-head p { margin: 6px 0 0; color: var(--color-text-muted); font-size: 14px; }
+
+.schedule-icon-button,
+.schedule-calendar .schedule-icon-button {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid var(--sc-soft-border);
+  border-radius: 12px;
+  background: var(--sc-soft);
+  color: var(--color-text);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.schedule-icon-button:hover,
+.schedule-calendar .schedule-icon-button:hover { border-color: #cfccc7; background: var(--sc-soft-hover); }
+
+.schedule-modal-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 24px;
+  padding: 22px 28px;
+}
+
+/* 달력 */
+.schedule-calendar-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.schedule-calendar .schedule-calendar-bar h3 { min-width: 120px; margin: 0; font-size: 18px; font-weight: 800; text-align: center; }
+.schedule-calendar .schedule-today {
+  margin-left: auto;
+  height: 38px;
+  padding: 0 16px;
+  border: 1px solid var(--sc-soft-border);
+  border-radius: 12px;
+  background: var(--sc-soft);
+  color: var(--color-text);
+  font-size: 14px;
+  font-weight: 700;
+  transition: background-color 0.15s ease;
+}
+.schedule-calendar .schedule-today:hover { background: var(--sc-soft-hover); }
+
+.schedule-weekdays,
+.schedule-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.schedule-weekdays { margin-bottom: 6px; }
+.schedule-weekdays span { padding: 6px 0; color: var(--color-text-muted); font-size: 12px; font-weight: 700; text-align: center; }
+.schedule-weekdays .sun { color: var(--sc-sun); }
+.schedule-weekdays .sat { color: var(--sc-sat); }
+
+.schedule-calendar .schedule-day {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  min-width: 0;
+  min-height: 84px;
+  padding: 7px;
+  border: 1px solid var(--sc-line);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--color-text);
+  text-align: left;
+  transition: background-color 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+.schedule-calendar .schedule-day:hover { border-color: #cfccc7; background: var(--color-surface-soft); box-shadow: 0 2px 8px rgb(var(--color-primary-rgb) / 0.08); }
+.schedule-calendar .schedule-day.focused { border-color: var(--color-primary); }
+.schedule-calendar .schedule-day.outside { background: transparent; color: #b3b0aa; }
+.schedule-calendar .schedule-day.sun .schedule-day-num { color: var(--sc-sun); }
+.schedule-calendar .schedule-day.sat .schedule-day-num { color: var(--sc-sat); }
+.schedule-calendar .schedule-day.outside .schedule-day-num { opacity: 0.5; }
+.schedule-calendar .schedule-day-num {
+  display: inline-grid;
+  place-items: center;
+  align-self: flex-start;
+  min-width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.schedule-calendar .schedule-day.today .schedule-day-num { background: var(--color-accent); color: #fff !important; opacity: 1; }
+.schedule-calendar .schedule-day-events { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+
+/* 드래그로 여러 날 선택 */
+.schedule-grid { -webkit-user-select: none; user-select: none; }
+.schedule-calendar .schedule-day.in-range,
+.schedule-calendar .schedule-day.in-range:hover { border-color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 16%, #fff); }
+.schedule-calendar .schedule-day.range-start,
+.schedule-calendar .schedule-day.range-end { border-width: 2px; padding: 6px; }
+.schedule-drag-hint { margin: 10px 2px 0; color: var(--color-text-muted); font-size: 12px; }
+.schedule-drag-hint.active { color: var(--color-accent-hover); font-weight: 800; }
+
+/* 태그 색(--tag)으로 칠하는 일정 칩 */
+.schedule-chip {
+  box-sizing: border-box;
+  height: 20px;
+  overflow: hidden;
+  padding: 2px 6px;
+  border-left: 3px solid var(--tag);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--tag) 16%, #fff);
+  color: var(--color-text);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* 다른 날의 기간 일정이 지나가는 줄을 비워 두는 자리. 칩과 높이가 같아야 막대 줄이 맞습니다. */
+.schedule-chip-spacer { height: 20px; }
+/* 한 번에 등록한 기간 일정은 칸 사이 간격까지 늘려 한 줄로 이어 붙입니다.
+   늘리는 폭 = 칸 안쪽 여백(7px) + 칸 테두리(1px) + 칸 간격의 절반(3px). */
+.schedule-grid { --chip-bleed: 11px; }
+.schedule-chip.joined-left {
+  margin-left: calc(var(--chip-bleed) * -1);
+  border-left: 0;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.schedule-chip.joined-right {
+  margin-right: calc(var(--chip-bleed) * -1);
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+/* 이어진 막대의 제목: 첫 칸 칩 밖으로 넘쳐 뒤 칸의 막대 조각 위에 그려지고, 조각 끝에서 말줄임됩니다.
+   너비 = 날 수 × (칩 글자 영역 + 26px) − 37px  (칸 여백·테두리·간격·칩 안쪽 여백을 계산한 값) */
+.schedule-chip.joined-right:has(> .schedule-chip-title) { overflow: visible; }
+.schedule-chip-title {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: calc(var(--span) * (100% + 26px) - 37px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.schedule-chip b { margin-right: 4px; font-weight: 800; color: color-mix(in srgb, var(--tag) 70%, #000); }
+.schedule-more { padding-left: 4px; color: var(--color-text-muted); font-size: 11px; font-weight: 700; }
+
+/* 오른쪽 주요 일정 */
+.schedule-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--sc-line);
+  border-radius: 16px;
+  background: #fff;
+  align-self: start;
+}
+.schedule-side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.schedule-side-head h3 { margin: 0; font-size: 16px; font-weight: 800; }
+.schedule-new {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--color-primary);
+  border-radius: 10px;
+  background: var(--color-primary);
+  color: #fff;
+  font-size: 13px !important;
+  font-weight: 700;
+  transition: background-color 0.15s ease;
+}
+.schedule-new:hover { background: #1f1e1c; }
+.schedule-new svg { font-size: 11px; }
+.schedule-empty { margin: 8px 0; color: var(--color-text-muted); font-size: 13px; line-height: 1.6; }
+
+.schedule-groups { display: grid; gap: 14px; max-height: 420px; margin: 0; padding: 0 2px 0 0; overflow-y: auto; list-style: none; }
+.schedule-groups.past { max-height: 220px; opacity: 0.72; }
+.schedule-group h4 { display: flex; align-items: center; justify-content: space-between; margin: 0 0 6px; font-size: 13px; }
+.schedule-group h4 button { padding: 2px 4px; border: 0; border-radius: 6px; background: transparent; color: var(--color-text); font-weight: 800; }
+.schedule-group h4 button:hover { background: var(--sc-soft); }
+.schedule-group h4 strong { color: var(--color-accent-hover); font-size: 12px; }
+.schedule-group ul,
+.schedule-calendar .schedule-day-list ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+
+.schedule-entry {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 10px;
+  row-gap: 2px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid transparent;
+  border-left: 4px solid var(--tag);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--tag) 10%, #fff);
+  color: var(--color-text);
+  text-align: left;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.schedule-entry:hover { background: color-mix(in srgb, var(--tag) 18%, #fff); }
+.schedule-entry.editing { border-color: var(--tag); border-left-width: 4px; }
+.schedule-entry-time { color: color-mix(in srgb, var(--tag) 70%, #000); font-size: 12px; font-weight: 800; white-space: nowrap; }
+.schedule-entry-title { overflow: hidden; font-size: 14px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.schedule-entry-range { grid-column: 1 / -1; color: color-mix(in srgb, var(--tag) 70%, #000); font-size: 12px; font-weight: 700; }
+.schedule-entry-memo {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.schedule-past-toggle {
+  align-self: flex-start;
+  padding: 6px 10px;
+  border: 1px solid var(--sc-soft-border);
+  border-radius: 9px;
+  background: var(--sc-soft);
+  color: var(--color-text-muted);
+  font-size: 12px !important;
+  font-weight: 700;
+}
+.schedule-past-toggle:hover { background: var(--sc-soft-hover); color: var(--color-text); }
+
+/* 하단 버튼 */
+.schedule-modal-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 16px 28px 24px; border-top: 1px solid var(--sc-line); }
+.schedule-done,
+.schedule-cancel,
+.schedule-delete {
+  min-height: 44px;
+  padding: 0 24px;
+  border-radius: 14px;
+  font-size: 15px;
+  font-weight: 700;
+  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.schedule-done { border: 1px solid var(--color-primary); background: var(--color-primary); color: #fff; }
+.schedule-done:hover { background: #1f1e1c; box-shadow: 0 4px 12px rgb(var(--color-primary-rgb) / 0.25); }
+.schedule-cancel { border: 1px solid var(--sc-soft-border); background: var(--sc-soft); color: var(--color-text); }
+.schedule-cancel:hover { border-color: #cfccc7; background: var(--sc-soft-hover); }
+.schedule-delete { margin-right: auto; border: 1px solid #e7c9c1; background: #fbf1ee; color: #a1412c; }
+.schedule-delete:hover { background: #f5e0da; }
+
+/* 일정 입력 모달 */
+.schedule-editor { width: min(520px, 100%); }
+.schedule-editor-body { display: grid; gap: 16px; padding: 20px 28px; }
+.schedule-calendar .schedule-day-list { display: grid; gap: 8px; padding-bottom: 16px; border-bottom: 1px solid var(--sc-line); }
+.schedule-calendar .schedule-day-list h3 { margin: 0; color: var(--color-text-muted); font-size: 13px; font-weight: 700; }
+.schedule-calendar .schedule-day-list .schedule-new { justify-self: start; }
+
+.schedule-field { display: grid; gap: 6px; min-width: 0; }
+.schedule-field > span,
+.schedule-colors legend { color: var(--color-text); font-size: 13px; font-weight: 800; }
+.schedule-field em { color: var(--color-text-muted); font-style: normal; font-weight: 600; }
+.schedule-field :is(input, textarea) {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--sc-soft-border);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 15px;
+}
+.schedule-field textarea { resize: vertical; line-height: 1.55; }
+.schedule-field :is(input, textarea):focus { border-color: var(--color-primary); outline: none; box-shadow: 0 0 0 3px rgb(var(--color-primary-rgb) / 0.12); }
+.schedule-field input[aria-invalid="true"] { border-color: #b5543f; }
+.schedule-field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: end; }
+
+.schedule-allday {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.schedule-allday input { width: 18px; height: 18px; margin: 0; accent-color: var(--color-primary); }
+
+.schedule-colors { margin: 0; padding: 0; border: 0; }
+.schedule-colors legend { margin-bottom: 8px; padding: 0; }
+.schedule-colors > div { display: flex; flex-wrap: wrap; gap: 10px; }
+.schedule-swatch { position: relative; display: grid; justify-items: center; gap: 4px; cursor: pointer; }
+.schedule-swatch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.schedule-swatch span {
+  width: 30px;
+  height: 30px;
+  border: 3px solid #fff;
+  border-radius: 999px;
+  background: var(--tag);
+  box-shadow: 0 0 0 1px var(--sc-soft-border);
+  transition: box-shadow 0.15s ease, transform 0.15s ease;
+}
+.schedule-swatch:hover span { transform: scale(1.08); }
+.schedule-swatch input:checked + span { box-shadow: 0 0 0 2px var(--tag); }
+.schedule-swatch input:focus-visible + span { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+.schedule-swatch em { color: var(--color-text-muted); font-size: 11px; font-style: normal; font-weight: 700; }
+.schedule-swatch input:checked ~ em { color: var(--color-text); }
+
+.schedule-error { margin: 0; padding: 9px 12px; border-radius: 10px; background: #fbf1ee; color: #a1412c; font-size: 13px; font-weight: 700; }
+
+@keyframes schedule-fade { from { opacity: 0; } }
+@keyframes schedule-rise { from { opacity: 0; transform: translateY(12px); } }
+@media (prefers-reduced-motion: reduce) {
+  .schedule-modal-backdrop, .schedule-modal { animation: none; }
+}
+
+@media (max-width: 760px) {
+  .schedule-modal-backdrop { padding: 0; place-items: end stretch; }
+  .schedule-modal { width: 100%; max-height: 92vh; border-radius: 20px 20px 0 0; }
+  .schedule-modal-head { padding: 20px 18px 14px; }
+  .schedule-modal-body { grid-template-columns: 1fr; gap: 16px; padding: 16px 18px; }
+  .schedule-editor-body { padding: 16px 18px; }
+  .schedule-modal-foot { padding: 12px 18px 18px; }
+  .schedule-weekdays, .schedule-grid { gap: 4px; }
+  .schedule-calendar .schedule-day { align-items: center; min-height: 54px; padding: 5px 3px; }
+  .schedule-calendar .schedule-day-num { align-self: center; }
+  /* 좁은 화면에서는 칩 글자 대신 색 막대만 보여줍니다. */
+  .schedule-calendar .schedule-day-events { width: 100%; }
+  .schedule-chip { height: 5px; padding: 0; border-left: 0; background: var(--tag); font-size: 0; }
+  .schedule-chip-spacer { height: 5px; }
+  /* 모바일: 칸 안쪽 여백 3px + 테두리 1px + 간격 절반 2px */
+  .schedule-grid { --chip-bleed: 6px; }
+  .schedule-calendar .schedule-day.range-start, .schedule-calendar .schedule-day.range-end { padding: 4px 2px; }
+  .schedule-more { padding: 0; font-size: 10px; text-align: center; }
+  .schedule-groups { max-height: none; }
+}
+
+.schedule-calendar .schedule-today { white-space: nowrap; }
+@media (max-width: 760px) {
+  .schedule-calendar .schedule-calendar-bar { gap: 6px; }
+  .schedule-calendar .schedule-calendar-bar h3 { min-width: 0; font-size: 16px; }
+  .schedule-calendar .schedule-today { padding: 0 12px; }
+}
+
+/* "이사 일정·현황" 카드 안에 놓인 달력: 이사 여정 화면의 버튼 기본값(.journey button)을 덮어씁니다. */
+.schedule-calendar :is(.schedule-today, .schedule-icon-button) { min-height: 0; font-weight: 700; }
+.schedule-calendar .schedule-day { font-weight: 400; }
+.journey-schedule-card .schedule-calendar { margin-top: 12px; }
+.journey-schedule-card .schedule-calendar .schedule-day { min-height: 76px; }
+@media (max-width: 760px) {
+  .schedule-calendar .schedule-day,
+  .journey-schedule-card .schedule-calendar .schedule-day { min-height: 54px; }
+}
