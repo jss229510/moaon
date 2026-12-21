@@ -1,182 +1,137 @@
-/** 로컬 계약서 파일 HTTP 요청을 처리합니다. */
 package com.housing.global.storage;
 
-import com.housing.domain.document.service.DocumentFileService;
-import com.housing.domain.document.service.ContractAnalysisService;
+import com.housing.domain.document.dto.*;
+import com.housing.domain.document.entity.DocumentReviewEntity;
+import com.housing.domain.document.enums.ChecklistItemType;
+import com.housing.domain.document.enums.ReviewStatus;
+import com.housing.domain.document.service.*;
 import com.housing.global.auth.LocalAuthService;
+import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
-import java.io.InputStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
+import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.List;
-import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.io.FileSystemResource;
-import org.springframework.core.io.Resource;
-import org.springframework.http.ContentDisposition;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.multipart.MultipartFile;
+import org.springframework.http.*;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
-import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 
-/**
- * 계약 문서 원본 파일을 사용자별로 서버 로컬 디스크에 저장한다.
- * 파일명은 서버가 만든 UUID와 실제 내용으로 판별한 확장자만 사용한다.
- */
+/** 원본은 요청 스트림으로만 받고, 확인한 마스킹 열람본만 DB에서 제공한다. */
 @RestController
 @RequestMapping("/api/my/contract-files")
 @RequiredArgsConstructor
 public class LocalContractFileController {
-
-    private static final long MAX_FILE_SIZE = 10L * 1024 * 1024;
-    private static final String FILE_ID_PATTERN = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(pdf|jpg|png)";
-
     private final LocalAuthService localAuthService;
-    private final DocumentFileService documentFileService;
-    private final ContractAnalysisService contractAnalysisService;
+    private final DocumentFileService files;
+    private final ContractAnalysisService analysis;
+    private final DocumentDraftService drafts;
 
-    @Value("${app.local-store.upload-path:./data/uploads}")
-    private String uploadPath;
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ProblemDetail> documentError(ResponseStatusException error) {
+        return ResponseEntity.status(error.getStatusCode()).cacheControl(CacheControl.noStore()).body(error.getBody());
+    }
+
+    public record UploadedFile(String fileId, String originalName, String contentType, long size,
+            DocumentProgress progress, Long reviewId, Long previousDocumentId, String reviewStatus,
+            OffsetDateTime createdAt, JsonNode fields, JsonNode verification, String revisionRequest) {}
+    public record StatusChange(String status, String revisionRequest) {}
+
+    private UploadedFile describe(DocumentReviewEntity row, JsonNode targets) {
+        var result = files.details(row);
+        return new UploadedFile(row.getStoredFileName(),row.getOriginalFileName(),row.getFileType(),row.getFileSize(),
+                files.progress(row,targets),row.getId(),row.getPreviousDocumentId(),row.getReviewStatus(),row.getCreatedAt(),
+                result.path("fields"),result.path("verification"),result.path("revisionRequest").stringValue(null));
+    }
 
     @GetMapping
-    public List<UploadedFile> list(@RequestHeader(value = "Authorization", required = false) String authorization) {
-        return documentFileService.listUploads(currentUserId(authorization)).stream()
-                .map(item -> new UploadedFile(item.getStoredFileName(), item.getOriginalFileName(),
-                        item.getFileType(), item.getFileSize()))
-                .toList();
+    public List<UploadedFile> list(@RequestHeader(value="Authorization",required=false) String authorization) {
+        String login = currentUserId(authorization);
+        var targets = files.targets(login);
+        return files.listUploads(login).stream().map(row -> describe(row,targets)).toList();
+    }
+
+    @GetMapping("/checklist")
+    public List<ChecklistPolicy> checklist(@RequestHeader(value="Authorization",required=false) String authorization) {
+        currentUserId(authorization);
+        return Arrays.stream(ChecklistItemType.values()).map(ChecklistPolicy::of).toList();
+    }
+
+    @PostMapping(value="/drafts", consumes=MediaType.APPLICATION_OCTET_STREAM_VALUE)
+    public ResponseEntity<DocumentDraftService.Draft> draft(
+            @RequestHeader(value="Authorization",required=false) String authorization,
+            @RequestParam(required=false) String itemId, @RequestParam(required=false) String id,
+            HttpServletRequest request) throws IOException {
+        String login = currentUserId(authorization);
+        if (request.getContentLengthLong() > DocumentDraftService.MAX_BYTES)
+            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(drafts.read(login,itemId,id,request.getInputStream()));
+    }
+
+    @DeleteMapping("/drafts/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void discard(@RequestHeader(value="Authorization",required=false) String authorization, @PathVariable String id) {
+        drafts.cancel(currentUserId(authorization),id);
+    }
+
+    @PostMapping(value="/confirm",consumes=MediaType.APPLICATION_JSON_VALUE)
+    public UploadedFile confirm(@RequestHeader(value="Authorization",required=false) String authorization,
+                                @RequestBody DocumentDraftService.Confirmation request) {
+        String login = currentUserId(authorization);
+        var row = drafts.confirm(login,request,draft -> files.archive(login,draft,request));
+        return describe(row,files.targets(login));
+    }
+
+    @PutMapping("/{fileId}/status")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void status(@RequestHeader(value="Authorization",required=false) String authorization,
+                       @PathVariable String fileId, @RequestBody StatusChange change) {
+        files.updateStatus(currentUserId(authorization),fileId,change.status(),change.revisionRequest());
+    }
+
+    @GetMapping("/{fileId}/analysis")
+    public JsonNode result(@RequestHeader(value="Authorization",required=false) String authorization,
+                           @PathVariable String fileId) {
+        return files.analysisResult(currentUserId(authorization),fileId);
     }
 
     @PostMapping("/{fileId}/analyze")
-    public JsonNode analyze(
-            @RequestHeader(value = "Authorization", required = false) String authorization,
-            @PathVariable String fileId
-    ) {
-        return contractAnalysisService.analyze(requireFile(currentUserId(authorization), fileId));
-    }
-
-    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public UploadedFile upload(
-            @RequestHeader(value = "Authorization", required = false) String authorization,
-            @RequestParam("file") MultipartFile file
-    ) {
-        String userId = currentUserId(authorization);
-        if (file.isEmpty() || file.getSize() > MAX_FILE_SIZE) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "10MB 이하의 파일만 올릴 수 있습니다.");
-        }
-
-        String extension = detectExtension(file);
-        String fileId = UUID.randomUUID() + "." + extension;
-        Path target = userDirectory(userId).resolve(fileId);
-        try (InputStream input = file.getInputStream()) {
-            Files.createDirectories(target.getParent());
-            Files.copy(input, target, StandardCopyOption.REPLACE_EXISTING);
-        } catch (IOException exception) {
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "파일을 저장하지 못했습니다.");
-        }
+    public JsonNode analyze(@RequestHeader(value="Authorization",required=false) String authorization,
+                            @PathVariable String fileId, @RequestParam(required=false) String itemId) {
+        String login = currentUserId(authorization);
+        if (!fileId.matches("[0-9a-f-]{36}[.]pdf") || ChecklistItemType.fromTarget(itemId).isEmpty())
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"파일과 항목을 확인하세요.");
+        var file = files.requireUpload(login,fileId);
+        var progress = files.progress(file,files.targets(login));
+        if (!itemId.equals(progress.itemId()) || !progress.canAnalyzeLease())
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"계약 단계에서 확인한 임대차계약서만 분석할 수 있습니다.");
+        var bytes = files.masked(login,fileId);
+        JsonNode result;
         try {
-            documentFileService.recordUpload(userId, fileId, originalName(file), mediaType(extension).toString(), file.getSize());
-        } catch (RuntimeException exception) {
-            try { Files.deleteIfExists(target); } catch (IOException ignored) { exception.addSuppressed(ignored); }
-            throw exception;
+            var revision = files.revisionContext(login,file);
+            result = revision == null ? analysis.analyze(bytes,progress) : analysis.analyze(bytes,progress,revision);
+        } catch (ResponseStatusException error) {
+            files.finishAnalysis(login,fileId,ReviewStatus.FAILED,null);
+            throw error;
         }
-        return new UploadedFile(fileId, originalName(file), mediaType(extension).toString(), file.getSize());
+        files.finishAnalysis(login,fileId,ReviewStatus.COMPLETED,result);
+        return result;
     }
 
     @GetMapping("/{fileId}")
-    public ResponseEntity<Resource> download(
-            @RequestHeader(value = "Authorization", required = false) String authorization,
-            @PathVariable String fileId
-    ) {
-        Path file = requireFile(currentUserId(authorization), fileId);
-        String extension = fileId.substring(fileId.lastIndexOf('.') + 1);
-        return ResponseEntity.ok()
-                .contentType(mediaType(extension))
-                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline().filename(fileId).build().toString())
-                .header("X-Content-Type-Options", "nosniff")
-                .body(new FileSystemResource(file));
+    public ResponseEntity<byte[]> download(@RequestHeader(value="Authorization",required=false) String authorization,
+            @PathVariable String fileId, @RequestParam(defaultValue="false") boolean download) {
+        var bytes = files.masked(currentUserId(authorization),fileId);
+        var disposition = download ? ContentDisposition.attachment() : ContentDisposition.inline();
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).cacheControl(CacheControl.noStore())
+                .header(HttpHeaders.CONTENT_DISPOSITION,disposition.filename("moaon-masked.pdf").build().toString())
+                .header("X-Content-Type-Options","nosniff").body(bytes);
     }
 
     @DeleteMapping("/{fileId}")
-    @Transactional
-    public ResponseEntity<Void> delete(
-            @RequestHeader(value = "Authorization", required = false) String authorization,
-            @PathVariable String fileId
-    ) {
-        Path file = requireFile(currentUserId(authorization), fileId);
-        documentFileService.removeRecord(currentUserId(authorization), fileId);
-        try {
-            Files.deleteIfExists(file);
-        } catch (IOException exception) {
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "파일을 삭제하지 못했습니다.");
-        }
-        return ResponseEntity.noContent().build();
-    }
-
-    private Path requireFile(String userId, String fileId) {
-        if (!fileId.matches(FILE_ID_PATTERN)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "잘못된 파일 ID입니다.");
-        }
-        Path file = userDirectory(userId).resolve(fileId);
-        if (!Files.isRegularFile(file)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "파일을 찾을 수 없습니다.");
-        }
-        return file;
-    }
-
-    private Path userDirectory(String userId) {
-        // 사용자 ID는 로그인 시 [a-z0-9_-]로 검증된 값이라 경로 구분자를 포함하지 않는다.
-        return Path.of(uploadPath).toAbsolutePath().normalize().resolve(userId);
-    }
-
-    private String detectExtension(MultipartFile file) {
-        byte[] head;
-        try (InputStream input = file.getInputStream()) {
-            head = input.readNBytes(8);
-        } catch (IOException exception) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "파일을 읽지 못했습니다.");
-        }
-        if (startsWith(head, 0x25, 0x50, 0x44, 0x46)) return "pdf";
-        if (startsWith(head, 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)) return "png";
-        if (startsWith(head, 0xFF, 0xD8, 0xFF)) return "jpg";
-        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "PDF, JPG, PNG 파일만 올릴 수 있습니다.");
-    }
-
-    private static boolean startsWith(byte[] head, int... signature) {
-        if (head.length < signature.length) return false;
-        for (int i = 0; i < signature.length; i++) {
-            if ((head[i] & 0xFF) != signature[i]) return false;
-        }
-        return true;
-    }
-
-    private static MediaType mediaType(String extension) {
-        return switch (extension) {
-            case "pdf" -> MediaType.APPLICATION_PDF;
-            case "png" -> MediaType.IMAGE_PNG;
-            default -> MediaType.IMAGE_JPEG;
-        };
-    }
-
-    private static String originalName(MultipartFile file) {
-        String name = file.getOriginalFilename();
-        if (name == null || name.isBlank()) return "계약서";
-        String baseName = Arrays.stream(name.split("[\\\\/]")).reduce((first, second) -> second).orElse(name);
-        return baseName.length() > 120 ? baseName.substring(0, 120) : baseName;
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@RequestHeader(value="Authorization",required=false) String authorization, @PathVariable String fileId) {
+        files.removeRecord(currentUserId(authorization),fileId);
     }
 
     private String currentUserId(String authorization) {
@@ -184,8 +139,5 @@ public class LocalContractFileController {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "로그인 토큰이 필요합니다.");
         }
         return localAuthService.requireUser(authorization.substring(7)).userId();
-    }
-
-    public record UploadedFile(String fileId, String originalName, String contentType, long size) {
     }
 }

@@ -323,6 +323,9 @@ class Orchestrator:
             missing.append("document_id")
         if agent == Agent.DOCUMENT and document is not None:
             state.pending_document_id = document.id
+            if not document.can_analyze():
+                # OCR-only requests need neither property details nor a cached AI result.
+                missing = [field for field in missing if field != "selected_property"]
         if missing:
             state.pending_intent = intent
             missing = list(dict.fromkeys(missing))
@@ -330,7 +333,7 @@ class Orchestrator:
         minimal = Conditions.model_validate({key: getattr(state.conditions, key) for key in DEPENDENCIES[agent]})
         call = AgentCall(request_id=turn.request_id, conversation_id=state.id, condition_version=state.condition_version,
                          agent=agent, intent=intent, conditions=minimal,
-                         property=selected if agent in (Agent.POLICY, Agent.DOCUMENT) else None,
+                         property=selected if agent == Agent.POLICY or (agent == Agent.DOCUMENT and document.can_analyze()) else None,
                          properties=properties if agent == Agent.COMPARE else [], document=document if agent == Agent.DOCUMENT else None)
         key = agent.value
         inputs = call.model_dump(mode="json", exclude={"request_id", "conversation_id", "condition_version"})
@@ -338,7 +341,8 @@ class Orchestrator:
         inputs["adapter_versions"] = versions
         cache_key = fingerprint(inputs)
         cached = state.result_cache.get(key)
-        if not state.pending_refresh and cached and cached.fingerprint == cache_key and time.time()-cached.created_at < 300:
+        if (not state.pending_refresh and cached and cached.fingerprint == cache_key
+                and (agent != Agent.DOCUMENT or document.can_analyze()) and time.time()-cached.created_at < 300):
             self._clear_task(state)
             return self._reply(state, turn, intent, "ok", "같은 입력으로 확인한 결과를 다시 보여드릴게요.", data=cached.data)
         if agent == Agent.DOCUMENT:
@@ -348,6 +352,10 @@ class Orchestrator:
             if ocr_reply.status != "ok":
                 self._finish_agent_reply(state, ocr_reply)
                 return self._reply(state, turn, intent, "needs_input" if ocr_reply.status == "needs_input" else "empty", "서류 인식 결과가 준비되지 않았어요.", missing_fields=ocr_reply.missing_fields)
+            if not document.can_analyze():
+                self._clear_task(state)
+                return self._reply(state, turn, intent, "ok", "문자 인식만 완료했어요. 서류함에서 연결 항목과 분류를 확인해 주세요.",
+                                   data={"pages": ocr_reply.data["pages"]})
             call.ocr_artifact_id = ocr_reply.data["artifact_id"]
         reply = await self.agents.execute(call)
         self._finish_agent_reply(state, reply)

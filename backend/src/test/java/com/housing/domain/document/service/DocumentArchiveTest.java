@@ -1,0 +1,140 @@
+package com.housing.domain.document.service;
+
+import com.housing.domain.document.service.DocumentDraftService.*;
+import com.housing.domain.document.enums.*;
+import com.housing.domain.user.entity.UserEntity;
+import com.housing.domain.user.repository.UserRepository;
+import com.housing.global.auth.LocalAuthService;
+import java.util.*;
+import java.nio.file.*;
+import java.io.ByteArrayInputStream;
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.context.WebApplicationContext;
+import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+@SpringBootTest
+@Transactional
+class DocumentArchiveTest {
+    @Autowired UserRepository users;
+    @Autowired PasswordEncoder encoder;
+    @Autowired DocumentFileService files;
+    @Autowired ObjectMapper mapper;
+    @Autowired WebApplicationContext context;
+    @Autowired LocalAuthService auth;
+    private static final byte[] MASKED = "%PDF-1.7 masked test".getBytes();
+
+    String user() {
+        String id = "test-"+UUID.randomUUID().toString().substring(0,12);
+        users.saveAndFlush(UserEntity.builder().loginId(id).email(id+"@example.invalid")
+                .password(encoder.encode("test-only")).nickname("Test").build());
+        return id;
+    }
+
+    @Test
+    void storesConfirmedCopyAndKeepsHistoryIsolated() {
+        String owner = user(), stranger = user();
+        var type = DocumentDraftService.classify("주택임대차표준계약서\n보증금\n차임");
+        var draft = new Draft("draft",2,"2",type,Map.of("monthlyRentWon","50000"),MASKED);
+        var confirm = new Confirmation("draft",2,true,Map.of("monthlyRentWon","500000"),null);
+        var first = files.archive(owner,draft,confirm);
+        var id = first.getStoredFileName();
+        assertEquals("monthlyRentWon",files.details(first).at("/verification/correctedFields/0").asString());
+        assertEquals(500000L,files.details(first).at("/fields/monthlyRentWon").asLong());
+        assertArrayEquals(MASKED,files.masked(owner,id));
+        assertThrows(ResponseStatusException.class,()->files.masked(stranger,id));
+        assertTrue(files.progress(first,files.targets(owner)).canAnalyzeLease());
+        files.finishAnalysis(owner,id,ReviewStatus.COMPLETED,mapper.createObjectNode().put("deposit","100"));
+        assertEquals("100",files.analysisResult(owner,id).get("deposit").asString());
+        files.updateStatus(owner,id,"REVISION_REQUESTED","수리비 부담 범위를 명확히 해 주세요.");
+        var revision = new Confirmation("draft",2,true,confirm.fields(),id);
+        assertThrows(ResponseStatusException.class,()->files.archive(stranger,draft,revision));
+        var revised = files.archive(owner,draft,revision);
+        assertEquals(first.getId(),revised.getPreviousDocumentId());
+        assertEquals("수리비 부담 범위를 명확히 해 주세요.",files.revisionContext(owner,revised).get("requestedChange").asString());
+        assertEquals("REVISED",revised.getReviewStatus());
+        assertThrows(ResponseStatusException.class,()->files.removeRecord(owner,id));
+        assertEquals(2,files.listUploads(owner).size());
+        assertArrayEquals(MASKED,files.masked(owner,id));
+    }
+
+    @Test
+    void revisionNeedsAnExactQuoteFromTheCorrectedContract() {
+        var data = mapper.createObjectNode();
+        data.putObject("after").put("specialClauses","수리 비용은 임대인이 부담한다.");
+        var result = mapper.createObjectNode().put("revision","반영 추정").put("revisionEvidence","임대인이 부담한다.");
+        ContractAnalysisService.verifyRevision(result,data);
+        assertEquals("반영 추정",result.path("revision").asString());
+        result.put("revisionEvidence","임차인이 부담한다.");
+        ContractAnalysisService.verifyRevision(result,data);
+        assertEquals("확인 필요",result.path("revision").asString());
+        assertFalse(result.has("revisionEvidence"));
+    }
+
+    @Test
+    void validatesCorrectionsAndBindsRetriesToTheOwnerAndFile() throws Exception {
+        for (String raw : List.of("010-1234-1234","주민번호 000000-0000000","이메일 aa@example.invalid","계좌번호 123-456"))
+            assertThrows(ResponseStatusException.class,()->DocumentDraftService.checked("specialClauses",raw));
+        var service = new DocumentDraftService(mapper,"unused") {
+            @Override JsonNode recognize(byte[] bytes, int retry) {
+                return mapper.createObjectNode().put("pdf",Base64.getEncoder().encodeToString(MASKED))
+                        .put("text","주택임대차표준계약서 보증금 차임");
+            }
+        };
+        try {
+            var id = service.read("alice","2",null,new ByteArrayInputStream(MASKED)).id();
+            assertThrows(ResponseStatusException.class,()->service.read("bob","2",id,new ByteArrayInputStream(MASKED)));
+            assertThrows(ResponseStatusException.class,()->service.read("alice","2",id,new ByteArrayInputStream(new byte[]{1})));
+            for (int i=1;i<=3;i++) assertEquals(i,service.read("alice","2",id,new ByteArrayInputStream(MASKED)).retryCount());
+            assertEquals(429,assertThrows(ResponseStatusException.class,()->service.read("alice","2",id,new ByteArrayInputStream(MASKED))).getStatusCode().value());
+            assertThrows(ResponseStatusException.class,()->service.confirm("alice",new Confirmation(id,0,true,Map.of(),null),Draft::id));
+            service.cancel("alice",id);
+            assertThrows(ResponseStatusException.class,()->service.confirm("alice",new Confirmation(id,3,true,Map.of(),null),Draft::id));
+        } finally { service.shutdown(); }
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named="MOAON_SYNTHETIC_LEASE_0008",matches=".+")
+    void localRecognitionThroughHttp() throws Exception {
+        var mvc = MockMvcBuilders.webAppContextSetup(context).build();
+        String owner = user(), base="/api/my/contract-files";
+        String token = "Bearer "+auth.login(owner,"test-only").token();
+        byte[] source = Files.readAllBytes(Path.of(System.getenv("MOAON_SYNTHETIC_LEASE_0008")));
+        var read = mvc.perform(post(base+"/drafts?itemId=2").header("Authorization",token)
+                .contentType(MediaType.APPLICATION_OCTET_STREAM).content(source)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.fields.monthlyRentWon").value("550000")).andReturn();
+        assertTrue(files.listUploads(owner).isEmpty());
+        var draft = mapper.readTree(read.getResponse().getContentAsByteArray());
+        var fields = draft.path("fields");
+        assertEquals("45000000",fields.path("depositWon").asString());
+        assertEquals("100000",fields.path("maintenanceFeeWon").asString());
+        assertEquals("2027-08-08",fields.path("startDate").asString());
+        assertEquals("2028-08-07",fields.path("endDate").asString());
+        String clauses = fields.path("specialClauses").asString();
+        assertEquals(5,clauses.lines().count());
+        assertTrue(clauses.contains("주차비는 월 60,000원"));
+        assertFalse(clauses.contains("차임을 연체"));
+        var request = mapper.createObjectNode().put("id",draft.get("id").asString()).put("retryCount",0).put("confirmed",true);
+        request.set("fields",draft.get("fields"));
+        var stored = mvc.perform(post(base+"/confirm").header("Authorization",token)
+                .contentType(MediaType.APPLICATION_JSON).content(request.toString())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.progress.documentTypeCode").value("LEASE_CONTRACT")).andReturn();
+        String fileId = mapper.readTree(stored.getResponse().getContentAsByteArray()).get("fileId").asString();
+        String again = "Bearer "+auth.login(owner,"test-only").token();
+        byte[] data = mvc.perform(get(base+"/"+fileId+"?download=true").header("Authorization",again))
+                .andExpect(status().isOk()).andExpect(content().contentType(MediaType.APPLICATION_PDF))
+                .andReturn().getResponse().getContentAsByteArray();
+        assertFalse(Arrays.equals(data,source));
+        assertArrayEquals(Base64.getDecoder().decode(draft.get("pdf").asString()),data);
+    }
+}

@@ -6,5 +6,7 @@ public enum ReviewStatus {
     PROCESSING,
     COMPLETED,
     FAILED,
+    REVISION_REQUESTED,
+    REVISED,
     NEEDS_REVIEW
 }

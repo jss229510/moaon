@@ -44,14 +44,8 @@ export function useContracts() {
     load();
   }, [load]);
 
-  const addContract = async (values, file) => {
-    let fileInfo = {};
-    if (file) {
-      const body = new FormData();
-      body.append("file", file);
-      const uploaded = await apiRequest("/api/my/contract-files", { method: "POST", body });
-      fileInfo = { fileId: uploaded.fileId, fileSize: uploaded.size, contentType: uploaded.contentType };
-    }
+  // 실파일은 공통 검토 모달을 거쳐 서류함에만 저장한다.
+  const addContract = async (values) => {
     const item = {
       id: makeId(),
       status: "분석 전",
@@ -59,7 +53,6 @@ export function useContracts() {
       disposalDue: "D-30",
       summary: "분석을 시작할 준비가 됐어요.",
       ...values,
-      ...fileInfo,
     };
     saveContracts([item, ...contractsRef.current]);
   };

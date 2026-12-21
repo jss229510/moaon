@@ -39,6 +39,28 @@ class StateApiIntegrationTest {
     void setUp() { mvc = MockMvcBuilders.webAppContextSetup(context).build(); }
 
     @Test
+    void servesDocumentPoliciesAndUsesOnlyServerClassification() throws Exception {
+        String login = "test-" + UUID.randomUUID().toString().substring(0, 12);
+        users.saveAndFlush(UserEntity.builder().loginId(login).email(login + "@example.invalid")
+                .password(passwords.encode("secret")).nickname("Test").build());
+        String token = "Bearer " + auth.login(login, "secret").token();
+        var files = context.getBean(com.housing.domain.document.service.DocumentFileService.class);
+        files.recordUpload(login, "a.pdf", "임대차계약서.pdf", "application/pdf", 10);
+        mvc.perform(get("/api/my/contract-files/checklist").header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(20))
+                .andExpect(jsonPath("$[3].targets.nationalTax[0]").value("NATIONAL_TAX_CERTIFICATE"));
+        mvc.perform(put("/api/my/state/documents").header("Authorization", token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"_fileTypes":{"a.pdf":2},"_verifiedFiles":{"a.pdf":2},"detailedAnalysisAllowed":true}
+                    """)).andExpect(status().isOk());
+        mvc.perform(get("/api/my/contract-files").header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].progress.stage").value("CONTRACT"))
+                .andExpect(jsonPath("$[0].progress.ocrStatus").value("PENDING"))
+                .andExpect(jsonPath("$[0].progress.detailedAnalysisAllowed").value(false));
+    }
+
+    @Test
     void writesAndReadsComparisonAndJourneyThroughApi() throws Exception {
         String loginId = "test-" + UUID.randomUUID().toString().substring(0, 12);
         Long userId = users.saveAndFlush(UserEntity.builder().loginId(loginId)

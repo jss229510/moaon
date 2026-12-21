@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.housing.domain.document.dto.DocumentClassificationDto;
 import com.housing.domain.document.enums.DocumentType;
+import com.housing.domain.document.enums.ChecklistItemType;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -30,7 +31,7 @@ class DocumentClassificationServiceTest {
         assertEquals("부동산 월세 계약서", result.documentName());
         assertEquals(List.of("임대인 및 임차인 정보", "보증금 및 차임 항목", "임대차 기간"),
                 result.classificationEvidence());
-        assertTrue(result.requiresDetailedAnalysis());
+        assertTrue(result.requiresDetailedAnalysis(ChecklistItemType.LEASE_AGREEMENT));
         assertFalse(result.needsReview());
         assertNull(result.reviewReason());
 
@@ -53,7 +54,7 @@ class DocumentClassificationServiceTest {
         var result = service.classify(input);
         assertEquals(type, result.documentTypeCode());
         assertFalse(result.needsReview());
-        assertFalse(result.requiresDetailedAnalysis());
+        assertFalse(result.requiresDetailedAnalysis(ChecklistItemType.LEASE_AGREEMENT));
     }
 
     @ParameterizedTest
@@ -101,7 +102,7 @@ class DocumentClassificationServiceTest {
         labels.add(" 보증금 ");
         assertNeedsReview(service.classify(input));
         labels.add("임대차 기간");
-        assertTrue(service.classify(input).requiresDetailedAnalysis());
+        assertTrue(service.classify(input).requiresDetailedAnalysis(ChecklistItemType.LEASE_AGREEMENT));
     }
 
     @Test
@@ -126,7 +127,7 @@ class DocumentClassificationServiceTest {
     private static void assertNeedsReview(DocumentClassificationDto result) {
         assertEquals(DocumentType.UNKNOWN, result.documentTypeCode());
         assertTrue(result.needsReview());
-        assertFalse(result.requiresDetailedAnalysis());
+        assertFalse(result.requiresDetailedAnalysis(ChecklistItemType.LEASE_AGREEMENT));
         assertFalse(result.reviewReason().isBlank());
         assertTrue(result.classificationEvidence().isEmpty());
     }

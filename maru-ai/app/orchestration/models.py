@@ -82,6 +82,13 @@ class Document(Schema):
     id: Text
     content_type: Literal["application/pdf", "image/png", "image/jpeg"]
     size: Annotated[int, Field(strict=True, gt=0, le=10 * 1024 * 1024)]
+    checklist_stage: Literal["PRE_CONTRACT", "CONTRACT", "POST_CONTRACT", "CUSTOM_POLICY"] | None = None
+    item_id: Text | None = None
+    detailed_analysis_allowed: bool = Field(default=False, strict=True)
+
+    def can_analyze(self) -> bool:
+        return bool(self.item_id and self.detailed_analysis_allowed
+                    and self.checklist_stage in ("PRE_CONTRACT", "CONTRACT"))
 
 
 class Context(Schema):

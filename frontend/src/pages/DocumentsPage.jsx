@@ -5,10 +5,12 @@ import PageHeader from "../components/PageHeader";
 import DocumentFileIcon from "../components/DocumentFileIcon";
 import { loadUserState, saveUserState } from "../utils/userStateSync";
 import "./DocumentsPage.css";
+import DocumentReviewModal from "../features/contracts/DocumentReviewModal";
+import { ArchiveTools } from "../features/contracts/ArchiveTools";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const ACCEPT = ".pdf,.png,.jpg,.jpeg";
-import { applySharing, changePreparation, restoreChecks, sharingCandidate, summarizeStages } from "./documentStages";
+import { applySharing, changePreparation, restoreChecks, reviewForFile, sharingCandidate, summarizeStages } from "./documentStages";
 
 function ShareDialog({ request, busy, onApply, onDismiss }) {
   const ref = useRef(null);
@@ -30,7 +32,7 @@ function ShareDialog({ request, busy, onApply, onDismiss }) {
             onChange={event => setConfirmed(event.target.checked)} />
           <strong>{target.step} › {target.name}</strong>
         </label>
-        <p>두 항목 모두 같은 임대인의 신분을 확인하는 경우에만 선택하세요.</p>
+        <p>{target.id === "fixedDate" ? "계약서만 연결합니다. 확정일자 부여 내역을 확인한 뒤 직접 체크하세요." : "두 항목 모두 같은 임대인의 신분을 확인하는 경우에만 선택하세요."}</p>
         <p>{fileIds.length ? `파일 ${fileIds.length}개를 함께 연결합니다. 파일을 삭제하면 두 항목에서 모두 사라집니다.`
           : "체크 상태만 적용합니다. 이후 각 항목은 따로 해제할 수 있어요."}</p>
         {request.error && <p role="alert">{request.error}</p>}
@@ -70,7 +72,7 @@ function TaxChecklist({ item, busy, onCheck }) {
             <input type="checkbox" checked={part.checked} disabled={busy}
               onChange={event => onCheck(part.id, event.target.checked)} />
             {part.name}
-            {part.count > 0 && <small>파일 {part.count}개</small>}
+            {part.count > 0 && <small>파일 {part.count}개 {part.mismatch ? "· 분류 불일치" : part.classified ? "· 분류됨" : ""}</small>}
           </label>
         ))}
         {partial && <p role="status">{parts.find(part => !part.checked).name}가 더 필요해요.</p>}
@@ -92,7 +94,7 @@ function StageChecklist({ group, busy, onCheck }) {
         aria-valuenow={completed} aria-valuemin={0} aria-valuemax={items.length}>
         <div key={title} style={{ transform: `scaleX(${completed / items.length})` }} />
       </div>
-      <p>준비한 서류는 직접 체크하세요. 항목에 파일을 올리면 자동으로 체크돼요.</p>
+      <p>준비 여부와 서류 분류는 별개예요. 확정일자는 부여 내역을 확인한 뒤 직접 체크하세요.</p>
       <ul className="doc-check-items">
         {items.map(item => {
           const { id, name, count, checked, classified, mismatch } = item;
@@ -108,23 +110,13 @@ function StageChecklist({ group, busy, onCheck }) {
               </span>
             </label>
             {mismatch ? <em className="pending">분류 불일치</em>
-              : classified && <em className="done">AI 분류됨</em>}
+              : classified && <em className="done">분류됨</em>}
           </li>
           );
         })}
       </ul>
     </section>
   );
-}
-
-function verifiedDocumentIndex(documentType) {
-  const type = typeof documentType === "string" ? documentType.replace(/\s/g, "") : "";
-  if (/^(임대차계약서|주택임대차계약서)$/.test(type)) return 2;
-  if (/^(주민등록등본|주민등록표등본)$/.test(type)) return 1;
-  if (/^(신분확인서류|주민등록증|운전면허증|여권)$/.test(type)) return 0;
-  if (/^(소득증빙서류|소득금액증명원|원천징수영수증)$/.test(type)) return 3;
-  if (/^(통장사본|계좌사본)$/.test(type)) return 4;
-  return null;
 }
 
 function fileIsValid(file) {
@@ -142,7 +134,10 @@ function AnalysisContent({ analysis, overview, onPreview }) {
   const found = fields.filter(([, value]) => value).length;
   const warnings = Array.isArray(analysis.warnings) ? analysis.warnings : [];
   return <>
-    <p className="doc-disclaimer">AI가 원본에서 읽은 내용입니다. 실제 계약 조건은 원본과 직접 대조해 주세요.</p>
+    <p className="doc-disclaimer">AI가 마스킹 열람본에서 읽은 내용입니다. 실제 계약 조건은 원본과 직접 대조해 주세요.</p>
+    {analysis.revision && <section className="doc-analysis-box"><h3>수정 요청 검토 · {analysis.revision}</h3>
+      <p>{analysis.revisionEvidence || "수정본에서 근거를 찾지 못했어요. 직접 확인해 주세요."}</p>
+    </section>}
     <div className="doc-analysis-fields">{fields.map(([label, value]) => <div key={label}><span>{label}</span><b>{value || "문서에서 확인되지 않음"}</b></div>)}</div>
     <div className="doc-analysis-columns">
       <section className="doc-analysis-box"><h3>계약 주요 항목</h3><div className="doc-donut" style={{ "--complete": `${found / fields.length * 100}%` }}><strong>{found}/{fields.length}</strong><small>확인된 항목</small></div><p>계약서에서 읽힌 금액과 기간만 표시합니다. 검토 점수는 산정하지 않습니다.</p></section>
@@ -153,15 +148,16 @@ function AnalysisContent({ analysis, overview, onPreview }) {
         ))}</ul>
       </section>
     </div>
-    <section className="doc-analysis-box"><h3>확인할 내용 {warnings.length}건</h3>{warnings.length ? <ul className="doc-warnings">{warnings.map((warning, index) => <li key={`${warning.message}-${index}`}><span>{warning.message}</span><small>원문: {warning.evidence}</small><button type="button" onClick={onPreview}>원본 보기</button></li>)}</ul> : <p>AI가 근거 문구와 함께 표시한 확인 사항이 없습니다. 중요한 조항은 원본에서 직접 확인해 주세요.</p>}</section>
+    <section className="doc-analysis-box"><h3>확인할 내용 {warnings.length}건</h3>{warnings.length ? <ul className="doc-warnings">{warnings.map((warning, index) => <li key={`${warning.message}-${index}`}><span>{warning.message}</span><small>원문: {warning.evidence}</small><button type="button" onClick={onPreview}>열람본 보기</button></li>)}</ul> : <p>AI가 근거 문구와 함께 표시한 확인 사항이 없습니다. 중요한 조항은 원본에서 직접 확인해 주세요.</p>}</section>
     <p className="doc-disclaimer">AI 분석은 참고용이며 법률 자문이 아니에요.</p>
   </>;
 }
 
 function DocumentsPage({ onNotify, embedded = false, children }) {
   const [activeStage, setActiveStage] = useState(0);
+  const [queue, setQueue] = useState([]);
   const [files, setFiles] = useState([]);
-  const [verifiedFiles, setVerifiedFiles] = useState({});
+  const [policies, setPolicies] = useState([]);
   const [fileTypes, setFileTypes] = useState({});
   const [checks, setChecks] = useState({});
   const [sharing, setSharing] = useState(null);
@@ -185,15 +181,16 @@ function DocumentsPage({ onNotify, embedded = false, children }) {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([apiRequest("/api/my/contract-files"), loadUserState("documents")])
-      .then(([storedFiles, saved]) => {
+    Promise.all([apiRequest("/api/my/contract-files"), loadUserState("documents"), apiRequest("/api/my/contract-files/checklist")])
+      .then(([storedFiles, saved, rules]) => {
         if (cancelled) return;
         setFiles(Array.isArray(storedFiles) ? storedFiles : []);
         const fileIds = new Set(Array.isArray(storedFiles) ? storedFiles.map((file) => String(file.fileId)) : []);
-        setVerifiedFiles(saved?._verifiedFiles && typeof saved._verifiedFiles === "object"
-          ? Object.fromEntries(Object.entries(saved._verifiedFiles).filter(([id, index]) => fileIds.has(id) && Number.isInteger(index) && index >= 0 && index <= 4))
-          : {});
-        setFileTypes(saved?._fileTypes && typeof saved._fileTypes === "object" ? saved._fileTypes : {});
+        setPolicies(rules);
+        // 예전 숫자 분류는 사용 목적만 복원한다. 판독 완료 여부는 서버에서 받는다.
+        const legacy = Object.fromEntries(Object.entries(saved?._verifiedFiles ?? {})
+          .filter(([id, index]) => fileIds.has(id) && Number.isInteger(index) && index >= 0 && index <= 4));
+        setFileTypes({ ...legacy, ...saved?._fileTypes });
         setChecks(restoreChecks(saved?._checks));
       })
       .catch(() => { if (!cancelled) setError("서류 목록을 불러오지 못했어요. 로그인 상태와 서버 연결을 확인해 주세요."); })
@@ -202,11 +199,13 @@ function DocumentsPage({ onNotify, embedded = false, children }) {
   }, []);
 
   const saveDocuments = (changes) => saveUserState("documents", {
-    _verifiedFiles: verifiedFiles, _fileTypes: fileTypes, _checks: checks, ...changes,
+    _fileTypes: fileTypes, _checks: checks, ...changes,
   });
 
   const offerSharing = (id, fileIds = []) => {
-    const candidate = sharingCandidate(overview.groups, id);
+    const policy = policies.find(rule => rule.itemId === String(id));
+    const candidate = sharingCandidate(overview.groups, id, fileIds);
+    if (!policy?.shareTargets.includes(String(candidate?.target.id))) return;
     if (candidate) setSharing({ ...candidate, fileIds });
   };
 
@@ -246,39 +245,59 @@ function DocumentsPage({ onNotify, embedded = false, children }) {
     inputRef.current?.click();
   };
 
-  const uploadFiles = async (chosen) => {
-    if (!chosen.length || busy || loading) { targetIndexRef.current = null; return; }
+  const uploadFiles = (chosen) => {
     const target = targetIndexRef.current ?? uploadItems.find(item => String(item.id) === uploadTarget)?.id;
-    const rejected = chosen.map((file) => ({ name: file.name, reason: fileIsValid(file) })).find((item) => item.reason);
-    if (rejected) { setError(`${rejected.name}: ${rejected.reason}`); targetIndexRef.current = null; return; }
+    targetIndexRef.current = null;
+    if (!chosen.length || busy || loading || queue.length) return;
+    const rejected = chosen.find(fileIsValid);
+    if (rejected) { setError(fileIsValid(rejected)); return; }
     setError("");
-    setBusy(true);
-    try {
-      const nextFileTypes = { ...fileTypes };
-      const uploadedIds = [];
-      for (const file of chosen) {
-        const body = new FormData();
-        body.append("file", file);
-        const uploaded = await apiRequest("/api/my/contract-files", { method: "POST", body });
-        uploadedIds.push(uploaded.fileId);
-        setFiles((current) => [uploaded, ...current]);
-        if (target != null) nextFileTypes[uploaded.fileId] = target;
-      }
-      if (target != null) {
-        const nextChecks = { ...checks };
-        if (nextChecks[target] === false) delete nextChecks[target];
-        await saveDocuments({ _fileTypes: nextFileTypes, _checks: nextChecks });
+    setQueue(chosen.map(file => ({ file, target, key: crypto.randomUUID() })));
+  };
+
+  const refresh = async () => {
+    const [stored, saved] = await Promise.all([apiRequest("/api/my/contract-files"),loadUserState("documents")]);
+    setFiles(stored);
+    setFileTypes(saved?._fileTypes ?? {});
+    setChecks(restoreChecks(saved?._checks));
+  };
+
+  const onSaved = async stored => {
+    const target = queue[0].target ?? (stored.progress.itemId === "2" ? 2 : undefined);
+    setQueue(list => list.slice(1));
+    setFiles(list => [stored,...list]);
+    if (target != null) {
+      const next = { ...fileTypes, [stored.fileId]: target };
+      const nextChecks = { ...checks };
+      setFileTypes(next);
+      if (nextChecks[target] === false && target !== "fixedDate") {
+        delete nextChecks[target];
         setChecks(nextChecks);
-        setFileTypes(nextFileTypes);
-        offerSharing(target, uploadedIds);
+        try { await saveDocuments({ _fileTypes:next, _checks:nextChecks }); }
+        catch { setError("서류는 저장했지만 준비 체크를 갱신하지 못했어요."); }
       }
-      onNotify?.(target != null ? "선택한 항목에 파일을 등록했어요." : "파일을 저장했어요. 분석에서 지원하는 서류는 자동으로 연결돼요.");
-    } catch (failure) {
-      setError(failure.message || "파일을 저장하지 못했어요.");
-    } finally {
-      setBusy(false);
-      targetIndexRef.current = null;
+      if (queue.length === 1) offerSharing(target,[stored.fileId]);
     }
+    onNotify?.("확인한 마스킹본을 저장했어요.");
+  };
+
+  const linkFile = async (file, value) => {
+    const target = allItems.find(item => String(item.id) === value)?.id;
+    const next = { ...fileTypes };
+    if (target == null) delete next[file.fileId];
+    else next[file.fileId] = target;
+    setBusy(true);
+    setError("");
+    try {
+      await saveDocuments({ _fileTypes: next });
+      setFileTypes(next);
+      if (analysisFile?.fileId === file.fileId) { setAnalysis(null); setAnalysisFile(null); }
+      const stored = await apiRequest("/api/my/contract-files");
+      setFiles(stored);
+      if (target != null) offerSharing(target, [file.fileId]);
+    } catch (failure) {
+      setError(failure.message || "서류 연결 상태를 다시 확인해 주세요.");
+    } finally { setBusy(false); }
   };
 
   const openPreview = async (file) => {
@@ -312,6 +331,7 @@ function DocumentsPage({ onNotify, embedded = false, children }) {
   };
 
   const deleteFile = async (file) => {
+    if (!window.confirm("저장한 마스킹본과 검토 기록을 삭제할까요?")) return;
     setBusy(true);
     setError("");
     try {
@@ -320,38 +340,38 @@ function DocumentsPage({ onNotify, embedded = false, children }) {
       previewRequest.current += 1;
       setPreviewLoading(false);
       if (preview?.file.fileId === file.fileId) setPreview(null);
-      const nextVerifiedFiles = { ...verifiedFiles };
-      delete nextVerifiedFiles[file.fileId];
-      setVerifiedFiles(nextVerifiedFiles);
       const nextFileTypes = { ...fileTypes };
       delete nextFileTypes[file.fileId];
       setFileTypes(nextFileTypes);
-      await saveDocuments({ _verifiedFiles: nextVerifiedFiles, _fileTypes: nextFileTypes });
+
       if (analysisFile?.fileId === file.fileId) { dialogRef.current?.close(); setAnalysis(null); setAnalysisFile(null); }
       onNotify?.("파일을 삭제했어요.");
-    } catch { setError("파일을 삭제하지 못했어요."); }
+    } catch (e) { setError(e.message || "파일을 삭제하지 못했어요."); }
     finally { setBusy(false); }
   };
 
-  const analyze = async (file) => {
+  const analyze = async (file, saved = false) => {
+    const prompt = file.previousDocumentId
+      ? "수정본의 마스킹 PDF, 두 계약의 확정된 추출값과 수정 요청 메모를 OpenAI에 전송해 비교할까요?"
+      : "마스킹 열람본을 OpenAI에 전송해 요약할까요?";
+    if (activeStage !== 1 || !reviews[file.fileId].canAnalyze || (!saved && !window.confirm(prompt))) return;
     setBusy(true);
     setError("");
+    const status = analysisStatus => setFiles(current => current.map(item => item.fileId === file.fileId
+      ? { ...item, progress: { ...item.progress, analysisStatus } } : item));
+    if (!saved) status("PROCESSING");
     try {
-      const result = await apiRequest(`/api/my/contract-files/${encodeURIComponent(file.fileId)}/analyze`, { method: "POST" });
-      const verifiedIndex = verifiedDocumentIndex(result.documentType);
-      const nextVerifiedFiles = { ...verifiedFiles };
-      if (verifiedIndex !== null) nextVerifiedFiles[file.fileId] = verifiedIndex;
-      else delete nextVerifiedFiles[file.fileId];
-      await saveDocuments({ _verifiedFiles: nextVerifiedFiles });
-      setVerifiedFiles(nextVerifiedFiles);
+      const itemId = fileTypes[file.fileId];
+      const result = saved ? await apiRequest(`/api/my/contract-files/${encodeURIComponent(file.fileId)}/analysis`) : await apiRequest(`/api/my/contract-files/${encodeURIComponent(file.fileId)}/analyze?itemId=${encodeURIComponent(itemId)}`, { method: "POST" });
+      if (!saved) { status("COMPLETED"); await refresh(); }
       setAnalysis(result);
       setAnalysisFile(file);
       if (embedded) openPreview(file);
       else dialogRef.current?.showModal();
-      if (fileTypes[file.fileId] == null && verifiedFiles[file.fileId] !== verifiedIndex
-        && checks[verifiedIndex] !== false) offerSharing(verifiedIndex, [file.fileId]);
-    } catch (failure) { setError(failure.message || "계약서를 분석하지 못했어요."); }
-    finally { setBusy(false); }
+    } catch (failure) {
+      if (!saved) status("FAILED");
+      setError(failure.message || "계약서를 분석하지 못했어요.");
+    } finally { setBusy(false); }
   };
 
   const downloadResult = () => {
@@ -364,8 +384,14 @@ function DocumentsPage({ onNotify, embedded = false, children }) {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
+  const reviews = Object.fromEntries(files.map(file =>
+    [file.fileId, reviewForFile(file, fileTypes[file.fileId], policies)]));
+  const verifiedFiles = Object.fromEntries(files.map(({ fileId }) => [fileId, reviews[fileId].verified]));
   const overview = summarizeStages(files, fileTypes, verifiedFiles, checks);
+  const allItems = overview.groups.flatMap(group => group.items.flatMap(item => item.parts ?? [item])
+    .map(item => ({ ...item, step: group.step })));
   const uploadItems = overview.groups[activeStage].items.flatMap(item => item.parts ?? [item]);
+  const uploadPolicy = policies.find(policy => Object.hasOwn(policy.targets, uploadTarget));
   const warnings = Array.isArray(analysis?.warnings) ? analysis.warnings : [];
 
   const stageNavigation = (
@@ -378,7 +404,7 @@ function DocumentsPage({ onNotify, embedded = false, children }) {
       <nav className="doc-steps" aria-label="계약 단계별 서류">
         {overview.groups.map(({ step, completed, items }, index) => (
           <button key={step} type="button" aria-current={activeStage === index ? "step" : undefined}
-            onClick={() => { setActiveStage(index); setUploadTarget(""); }}>
+            onClick={() => { setActiveStage(index); setUploadTarget(""); setAnalysis(null); setAnalysisFile(null); }}>
             <i aria-hidden="true">{completed === items.length ? "✓" : index + 1}</i>
             {step}
             <small>{loading ? "…" : `${completed} / ${items.length}`}</small>
@@ -393,31 +419,87 @@ function DocumentsPage({ onNotify, embedded = false, children }) {
 
   return <section className={`doc-page${embedded ? " is-embedded" : ""}`}>
     {embedded ? stageNavigation : (
-      <PageHeader title="서류 검토" description="계약서와 신청 서류를 올려 AI 분석 결과와 준비 상태를 확인할 수 있어요.">
+      <PageHeader title="서류 검토" description="단계별로 서류를 연결하고 준비 상태와 분류 결과를 확인하세요.">
         {stageNavigation}
       </PageHeader>
     )}
     {error && <p className="doc-error" role="alert">{error}</p>}
     <div className={embedded ? "doc-review-workspace" : undefined}>
-    {embedded && <aside className="doc-original-pane" aria-label="계약서 원문">
-      <header><h2>계약서 원문</h2><span>{preview?.file.originalName || "서류를 선택해 주세요"}</span></header>
+    {embedded && <aside className="doc-original-pane" aria-label="마스킹 열람본">
+      <header><h2>마스킹 열람본</h2><span>{preview?.file.originalName || "서류를 선택해 주세요"}</span></header>
       {previewLoading ? <p className="doc-original-empty" role="status">원문을 불러오는 중…</p> : preview ? <div className="doc-original-viewer">{preview.type.startsWith("image/") ? <img src={preview.url} alt={`${preview.file.originalName} 원문`} /> : <iframe src={preview.url} title={`${preview.file.originalName} 원문`} />}</div> : <div className="doc-original-empty"><h3>계약서와 분석 결과를 나란히 확인하세요.</h3><p>서류를 업로드한 뒤 목록에서 미리보기를 선택하세요.</p><button type="button" disabled={busy} onClick={() => chooseFile()}>계약서 올리기</button></div>}
-      <p className="doc-security-note">원문은 현재 브라우저에서만 미리 표시됩니다. 분석 결과와 직접 대조하세요.</p>
+      <p className="doc-security-note">개인정보를 가린 참고용 열람본입니다. 실제 조건은 보유한 원본과 대조하세요.</p>
     </aside>}
     <div className={embedded ? "doc-review-results" : undefined}>
     <div className="doc-main-grid">
-      <section className="doc-card"><h2>서류 업로드</h2><div className="doc-upload-zone" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); uploadFiles(Array.from(event.dataTransfer.files)); }}><span className="doc-upload-icon" aria-hidden="true">＋</span><h3>계약서 또는 서류를 올려주세요</h3><p>항목을 선택하고 파일을 올리면 자동으로 체크돼요.</p>
+      <section className="doc-card"><h2>서류 업로드</h2><div className="doc-upload-zone" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); uploadFiles(Array.from(event.dataTransfer.files)); }}><span className="doc-upload-icon" aria-hidden="true">＋</span><h3>계약서 또는 서류를 올려주세요</h3><p>파일을 연결하면 준비 목록에 표시돼요.</p>
         <select className="doc-upload-target" aria-label="업로드할 체크리스트 항목" value={uploadTarget}
           disabled={busy || loading} onChange={(event) => setUploadTarget(event.target.value)}>
           <option value="">항목 지정 없이 업로드</option>
           {uploadItems.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
         </select>
-        <button type="button" onClick={() => chooseFile()} disabled={busy}>{busy ? "처리 중…" : "파일 선택"}</button><small>PDF, PNG, JPG · 파일당 최대 10MB</small></div><input ref={inputRef} onCancel={() => { targetIndexRef.current = null; }} type="file" accept={ACCEPT} multiple hidden onChange={(event) => { uploadFiles(Array.from(event.target.files)); event.target.value = ""; }} /><p className="doc-security-note">업로드 파일은 로그인한 사용자만 열 수 있어요. AI 분석을 누르면 해당 파일이 OpenAI API로 전송됩니다.</p><div className="doc-file-list"><h3>업로드된 파일 ({files.length})</h3>{loading ? <p>목록을 불러오는 중…</p> : files.length ? <ul>{files.map((file) => <li key={file.fileId}><DocumentFileIcon name={file.originalName} /><div><b>{file.originalName}</b><small>{formatSize(file.size)} · 서버 저장 완료</small></div><button type="button" onClick={() => openPreview(file)} aria-label={`${file.originalName} 미리보기`}>미리보기</button><button type="button" onClick={() => analyze(file)} disabled={busy} aria-label={`${file.originalName} AI 분석`}>분석</button><button type="button" disabled={busy} onClick={() => deleteFile(file)} aria-label={`${file.originalName} 삭제`}>삭제</button></li>)}</ul> : <p>아직 업로드한 파일이 없어요.</p>}</div></section>
+        {uploadPolicy && <p className="doc-policy-hint">확인 항목 · {uploadPolicy.fields.join(", ")}
+          <br />{uploadPolicy.detailedAnalysis ? "분류 확인 후 상세 검토 대상" : "문자 인식 및 항목 대조"}
+          {uploadPolicy.confirmationRequired && " · 사용자 확인 필요"}</p>}
+        <button type="button" onClick={() => chooseFile()} disabled={busy || loading}>{busy ? "처리 중…" : "파일 선택"}</button>
+        <small>PDF, PNG, JPG · 파일당 최대 10MB</small></div>
+        <input ref={inputRef} onCancel={() => { targetIndexRef.current = null; }} type="file" accept={ACCEPT} multiple hidden
+          onChange={event => { uploadFiles(Array.from(event.target.files)); event.target.value = ""; }} />
+        <p className="doc-security-note">파일은 로그인한 사용자만 열 수 있어요. 원본은 임시로만 처리해요. 확인한 마스킹 PDF와 추출 정보만 보관해요.</p>
+        <div className="doc-file-list"><h3>업로드된 파일 ({files.length})</h3>
+          {loading ? <p>목록을 불러오는 중…</p> : files.length ? <ul>{files.map(file => {
+            const target = fileTypes[file.fileId];
+            const review = reviews[file.fileId];
+            const shared = Array.isArray(target);
+            return <li key={file.fileId}>
+              <DocumentFileIcon name={file.originalName} />
+              <div><b>{file.originalName}</b><small>{formatSize(file.size)} · 서버 저장 완료</small></div>
+              <button type="button" onClick={() => openPreview(file)} aria-label={`${file.originalName} 미리보기`}>미리보기</button>
+              {activeStage === 1 && review.canAnalyze && <button type="button" onClick={() => analyze(file)} disabled={busy}>{file.previousDocumentId ? "AI 수정본 비교" : "계약서 요약"}</button>}
+              <button type="button" disabled={busy} onClick={() => deleteFile(file)} aria-label={`${file.originalName} 삭제`}>삭제</button>
+              {activeStage === 1 && review.canAnalyze && file.progress.analysisStatus === "COMPLETED" &&
+                <button type="button" onClick={() => analyze(file,true)} disabled={busy}>저장한 요약 보기</button>}
+              <section className="doc-file-progress">
+                <select aria-label={`${file.originalName} 연결할 항목`} value={shared ? "shared" : target ?? ""}
+                  disabled={busy} onChange={event => linkFile(file, event.target.value)}>
+                  <option value="">항목 선택</option>
+                  {target === "tax" && <option value="tax" disabled>납세증명서 종류 선택 필요</option>}
+                  {shared && <option value="shared" disabled>{allItems.filter(item => target.includes(item.id)).map(item => item.name).join(" · ")}</option>}
+                  {allItems.map(item => <option key={item.id} value={item.id}>{item.step} · {item.name}</option>)}
+                </select>
+                <span role="status">OCR {review.ocr} · 분류 {review.classification} · 상세 분석 {review.analysis}</span>
+              </section>
+              <ArchiveTools file={file} files={files} refresh={refresh} canReview={file.progress.documentTypeCode !== "LEASE_CONTRACT" || activeStage === 1} />
+            </li>;
+          })}</ul> : <p>아직 업로드한 파일이 없어요.</p>}
+        </div>
+      </section>
       <StageChecklist group={overview.groups[activeStage]} busy={busy || loading} onCheck={changeCheck} />
     </div>
-    <section className="doc-card doc-summary"><div className="doc-summary-head"><h2>AI 계약서 요약</h2>{analysis && <span>{analysisFile?.originalName} · 확인할 내용 {warnings.length}건</span>}</div>{analysis ? embedded ? <><AnalysisContent analysis={analysis} overview={overview} onPreview={() => analysisFile && openPreview(analysisFile)} /><button type="button" onClick={downloadResult}>분석 결과 다운로드</button></> : <><div className="doc-analysis-fields"><div><span>보증금</span><b>{analysis.deposit || "확인되지 않음"}</b></div><div><span>월세</span><b>{analysis.monthlyRent || "확인되지 않음"}</b></div><div><span>계약기간</span><b>{analysis.period || "확인되지 않음"}</b></div></div>{warnings.slice(0, 2).map((warning, index) => <p className="doc-warning" key={index}>{warning.message}</p>)}<button type="button" onClick={() => dialogRef.current?.showModal()}>전체 결과 보기</button></> : <><p>업로드한 서류를 선택해 실제 내용을 분석할 수 있어요. 계약서가 아니면 계약 항목이 비어 있을 수 있어요.</p>{files.map((file) => <button type="button" key={file.fileId} onClick={() => analyze(file)} disabled={busy}>{busy ? "분석 중…" : `${file.originalName} 분석하기`}</button>)}</>}<small>AI 분석은 참고용이며 법률 자문이 아니에요.</small></section>
+    <section className="doc-card doc-summary">
+      <div className="doc-summary-head"><h2>서류 검토</h2>
+        {analysis && <span>{analysisFile?.originalName} · 확인할 내용 {warnings.length}건</span>}
+      </div>
+      {analysis ? <>
+        {embedded ? <>
+          <AnalysisContent analysis={analysis} overview={overview} onPreview={() => analysisFile && openPreview(analysisFile)} />
+          <button type="button" onClick={downloadResult}>분석 결과 다운로드</button>
+        </> : <>
+          <div className="doc-analysis-fields">
+            <div><span>보증금</span><b>{analysis.deposit || "확인되지 않음"}</b></div>
+            <div><span>월세</span><b>{analysis.monthlyRent || "확인되지 않음"}</b></div>
+            <div><span>계약기간</span><b>{analysis.period || "확인되지 않음"}</b></div>
+          </div>
+          {warnings.slice(0, 2).map((warning, index) => <p className="doc-warning" key={index}>{warning.message}</p>)}
+          <button type="button" onClick={() => dialogRef.current?.showModal()}>전체 결과 보기</button>
+        </>}
+      </> : <p>계약 체결 단계에서 임대차계약서의 분류가 확인되면 요약을 요청할 수 있어요.
+        계약 후와 맞춤정책 서류는 문자 인식과 항목 대조만 진행해요.</p>}
+    </section>
     {embedded && children}
     </div></div>
+    {queue.length > 0 && <DocumentReviewModal key={queue[0].key} file={queue[0].file} itemId={queue[0].target}
+      onClose={() => setQueue(list => list.slice(1))} onSaved={onSaved} />}
     {sharing && <ShareDialog request={sharing} busy={busy} onApply={confirmSharing}
       onDismiss={() => setSharing(null)} />}
     <dialog ref={dialogRef} className="doc-dialog" aria-labelledby="doc-dialog-title" onClick={(event) => { if (event.target === dialogRef.current) dialogRef.current.close(); }}><div className="doc-dialog-body"><header><div><h2 id="doc-dialog-title">AI 상세 분석 결과</h2><p>{analysisFile?.originalName} · 분석 완료</p></div><button type="button" onClick={() => dialogRef.current?.close()} aria-label="분석 결과 닫기">닫기</button></header>{analysis && <AnalysisContent analysis={analysis} overview={overview} onPreview={() => openPreview(analysisFile)} />}<footer><button type="button" onClick={() => dialogRef.current?.close()}>체크리스트로 돌아가기</button><button type="button" onClick={downloadResult}>결과 다운로드</button><button type="button" onClick={() => dialogRef.current?.close()}>확인 완료</button></footer></div></dialog>

@@ -2,6 +2,7 @@ package com.housing.domain.document.dto;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.housing.domain.document.enums.DocumentType;
+import com.housing.domain.document.enums.ChecklistItemType;
 import java.util.List;
 import tools.jackson.databind.JsonNode;
 
@@ -61,7 +62,8 @@ public record DocumentClassificationDto(
         return null;
     }
 
-    public boolean requiresDetailedAnalysis() {
-        return !needsReview && documentTypeCode == DocumentType.LEASE_CONTRACT;
+    public boolean requiresDetailedAnalysis(ChecklistItemType item) {
+        return !needsReview && item != null && item.allowsDetailedAnalysis()
+                && item.acceptedTypes().contains(documentTypeCode);
     }
 }

@@ -6,7 +6,7 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 
-/** AI가 문서 내용에서 추출한 분류 결과만 검증한다. 파일명은 입력으로 사용하지 않는다. */
+/** 문서 내용에서 추출한 분류 결과만 검증한다. 파일명은 입력으로 사용하지 않는다. */
 @Service
 public class DocumentClassificationService {
 

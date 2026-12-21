@@ -29,6 +29,8 @@ class AgentRegistry:
         return adapter.version if adapter else "unavailable"
 
     async def execute(self, call: AgentCall) -> AgentReply:
+        if call.agent == Agent.DOCUMENT and (not call.document or not call.document.can_analyze()):
+            raise CoordinationError("DOCUMENT_NOT_FOUND", 404)
         adapter = self.adapters.get(call.agent)
         if adapter is None:
             raise CoordinationError("AGENT_UNAVAILABLE", 503)
