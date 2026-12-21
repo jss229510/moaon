@@ -15,6 +15,7 @@ import com.housing.domain.recommendation.service.MaruOpenAiClient.CommuteInput;
 import com.housing.domain.recommendation.service.MaruOpenAiClient.CommuteContext;
 import com.housing.domain.recommendation.service.MaruOpenAiClient.CommuteField;
 import jakarta.servlet.Filter;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -89,5 +90,20 @@ class MaruLoginIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("SUBWAY_ONLY")))
                 .andExpect(content().string(containsString("30")));
+
+        String preferenceInput = "러닝할 공원이 걸어서 10분 안에 있었으면 좋겠어요";
+        var suggestion = new MaruOpenAiClient.PreferenceSuggestion(List.of(
+                new MaruOpenAiClient.PreferenceCard("PARK", "SELECT", 10, true, false)), "");
+        when(openAi.interpretPreferences(preferenceInput)).thenReturn(Optional.of(suggestion));
+
+        var preferenceStream = mvc.perform(post(chatPath).servletPath(chatPath).contentType(MediaType.APPLICATION_JSON)
+                        .header("Authorization", "Bearer " + token)
+                        .content(json.writeValueAsString(Map.of("message", preferenceInput, "interpretPreferences", true))))
+                .andExpect(request().asyncStarted()).andReturn();
+        mvc.perform(asyncDispatch(preferenceStream))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("event:preferences")))
+                .andExpect(content().string(containsString("\"id\":\"PARK\"")))
+                .andExpect(content().string(containsString("\"minutes\":10")));
     }
 }

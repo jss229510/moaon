@@ -160,6 +160,7 @@ final class NeighborhoodRanker {
         targets.put(Preference.HOUSEHOLD_GOODS_STORE, 10);
         targets.put(Preference.GROCERY_STORE, 10);
         targets.put(Preference.LAUNDROMAT, 10);
+        targets.put(Preference.PC_BANG, 10);
         targets.put(Preference.CLINIC, 10);
         targets.put(Preference.PARK, 10);
         targets.put(Preference.GYM, 10);

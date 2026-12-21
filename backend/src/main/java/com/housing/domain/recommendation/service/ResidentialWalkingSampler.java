@@ -33,7 +33,7 @@ final class ResidentialWalkingSampler {
             Preference.STATION_ACCESS, Preference.BUS_STOP, Preference.CONVENIENCE_STORE,
             Preference.HOUSEHOLD_GOODS_STORE, Preference.GROCERY_STORE, Preference.LAUNDROMAT,
             Preference.CLINIC, Preference.PHARMACY, Preference.PARK, Preference.GYM,
-            Preference.LIBRARY, Preference.CULTURAL_FACILITY, Preference.CAFE, Preference.RESTAURANT);
+            Preference.LIBRARY, Preference.CULTURAL_FACILITY, Preference.CAFE, Preference.RESTAURANT, Preference.PC_BANG);
 
     private final KakaoFacilityClient facilities;
     private final KakaoWalkingClient walking;

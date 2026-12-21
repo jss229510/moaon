@@ -95,6 +95,9 @@ public class MaruChatController {
         if (message.length() > 140) {
             return ResponseEntity.badRequest().build();
         }
+        if (Boolean.TRUE.equals(request.interpretPreferences())) {
+            return streamReply(emitter -> sendPreferenceReply(emitter, message));
+        }
         if (request.housingContext() != null) {
             return streamReply(emitter -> sendHousingReply(emitter, message, request.housingContext()));
         }
@@ -239,6 +242,25 @@ public class MaruChatController {
                 emitter.send(SseEmitter.event().name("housing").data(decision.get(), MediaType.APPLICATION_JSON));
             } else {
                 sendText(emitter, "저장한 조건을 그대로 쓸지, 보증금이나 월세를 얼마로 바꿀지 알려주세요.");
+            }
+            finishStream(emitter);
+        } catch (IOException | IllegalStateException disconnected) {
+            emitter.complete();
+        }
+    }
+
+    private void sendPreferenceReply(SseEmitter emitter, String message) {
+        Optional<MaruOpenAiClient.PreferenceSuggestion> suggestion;
+        try {
+            suggestion = openAi.interpretPreferences(message);
+        } catch (IllegalStateException | IllegalArgumentException unavailable) {
+            LOGGER.warn("Maru preference interpretation failed ({})", unavailable.getClass().getSimpleName());
+            suggestion = Optional.empty();
+        }
+        if (Thread.currentThread().isInterrupted()) return;
+        try {
+            if (suggestion.isPresent()) {
+                emitter.send(SseEmitter.event().name("preferences").data(suggestion.get(), MediaType.APPLICATION_JSON));
             }
             finishStream(emitter);
         } catch (IOException | IllegalStateException disconnected) {
@@ -397,9 +419,9 @@ public class MaruChatController {
 
     public record ChatRequest(@NotBlank @Size(max = 480) String message, Boolean walkingLimit,
                               Boolean explainRecommendation, @Valid HousingContext housingContext,
-                              @Valid CommuteContext commuteContext) {
+                              @Valid CommuteContext commuteContext, Boolean interpretPreferences) {
         public ChatRequest(String message) {
-            this(message, null, null, null, null);
+            this(message, null, null, null, null, null);
         }
     }
 }

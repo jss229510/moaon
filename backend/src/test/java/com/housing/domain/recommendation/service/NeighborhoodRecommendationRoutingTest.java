@@ -45,6 +45,38 @@ class NeighborhoodRecommendationRoutingTest {
     }
 
     @Test
+    void pcBangSearchExcludesArcadesAndUnrelatedPcStores() throws IOException {
+        var client = new KakaoFacilityClient("", new ObjectMapper());
+        byte[] body = """
+                {"documents":[
+                  {"id":"1","place_name":"대빵오락실","category_name":"가정,생활 > 여가시설 > 게임방,PC방","distance":"50","x":"129.13","y":"35.16"},
+                  {"id":"2","place_name":"PC 수리점","category_name":"서비스 > 컴퓨터수리","distance":"60","x":"129.13","y":"35.16"},
+                  {"id":"3","place_name":"컴온PC방 센텀점","category_name":"가정,생활 > 여가시설 > 게임방,PC방","distance":"125","x":"129.13","y":"35.16"},
+                  {"id":"4","place_name":"피시하이","category_name":"가정,생활 > 여가시설 > 게임방,PC방","distance":"150","x":"129.13","y":"35.16"}
+                ]}
+                """.getBytes(StandardCharsets.UTF_8);
+        var found = client.readFacilities(body, Preference.PC_BANG, null);
+        assertEquals(List.of("컴온PC방 센텀점", "피시하이"), found.stream().map(Facility::name).toList());
+        assertEquals(10, NeighborhoodRanker.targetMinutes(Preference.PC_BANG, Map.of()));
+    }
+
+    @Test
+    void parkAndWalkingPathSearchRejectsUnrelatedKeywordMatches() throws IOException {
+        var client = new KakaoFacilityClient("", new ObjectMapper());
+        byte[] body = """
+                {"documents":[
+                  {"id":"1","place_name":"바다산책풀빌라","category_name":"여행 > 숙박 > 펜션","distance":"20","x":"129.13","y":"35.16"},
+                  {"id":"2","place_name":"APEC나루공원 관리사무소","category_name":"서비스,산업 > 관리,운영 > 공원관리운영","distance":"50","x":"129.13","y":"35.16"},
+                  {"id":"3","place_name":"경의선숲길","category_name":"여행 > 공원","distance":"100","x":"126.92","y":"37.55"},
+                  {"id":"4","place_name":"수변산책로","category_name":"여행 > 관광,명소 > 산책로","distance":"150","x":"129.13","y":"35.16"},
+                  {"id":"5","place_name":"경의선숲길","category_name":"여행 > 공원","distance":"100","x":"126.92","y":"37.55"}
+                ]}
+                """.getBytes(StandardCharsets.UTF_8);
+        var found = client.readFacilities(body, Preference.PARK, null);
+        assertEquals(List.of("경의선숲길", "수변산책로"), found.stream().map(Facility::name).toList());
+    }
+
+    @Test
     void listsDistrictsOnlyWithinTheRequestedProvince() {
         assertEquals("나주시", service.searchDistricts("12").get("12170"));
         assertEquals("해운대구", service.searchDistricts("26").get("26350"));
