@@ -14,6 +14,8 @@ import { formatRegionShort, loadMoveConditions } from "../utils/conditionsStore"
 import { recordRecentRegion } from "../utils/recentRegionsStore";
 import { getServerSession } from "../utils/apiClient";
 import { loadKakaoMaps } from "../utils/loadKakaoMaps";
+import { useCoordinatorCommute } from "../features/maru/useCoordinatorCommute.js";
+import CoordinatorCommutePanel from "../features/maru/CoordinatorCommutePanel.jsx";
 
 import "./AiRecommendationPage.css";
 
@@ -2376,7 +2378,28 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
   const [searchingWorkplace, setSearchingWorkplace] = useState(false);
   useEffect(() => () => { workplaceSearch.current += 1; }, []);
   const [city, range, mode, , type] = answers;
-  const done = answers.length === totalSteps && (!centumOnly || answers[step.building] != null);
+  const [coordinatorContinued, setCoordinatorContinued] = useState(() => storedAnswers[step.lease] != null);
+  const answersComplete = answers.length === totalSteps && (!centumOnly || answers[step.building] != null);
+  const done = answersComplete && (!centumOnly || coordinatorContinued);
+  const coordinator = useCoordinatorCommute({
+    enabled: started && centumOnly && Boolean(city), city, autoStart: !done,
+    initialMessage: ["동네 추천", mode && ({ CAR: "자가용", BUS_ONLY: "버스만", SUBWAY_ONLY: "지하철만", TRANSIT: "대중교통" })[transportModes[mode]],
+      range?.unit === "분" && "통근 " + range.value + "분"].filter(Boolean).join(", "),
+  });
+  const syncedCoordinatorReply = useRef(null);
+  useEffect(() => {
+    if (!centumOnly || !city || !coordinator.conditions || !["ready", "needs_input", "waiting", "ok"].includes(coordinator.status)) return;
+    if (syncedCoordinatorReply.current === coordinator.reply) return;
+    syncedCoordinatorReply.current = coordinator.reply;
+    const nextMode = commuteModeLabels[coordinator.conditions.transport_mode] ?? null;
+    const minutes = coordinator.conditions.max_commute_minutes;
+    const nextRange = Number.isInteger(minutes) && minutes > 0 ? { value: minutes, unit: "분" } : null;
+    if ((!nextMode || !nextRange) && savedAnswers.length > step.lease) return;
+    const prefix = commuteAnswers(city, nextRange, nextMode);
+    const next = nextMode && nextRange ? [...prefix, ...savedAnswers.slice(step.lease)] : prefix;
+    if (JSON.stringify(next) === JSON.stringify(savedAnswers) && reviewIndex === null) return;
+    onFlowChange({ savedAnswers: next, reviewIndex: null, selected: null, focus: false });
+  }, [centumOnly, city, coordinator.conditions, coordinator.status, savedAnswers, reviewIndex, onFlowChange]);
   const showGreeting = started && centumOnly && savedAnswers.length === 0 && reviewIndex === null;
   const nickname = getServerSession()?.nickname?.trim();
   const greetingName = nickname && (nickname.endsWith("님") ? nickname : nickname + "님");
@@ -2384,12 +2407,19 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
   const stepAnswer = index => index === monthlyCostStep
     ? (answers.length >= step.environment && reviewIndex !== monthlyCostStep ? monthlyCostLimitWon : null)
     : answers[index];
-  const questionIndex = centumOnly
+  let questionIndex = centumOnly
     ? done ? undefined : questionOrder.find(index => stepAnswer(index) == null && !isSkipped(index, answers))
     : answers.length;
+  if (centumOnly && !done && !coordinatorContinued && ["needs_input", "waiting"].includes(coordinator.status)) {
+    if (coordinator.reply?.missing_fields?.includes("transport_mode")) questionIndex = step.mode;
+    else if (coordinator.reply?.missing_fields?.includes("max_commute_minutes")) questionIndex = step.range;
+  }
   const questionAnswers = centumOnly && questionIndex === step.building && answers.length > step.building
     ? answers.slice(0, step.building) : answers;
   const isCommuteQuestion = centumOnly && (questionIndex === step.mode || questionIndex === step.range);
+  const primaryGate = centumOnly && Boolean(city) && !done && !coordinatorContinued
+    && (answersComplete || questionIndex >= step.lease);
+  const coordinatorBusy = isCommuteQuestion && ["loading", "needs_confirmation"].includes(coordinator.status);
   const isPreferenceQuestion = centumOnly && questionIndex === step.environment;
   const nightWalkChecks = centumOnly && city && range && mode ? nightWalkReferenceChecks : emptyAnswers;
   const showNightWalkGuide = centumOnly && city && range && mode && reviewIndex === null && questionIndex === step.lease;
@@ -2496,7 +2526,12 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
   const showQuietReference = final?.preferences.includes("AWAY_FROM_MAJOR_ROADS") ?? false;
   const unscoredEnvironmentCards = environmentPreferenceOrder.filter(card =>
     !cityReferencePreferences.has(card.id) && !rankingPreference(card));
-  const result = useNeighborhoodCandidates(started && centumOnly, city, range, mode, final);
+  // First-stage COMMUTE is owned by the coordinator; this existing hook now only handles FINAL/SSE.
+  const finalResult = useNeighborhoodCandidates(started && centumOnly && done, city, range, mode, final);
+  const result = done ? finalResult : {
+    ...coordinator, status: coordinator.status === "ready" ? "ready"
+      : coordinator.status === "loading" ? "loading" : ["error", "stale"].includes(coordinator.status) ? "error" : "idle",
+  };
   const rows = useMemo(() => centumOnly ? result.rows : getRecommendations(answers),
     [answers, centumOnly, result.rows]);
   const mapAnswers = useMemo(() => {
@@ -2523,8 +2558,8 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
   const lifestylePreferences = centumOnly ? [...new Set(environmentPreferenceOrder.map(measuredPreference).filter(Boolean))]
     .map(key => ({ key, label: criterionLabel(key) })) : [];
   const listingSearchFor = (row, housingOnly = false) => ({
-    city: city.searchAreaCode ? row.name.split(" ")[0] : city.name,
-    neighborhood: city.searchAreaCode ? row.name.split(" ").slice(1).join(" ") : row.name,
+    city: city.searchAreaCode && row.name.includes(" ") ? row.name.split(" ")[0] : city.name,
+    neighborhood: city.searchAreaCode && row.name.includes(" ") ? row.name.split(" ").slice(1).join(" ") : row.name,
     regionCode: row.regionCode,
     latitude: row.at?.[0], longitude: row.at?.[1], lease: type,
     building: answers[step.building], room: answers[step.room],
@@ -2630,6 +2665,7 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
     setWorkplaceOptions([]);
     setInput("");
     setError("");
+    setCoordinatorContinued(false);
     onFlowChange({ savedAnswers: [{ ...workplace, searchAreaCode }], aiCommuteInputs: {}, reviewIndex: null, selected: null,
       focus: false, environmentFollowup: null });
   }
@@ -2722,6 +2758,13 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
   }
 
   function saveCommute(suggestion, aiInput = null) {
+    if (centumOnly) {
+      if (coordinatorBusy) return;
+      const phrase = suggestion.mode && ({ CAR: "자가용", BUS_ONLY: "버스만", SUBWAY_ONLY: "지하철만", TRANSIT: "대중교통" })[transportModes[suggestion.mode]];
+      const message = ["동네 추천", phrase, suggestion.range && "통근 " + suggestion.range.value + "분"].filter(Boolean).join(", ");
+      void coordinator.send(message).then(result => { if (result) setInput(""); });
+      return;
+    }
     const inputs = { ...aiCommuteInputs };
     if (suggestion.mode) inputs[step.mode] = aiInput ? { message: aiInput } : null;
     if (suggestion.range) inputs[step.range] = aiInput ? { message: suggestion.mode ? null : aiInput } : null;
@@ -2800,7 +2843,7 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
   function submitInput(event) {
     event.preventDefault();
     const typed = input.trim();
-    if (!typed || commuteRequest.current || searchingWorkplace) return;
+    if (!typed || commuteRequest.current || searchingWorkplace || coordinatorBusy) return;
     if (centumOnly && questionIndex === step.city) {
       submit(typed);
       return;
@@ -2842,11 +2885,7 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
       return;
     }
     if (isCommuteQuestion && !isShortcut) {
-      interpretReply(value, "commute", {
-        field: questionIndex === step.mode ? "MODE" : "TIME",
-        transportMode: transportModes[mode ?? savedAnswers[step.mode]] ?? null,
-        maxCommuteMinutes: (range ?? savedAnswers[step.range])?.value ?? null,
-      });
+      void coordinator.send(value).then(result => { if (result) setInput(""); });
       return;
     }
     dismissCommuteReply();
@@ -3157,6 +3196,7 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
 
   function edit(index) {
     dismissCommuteReply();
+    if ([step.city, step.mode, step.range].includes(index)) setCoordinatorContinued(false);
     onFlowChange({ reviewIndex: index, environmentFollowup: null, selected: null, showConditions: false, focus: false });
   }
 
@@ -3194,6 +3234,7 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
   function restart() {
     dismissCommuteReply();
     setChosenSavedRoom(null);
+    setCoordinatorContinued(false);
     onFlowChange({ started: Boolean(demoScenario), savedAnswers: [], aiCommuteInputs: {}, housingAiReply: null, customEnvironmentPreferences: [],
       environmentPreferenceOrder: [], environmentPreferenceDetails: [], environmentFollowup: null,
       reviewIndex: null, selected: null, showConditions: false, focus: false, monthlyCostLimitWon: null });
@@ -3288,6 +3329,11 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
             <div className="maru-question maru-chat-bubble"><small>마루 · {housingAiReply.interpretedWithAi === false ? "기본 안내" : "AI 해석"}</small><p>{housingAiReply.text}</p></div>
           </div>}
         <div ref={currentTurnRef} className="maru-chat-current">
+        {centumOnly && city && !done && (isCommuteQuestion || primaryGate) &&
+          <CoordinatorCommutePanel result={coordinator} selected={selected} onSelect={select}
+            onContinue={() => setCoordinatorContinued(true)}
+            onFindListings={onFindListings ? row => onFindListings(listingSearchFor(row, true)) : null}
+            onEdit={() => edit(step.range)} />}
         {done ? <>
           {centumOnly ? <>
             {/* 결론(마루의 분석 요약)을 먼저 보여주고 그 아래에 근거가 되는 후보 목록을 둡니다. */}
@@ -3334,7 +3380,7 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
             {selectedRow.name}을 이사계획에 저장
           </button>}
           {demoScenario && selectedRow && !canSave && <p className="maru-reason">이 동네의 상세 정보도 볼 수 있어요. 집 비교와 계약서 시연은 우동에서 이어져요.</p>}
-        </> : question && <>
+        </> : !primaryGate && question && <>
           {showNightWalkGuide && <div className="maru-question maru-chat-bubble maru-night-walk-guide" role="status">
             <small>마루 · 통근 후보와 밤길 안내</small>
             {matchedCommuteNames.length > 0 ? <>
@@ -3438,7 +3484,8 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
                   <strong>주택 조건으로만 매물 찾기</strong><small>생활환경 분석을 건너뛰고 예산과 주택 유형에 맞는 매물을 찾아요.</small></button>}
               </div>
             ) : question.choices.map(choice => (
-              <button type="button" key={choice} onClick={() => { dismissCommuteReply(); submit(choice); }}>{choice}</button>
+              <button type="button" key={choice} disabled={coordinatorBusy}
+                onClick={() => { dismissCommuteReply(); submit(choice); }}>{choice}</button>
             ))}
           </div>}
           {showPreferencePicker && showHousingListingChoices &&
@@ -3645,7 +3692,7 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
         </>}
         </div>
         </div></div></div>
-        {!done && question && (!isPreferenceQuestion || (followupCard
+        {!done && !primaryGate && question && (!isPreferenceQuestion || (followupCard
           && !["defaultWalking", "criteriaNotice"].includes(followupQuestion.kind))) && (
           <div className="maru-composer">
             <form className="maru-input maru-composer-fields" onSubmit={followupCard ? event => {

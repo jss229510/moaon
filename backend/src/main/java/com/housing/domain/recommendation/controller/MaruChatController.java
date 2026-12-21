@@ -37,6 +37,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -48,6 +49,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -126,12 +128,43 @@ public class MaruChatController {
                 : streamReply(emitter -> sendCommuteReply(emitter, message, request.commuteContext()));
     }
 
+    @PostMapping(path = "/api/my/maru/conversations", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<byte[]> createConversation(
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String userAuthorization, Principal principal) {
+        return forwardCoordinator("/internal/ai/v1/conversations", "{}".getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                userAuthorization, principal);
+    }
+
+    @GetMapping(path = "/api/my/maru/conversations/{conversationId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<byte[]> restoreConversation(
+            @PathVariable UUID conversationId,
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String userAuthorization, Principal principal) {
+        return forwardCoordinator("/internal/ai/v1/conversations/" + conversationId, null, userAuthorization, principal);
+    }
+
     @PostMapping(path = "/api/my/maru/conversations/{conversationId}/turns",
             consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<byte[]> sendWorkplaceTurn(
             @PathVariable UUID conversationId, @Valid @RequestBody WorkplaceTurnRequest request,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String userAuthorization, Principal principal) {
-        if (principal == null || !userAuthorization.startsWith("Bearer ")) {
+        try {
+            Map<String, Object> payload = new HashMap<>(Map.of(
+                    "request_id", request.requestId(),
+                    "expected_revision", request.expectedRevision(),
+                    "message", request.message(),
+                    "workplaceSelection", request.workplaceSelection()));
+            if (request.conditionDecision() != null) payload.put("condition_decision", request.conditionDecision());
+            byte[] body = FACTS_READER.writeValueAsBytes(payload);
+            return forwardCoordinator("/internal/ai/v1/conversations/" + conversationId + "/turns",
+                    body, userAuthorization, principal);
+        } catch (JacksonException failure) {
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY).build();
+        }
+    }
+
+    private ResponseEntity<byte[]> forwardCoordinator(String path, byte[] body,
+            String userAuthorization, Principal principal) {
+        if (principal == null || userAuthorization == null || !userAuthorization.startsWith("Bearer ")) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
         if (coordinatorToken == null || coordinatorToken.length() < 32
@@ -145,20 +178,15 @@ public class MaruChatController {
         }
 
         try {
-            byte[] body = FACTS_READER.writeValueAsBytes(Map.of(
-                    "request_id", request.requestId(),
-                    "expected_revision", request.expectedRevision(),
-                    "message", request.message(),
-                    "workplaceSelection", request.workplaceSelection()));
-            URI destination = URI.create("http://127.0.0.1:" + coordinatorPort
-                    + "/internal/ai/v1/conversations/" + conversationId + "/turns");
-            HttpRequest forwarded = HttpRequest.newBuilder(destination).timeout(Duration.ofSeconds(30))
+            URI destination = URI.create("http://127.0.0.1:" + coordinatorPort + path);
+            HttpRequest.Builder forwarded = HttpRequest.newBuilder(destination).timeout(Duration.ofSeconds(30))
                     .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + coordinatorToken)
                     .header("X-Authenticated-User", principal.getName())
-                    .header("X-User-Authorization", userAuthorization)
-                    .POST(HttpRequest.BodyPublishers.ofByteArray(body)).build();
-            var response = coordinatorClient.send(forwarded, HttpResponse.BodyHandlers.ofByteArray());
+                    .header("X-User-Authorization", userAuthorization);
+            if (body == null) forwarded.GET();
+            else forwarded.POST(HttpRequest.BodyPublishers.ofByteArray(body));
+            var response = coordinatorClient.send(forwarded.build(), HttpResponse.BodyHandlers.ofByteArray());
             int status = response.statusCode();
             if ((status >= 200 && status < 300) || (status >= 400 && status < 600)) {
                 return ResponseEntity.status(status).contentType(MediaType.APPLICATION_JSON).body(response.body());
@@ -169,7 +197,7 @@ public class MaruChatController {
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
-        } catch (IOException | JacksonException | IllegalArgumentException failure) {
+        } catch (IOException | IllegalArgumentException failure) {
             return ResponseEntity.status(HttpStatus.BAD_GATEWAY).build();
         }
     }
@@ -178,7 +206,8 @@ public class MaruChatController {
             @NotNull UUID requestId,
             @NotNull @PositiveOrZero Long expectedRevision,
             @NotBlank @Size(max = 2000) String message,
-            @NotNull @Valid MaruWorkplaceSelection workplaceSelection
+            @NotNull @Valid MaruWorkplaceSelection workplaceSelection,
+            @Pattern(regexp = "confirm|cancel") String conditionDecision
     ) {}
 
     private static final Set<String> FACT_KEYS = Set.of("rankType", "primary", "comparison", "walkingTieBreak", "criteria");

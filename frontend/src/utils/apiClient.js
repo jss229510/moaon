@@ -34,15 +34,14 @@ export async function apiRequest(path, options = {}) {
       window.dispatchEvent(new Event("housing:session-expired"));
     }
     const errorText = await response.text();
+    let payload = null;
     try {
-      const error = JSON.parse(errorText);
-      throw new Error(error.detail || error.message || "요청 처리에 실패했어요.");
-    } catch (error) {
-      if (error instanceof SyntaxError) {
-        throw new Error(errorText || "요청 처리에 실패했어요.");
-      }
-      throw error;
-    }
+      payload = JSON.parse(errorText);
+    } catch { /* Preserve existing text-only error responses. */ }
+    const error = new Error(payload?.detail || payload?.message || (payload ? "요청 처리에 실패했어요." : errorText) || "요청 처리에 실패했어요.");
+    error.status = response.status;
+    error.code = payload?.error_code ?? null;
+    throw error;
   }
   if (response.status === 204) return null;
   if (options.responseType === "blob") return response.blob();
