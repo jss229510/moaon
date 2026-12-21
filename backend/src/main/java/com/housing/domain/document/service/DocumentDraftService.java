@@ -35,9 +35,12 @@ public class DocumentDraftService {
     private final ObjectMapper mapper;
     private final Path script;
 
-    public DocumentDraftService(ObjectMapper mapper, @Value("${app.document.ocr-script:document-ocr/read.mjs}") String path) {
+    public DocumentDraftService(ObjectMapper mapper, @Value("${app.document.ocr-script:}") String path) {
         this.mapper = mapper;
-        this.script = Path.of(path).toAbsolutePath();
+        // Gradle runs in backend/, while an IDE may start Spring from the repository root.
+        Path entry = Path.of("document-ocr/read.mjs");
+        if (path.isBlank() && !Files.isRegularFile(entry)) entry = Path.of("backend").resolve(entry);
+        this.script = (path.isBlank() ? entry : Path.of(path)).toAbsolutePath().normalize();
         timer.scheduleAtFixedRate(() -> sessions.values().removeIf(s -> s.expires.isBefore(Instant.now())),
                 1, 1, TimeUnit.MINUTES);
     }
@@ -129,6 +132,8 @@ public class DocumentDraftService {
     }
 
     JsonNode recognize(byte[] bytes, int retry) {
+        if (!Files.isRegularFile(script))
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "OCR 실행 파일 경로를 확인해 주세요.");
         Process process = null;
         ScheduledFuture<?> timeout = null;
         try {

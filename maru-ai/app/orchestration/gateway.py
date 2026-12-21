@@ -76,19 +76,7 @@ def map_snapshot(raw_conditions, journey, files) -> Context:
     properties = [Property(id=item["id"], title=item["title"], region=region,
                            deposit_won=won(item.get("deposit")), monthly_rent_won=won(item.get("rent")),
                            maintenance_won=won(item.get("maintenance")), area_square_meters=item.get("area")) for item in homes]
-    documents = []
-    for item in files:
-        progress = item.get("progress") or {}
-        documents.append(Document(
-            id=item["fileId"], content_type=item["contentType"], size=item["size"],
-            checklist_stage=progress.get("stage"), item_id=progress.get("itemId"),
-            detailed_analysis_allowed=(
-                progress.get("detailedAnalysisAllowed") is True
-                and progress.get("classificationStatus") == "COMPLETED"
-                and progress.get("ocrStatus") == "COMPLETED"
-                and progress.get("documentTypeCode") not in (None, "", "UNKNOWN")
-            ),
-        ))
+    documents = [Document.from_spring(item) for item in files]
     # 기존 화면 번호 4와 5는 관리 화면이며 별도의 여정 단계가 아니다.
     stage = {1: "explore", 2: "explore", 6: "policy", 3: "contract"}.get(journey.get("view"), "explore" if area else "before_journey")
     return Context(conditions=conditions, income_consent=consent, stage=stage,

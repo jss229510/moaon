@@ -1,23 +1,14 @@
 from datetime import date, time
 from enum import StrEnum
-import re
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl, StringConstraints, field_validator, model_validator
+from pydantic import Field, HttpUrl, StringConstraints, field_validator, model_validator
 
-Text = Annotated[str, StringConstraints(min_length=1, max_length=128, strip_whitespace=True)]
+from ocr_agent.models import Document, DocumentResult
+from .schema import Schema, Text, redact_identifiers
+
 Money = Annotated[int, Field(strict=True, ge=0, le=1_000_000_000_000)]
-
-
-# 문서 결과에 포함된 민감한 식별 정보를 가린다.
-def redact_identifiers(text):
-    text = re.sub(r"(?<!\d)\d{6}[- ]?[1-8]\d{6}(?!\d)", "[주민등록번호 숨김]", text)
-    return re.sub(r"(?<!\d)01[016789][- ]?\d{3,4}[- ]?\d{4}(?!\d)", "[전화번호 숨김]", text)
-
-
-class Schema(BaseModel):
-    model_config = ConfigDict(extra="forbid", validate_assignment=True)
 
 
 class Intent(StrEnum):
@@ -78,19 +69,6 @@ class Property(Schema):
     monthly_rent_won: Money | None = None
     maintenance_won: Money | None = None
     area_square_meters: Annotated[float, Field(gt=0, le=10000, allow_inf_nan=False)] | None = None
-
-
-class Document(Schema):
-    id: Text
-    content_type: Literal["application/pdf", "image/png", "image/jpeg"]
-    size: Annotated[int, Field(strict=True, gt=0, le=10 * 1024 * 1024)]
-    checklist_stage: Literal["PRE_CONTRACT", "CONTRACT", "POST_CONTRACT", "CUSTOM_POLICY"] | None = None
-    item_id: Text | None = None
-    detailed_analysis_allowed: bool = Field(default=False, strict=True)
-
-    def can_analyze(self) -> bool:
-        return bool(self.item_id and self.detailed_analysis_allowed
-                    and self.checklist_stage in ("PRE_CONTRACT", "CONTRACT"))
 
 
 # Spring에서 확인한 사용자 정보와 보유 자료를 대화 맥락으로 묶는다.
@@ -207,20 +185,12 @@ class PolicyResult(Schema):
     policies: Annotated[list[Policy], Field(max_length=20)]
 
 
+ArtifactId = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$")]
+
+
 class OcrResult(Schema):
-    artifact_id: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$")]
+    artifact_id: ArtifactId
     pages: Annotated[int, Field(strict=True, ge=1, le=100)]
-
-
-class DocumentResult(Schema):
-    summary: Annotated[str, Field(max_length=1500)]
-    warnings: Annotated[list[Text], Field(max_length=20)] = Field(default_factory=list)
-    checks: Annotated[list[Text], Field(max_length=20)] = Field(default_factory=list)
-
-    @field_validator("summary", "warnings", "checks")
-    @classmethod
-    def redact_identifiers(cls, value):
-        return redact_identifiers(value) if isinstance(value, str) else [redact_identifiers(item) for item in value]
 
 
 class ManagementResult(Schema):
@@ -277,7 +247,7 @@ class AgentCall(Schema):
     property: Property | None = None
     properties: list[Property] = Field(default_factory=list)
     document: Document | None = None
-    ocr_artifact_id: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$")] | None = None
+    ocr_artifact_id: ArtifactId | None = None
     intent: Intent
 
 

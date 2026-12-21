@@ -8,6 +8,8 @@ from uuid import UUID
 
 from pydantic import ValidationError
 
+from ocr_agent.service import analyze_document, document_inputs
+
 from .agents import AgentRegistry
 from .errors import CoordinationError
 from .gateway import Principal
@@ -312,26 +314,22 @@ class Orchestrator:
             missing += [key for key in fields if getattr(state.conditions, key) is None]
             if agent == Agent.NEIGHBORHOOD and not context.workplace_coordinates_verified:
                 missing.append("workplace_coordinates")
-        if agent in (Agent.POLICY, Agent.DOCUMENT) and selected is None:
+        related_property = selected if agent == Agent.POLICY else None
+        if agent == Agent.POLICY and selected is None:
             missing.append("selected_property")
         property_ids = state.pending_property_ids if agent == Agent.COMPARE else []
         properties = [item for item in context.properties if item.id in property_ids]
         if agent == Agent.COMPARE and (len(properties) < 2 or len(properties) != len(property_ids)):
             missing.append("property_ids")
-        if agent != Agent.DOCUMENT:
+        document = None
+        if agent == Agent.DOCUMENT:
+            document_id = turn.document_id or state.pending_document_id
             state.pending_document_id = None
-        document_id = turn.document_id or state.pending_document_id
-        document = next((item for item in context.documents if item.id == document_id), None)
-        if agent == Agent.DOCUMENT and document is None:
-            if document_id:
-                state.pending_document_id = None
-                raise CoordinationError("DOCUMENT_NOT_FOUND", 404)
-            missing.append("document_id")
-        if agent == Agent.DOCUMENT and document is not None:
-            state.pending_document_id = document.id
-            if not document.can_analyze():
-                # OCR-only requests need neither property details nor a cached AI result.
-                missing = [field for field in missing if field != "selected_property"]
+            document, related_property, required = document_inputs(context.documents, document_id, selected)
+            state.pending_document_id = document.id if document else None
+            missing.extend(required)
+        else:
+            state.pending_document_id = None
         if missing:
             state.pending_intent = intent
             missing = list(dict.fromkeys(missing))
@@ -339,8 +337,8 @@ class Orchestrator:
         minimal = Conditions.model_validate({key: getattr(state.conditions, key) for key in DEPENDENCIES[agent]})
         call = AgentCall(request_id=turn.request_id, conversation_id=state.id, condition_version=state.condition_version,
                          agent=agent, intent=intent, conditions=minimal,
-                         property=selected if agent == Agent.POLICY or (agent == Agent.DOCUMENT and document.can_analyze()) else None,
-                         properties=properties if agent == Agent.COMPARE else [], document=document if agent == Agent.DOCUMENT else None)
+                         property=related_property, properties=properties if agent == Agent.COMPARE else [],
+                         document=document)
         key = agent.value
         inputs = call.model_dump(mode="json", exclude={"request_id", "conversation_id", "condition_version"})
         versions = self._adapter_versions(agent)
@@ -352,18 +350,21 @@ class Orchestrator:
             self._clear_task(state)
             return self._reply(state, turn, intent, "ok", "같은 입력으로 확인한 결과를 다시 보여드릴게요.", data=cached.data)
         if agent == Agent.DOCUMENT:
-            # OCR은 계약서 분석과 병렬로 실행하는 작업이 아니라 선행 단계다.
+            # 백엔드 판독 결과 참조를 확보한 뒤에만 서류 분석 에이전트를 호출한다.
             ocr = call.model_copy(update={"agent": Agent.OCR, "conditions": Conditions()})
             ocr_reply = await self.agents.execute(ocr)
             if ocr_reply.status != "ok":
                 self._finish_agent_reply(state, ocr_reply)
-                return self._reply(state, turn, intent, "needs_input" if ocr_reply.status == "needs_input" else "empty", "서류 인식 결과가 준비되지 않았어요.", missing_fields=ocr_reply.missing_fields)
+                return self._reply(state, turn, intent, ocr_reply.status, "서류 인식 결과가 준비되지 않았어요.",
+                                   missing_fields=ocr_reply.missing_fields)
             if not document.can_analyze():
                 self._clear_task(state)
                 return self._reply(state, turn, intent, "ok", "문자 인식만 완료했어요. 서류함에서 연결 항목과 분류를 확인해 주세요.",
                                    data={"pages": ocr_reply.data["pages"]})
             call.ocr_artifact_id = ocr_reply.data["artifact_id"]
-        reply = await self.agents.execute(call)
+            reply = await analyze_document(self.agents, call)
+        else:
+            reply = await self.agents.execute(call)
         self._finish_agent_reply(state, reply)
         if reply.status == "ok":
             state.result_cache[key] = CachedResult(fingerprint=cache_key, agent=agent, data=reply.data, created_at=time.time(), adapter_versions=versions)

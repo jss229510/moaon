@@ -4,6 +4,8 @@ Java 17, Spring Boot 4.1.1, PostgreSQL, Gradle을 사용합니다. DataGrip은 D
 
 ## 새 환경 구성
 
+서류 인식에는 [백엔드 OCR 엔진](document-ocr/read.mjs)을 사용합니다. Node.js 22 이상과 한글 글꼴을 준비하고 `backend`에서 `npm ci --prefix document-ocr`를 실행합니다. 별도 배포 경로를 사용할 경우 `app.document.ocr-script`에 `read.mjs`의 절대 경로를 지정합니다. 마루 AI 서버를 실행하지 않아도 문자를 읽고 마스킹할 수 있습니다.
+
 1. PostgreSQL에서 `moaon_user` 로그인 역할과 `moaon` 데이터베이스를 만듭니다. 비밀번호는 명령줄에 적지 말고 프롬프트에서 설정합니다.
 2. `moaon_user`가 소유한 빈 DB에 [schema.sql](database/postgresql/schema.sql)을 한 번 적용합니다. 서류 보관, 관리자, 도보 거리 테이블을 포함해 31개 테이블을 생성합니다. 계정과 샘플 데이터는 포함하지 않습니다. 새 설치에는 날짜별 SQL을 추가로 실행하지 않습니다.
 3. `.env.example`을 `.env`로 복사하고 `DB_PASSWORD`와 `JWT_SECRET`을 채웁니다. `JWT_SECRET`은 무작위 32바이트 이상의 Base64 값이어야 합니다. `.env`는 Git에 추가하지 않습니다.
@@ -71,5 +73,5 @@ Hibernate는 `ddl-auto=validate`로 실제 스키마를 확인하며 테이블�
 
 - DB 회원의 `/api/my/state`는 JPA `user_states` JSONB에 저장하고, 매핑 가능한 항목은 각 도메인 테이블에도 저장합니다. 기존 로컬 JSON은 대체 조회 경로로 남겨 두었습니다.
 - 추천·관심 지역·희망 지역·저장 정책의 관계형 저장은 대응하는 지역·정책 기준 행이 있을 때만 수행합니다. 현재 기준 데이터 적재는 별도 작업입니다.
-- 계약 파일 본문은 로컬 업로드 경로에, 신규 업로드 메타데이터는 `document_reviews`에 저장합니다.
+- 신규 서류는 사용자 확인 후 마스킹 PDF와 검증된 추출 정보를 `document_reviews`에 저장합니다. 업로드한 원본은 영구 저장하지 않습니다.
 - 기존 JSON 데이터를 PostgreSQL로 일괄 이관하지 않았습니다.

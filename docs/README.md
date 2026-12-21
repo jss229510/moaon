@@ -19,7 +19,7 @@
 
 ## 로컬 실행
 
-Node.js 22 이상과 한글 글꼴을 준비한다. backend/document-ocr에서 npm ci로 의존성을 설치한다. Spring 프로세스의 PATH에서 node를 찾을 수 있어야 한다. 백엔드는 backend 디렉터리에서 실행하거나 app.document.ocr-script에 read.mjs 절대 경로를 지정한다. 파일당 최대 10 MiB, PDF 최대 10쪽이다. [DB 적용 방법과 기동 주의점](database/README.md)을 함께 확인한다.
+Node.js 22 이상과 한글 글꼴을 준비한다. 저장소 루트에서 `npm ci --prefix backend/document-ocr`로 [백엔드 OCR 엔진](../backend/document-ocr/read.mjs)의 의존성을 설치한다. Spring 프로세스의 PATH에서 node를 찾을 수 있어야 한다. 저장소 루트 또는 backend에서 실행할 수 있다. 다른 위치에서 실행할 때는 `app.document.ocr-script`에 read.mjs 절대 경로를 지정한다. 파일당 최대 10 MiB, PDF 최대 10쪽이다. [서류 분석 에이전트](../maru-ai/ocr_agent/README.md)와 [DB 적용 방법](database/README.md)을 함께 확인한다.
 
 ## 20개 항목별 처리 기준
 
