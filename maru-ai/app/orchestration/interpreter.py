@@ -9,6 +9,28 @@ from .errors import CoordinationError
 from .models import Conditions, Intent, Interpretation, redact_identifiers
 
 
+# 한글 숫자는 십·백·천 단위를 내림차순으로 쓴 명확한 표현만 변환한다.
+def korean_number(text: str) -> int | None:
+    digits = dict(zip("일이삼사오육칠팔구", range(1, 10)))
+    units = {"천": 1000, "백": 100, "십": 10}
+    total, digit, previous_unit = 0, None, 10000
+    for char in text:
+        if char in digits:
+            if digit is not None:
+                return None
+            digit = digits[char]
+        elif char in units:
+            unit = units[char]
+            if unit >= previous_unit:
+                return None
+            total += (digit if digit is not None else 1) * unit
+            digit, previous_unit = None, unit
+        else:
+            return None
+    return total + (digit or 0) if text else None
+
+
+# 명확한 요청과 조건은 외부 모델을 호출하지 않고 규칙으로 해석한다.
 class RuleInterpreter:
     """Local, conservative fallback for explicit Korean phrases; no invented facts."""
     async def interpret(self, message: str, conditions: Conditions, *, income_consent: bool = False) -> Interpretation:
@@ -16,9 +38,12 @@ class RuleInterpreter:
             return Interpretation(intent=Intent.UNSUPPORTED)
         updates = {}
         for word, field in (("보증금", "deposit_won"), ("월세", "monthly_rent_won"), ("소득", "income_won")):
-            match = re.search(word + r"\s*(?:은|는|을|를|이|가)?\s*([\d,]+(?:\.\d+)?)\s*(억|만)?\s*원", message)
+            match = re.search(word + r"\s*(?:은|는|을|를|이|가)?\s*([\d,]+(?:\.\d+)?|[일이삼사오육칠팔구십백천]+)\s*(억|만)?\s*원", message)
             if match:
-                amount = Decimal(match[1].replace(",", "")) * {"억": 100_000_000, "만": 10_000, None: 1}[match[2]]
+                number = korean_number(match[1]) if re.fullmatch(r"[일이삼사오육칠팔구십백천]+", match[1]) else Decimal(match[1].replace(",", ""))
+                if number is None:
+                    continue
+                amount = Decimal(number) * {"억": 100_000_000, "만": 10_000, None: 1}[match[2]]
                 if amount != amount.to_integral_value():
                     raise CoordinationError("INVALID_AMOUNT")
                 updates[field] = int(amount)
@@ -26,16 +51,27 @@ class RuleInterpreter:
             match = re.search(label + r"\s*[:=]\s*([^,;\n]{1,80})", message)
             if match:
                 updates[field] = match[1].strip()
+        # 자연어 근무지는 명시된 위치 문장만 받고 좌표는 추측하지 않는다.
+        workplace = re.search(r"(?:회사|직장|근무지|통학지)\s*(?:위치)?\s*(?:은|는|이|가)\s*([가-힣A-Za-z0-9 ]{1,60}?)(?:이야|이에요|예요|입니다)(?:[.!?]|$)", message)
+        if workplace and "workplace" not in updates:
+            updates["workplace"] = workplace[1].strip()
         if "전세" in message:
             updates["lease_type"] = "JEONSE"
         elif "월세" in message:
             updates["lease_type"] = "MONTHLY"
         commute = re.search(r"(?:통근|출근|통학)\s*(?:시간)?\s*(\d{1,3})\s*분", message)
+        if not commute and re.search(r"(?:출근|통근|통학|동네)", message):
+            commute = re.search(r"(?<![\d.])(\d{1,3})\s*분\s*(?:안|이내|이하)", message)
         if commute:
             updates["max_commute_minutes"] = int(commute[1])
         for term, value in (("자가용", "CAR"), ("버스만", "BUS_ONLY"), ("지하철만", "SUBWAY_ONLY"), ("대중교통", "TRANSIT")):
             if term in message:
                 updates["transport_mode"] = value
+        # 둘 이상의 교통수단이 함께 나오면 단일 수단을 임의로 확정하지 않는다.
+        if "transport_mode" not in updates:
+            modes = {value for pattern, value in ((r"(?:지하철|전철)(?:로|을|를|이용)", "SUBWAY_ONLY"), (r"버스(?:로|를|이용)", "BUS_ONLY"), (r"(?:차|자동차)로", "CAR")) if re.search(pattern, message)}
+            if len(modes) == 1:
+                updates["transport_mode"] = modes.pop()
         move = re.search(r"입주\s*(?:일)?\s*[:=]?\s*(\d{4}-\d{2}-\d{2})", message)
         if move:
             updates["move_date"] = move[1]
@@ -63,6 +99,7 @@ class RuleInterpreter:
         return Interpretation(intent=intent, updates=Conditions.model_validate(updates))
 
 
+# 구조화된 모델 응답에 사용할 스키마를 엄격한 형태로 바꾼다.
 def strict_schema(schema: dict) -> dict:
     """Responses strict schemas require all properties, including nullable ones."""
     if isinstance(schema, dict):
@@ -76,6 +113,7 @@ def strict_schema(schema: dict) -> dict:
     return schema
 
 
+# 모호한 문장을 구조화된 의도와 조건으로 해석한다.
 class OpenAIInterpreter:
     def __init__(self, api_key: str, model: str = "gpt-4.1-mini", transport=None):
         self._key = api_key
@@ -83,11 +121,10 @@ class OpenAIInterpreter:
         self.transport = transport
 
     async def interpret(self, message: str, conditions: Conditions, *, income_consent: bool = False) -> Interpretation:
-        # A raw message can contain unrecognized income phrasing. Regex redaction
-        # cannot guarantee consent, so no external interpretation is allowed here.
+        # 원문에 감지되지 않은 소득 정보가 있을 수 있으므로 동의 없이 외부로 보내지 않는다.
         if not income_consent:
             return await RuleInterpreter().interpret(message, conditions)
-        # Income is excluded; no document, agent response or entire history enters the prompt.
+        # 프롬프트에서 소득, 문서, 에이전트 응답과 전체 대화 기록을 제외한다.
         context = conditions.model_dump(mode="json", exclude={"income_won", "income_basis", "age_years", "homeless", "lives_apart"}, exclude_none=True)
         body = {
             "model": self.model, "store": False, "max_output_tokens": 700,
@@ -126,6 +163,7 @@ class OpenAIInterpreter:
             raise CoordinationError("LLM_UNAVAILABLE", 503, True) from None
 
 
+# 규칙 해석과 모델 해석을 요청과 동의 상태에 따라 선택한다.
 class HybridInterpreter:
     """Exact commands need no LLM. Open-ended phrasing gets one structured call."""
     def __init__(self, llm):

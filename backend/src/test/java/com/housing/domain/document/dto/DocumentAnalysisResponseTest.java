@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.housing.domain.document.enums.DocumentType;
+import com.housing.domain.document.enums.ChecklistItemType;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -21,7 +22,7 @@ class DocumentAnalysisResponseTest {
         var classification = new DocumentClassificationDto(null, "임대차계약서", null, false, null);
         assertEquals(DocumentType.UNKNOWN, classification.documentTypeCode());
         assertTrue(classification.needsReview());
-        assertFalse(classification.requiresDetailedAnalysis());
+        assertFalse(classification.requiresDetailedAnalysis(ChecklistItemType.LEASE_AGREEMENT));
         assertFalse(classification.reviewReason().isBlank());
         assertEquals(classification, mapper.readValue(mapper.writeValueAsString(classification),
                 DocumentClassificationDto.class));
@@ -46,7 +47,7 @@ class DocumentAnalysisResponseTest {
         assertNull(response.documentType());
         assertEquals(DocumentType.UNKNOWN, response.classification().documentTypeCode());
         assertTrue(response.classification().needsReview());
-        assertFalse(response.classification().requiresDetailedAnalysis());
+        assertFalse(response.classification().requiresDetailedAnalysis(ChecklistItemType.LEASE_AGREEMENT));
         assertTrue(response.classification().classificationEvidence().isEmpty());
     }
 

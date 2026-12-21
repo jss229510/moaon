@@ -48,7 +48,8 @@ function searchNearest(kakao, type, location) {
 
   return new Promise((resolve, reject) => {
     const findNearestResult = (results) => results.find((result) =>
-      !type.nameKeywords || type.nameKeywords.some((keyword) => result.place_name.includes(keyword)));
+      (!type.nameKeywords || type.nameKeywords.some((keyword) => result.place_name.includes(keyword)))
+      && (type.matchesPlace?.(result) ?? true));
 
     const toPlace = (result) => {
       const distance = Number(result.distance);

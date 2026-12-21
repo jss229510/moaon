@@ -1,6 +1,58 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applySharing, changePreparation, restoreChecks, sharingCandidate, summarizeStages } from "./documentStages.js";
+import { applySharing, changePreparation, restoreChecks, reviewForFile, sharingCandidate, summarizeStages } from "./documentStages.js";
+
+const policies = [
+  { targets: { "2": ["LEASE_CONTRACT"] } },
+  { targets: { fixedDate: ["FIXED_DATE_RECORD", "LEASE_CONTRACT"] } },
+  { targets: { nationalTax: ["NATIONAL_TAX_CERTIFICATE"], localTax: ["LOCAL_TAX_CERTIFICATE"] } },
+  { targets: { registry: ["REAL_ESTATE_REGISTER"] } },
+  ...["depositTransfer", "balanceTransfer", "rentTransfer"].map(id => ({ targets: { [id]: ["TRANSFER_RECEIPT"] } })),
+];
+
+function verifiedFile(documentTypeCode) {
+  return { fileId: "a", progress: { ocrStatus: "COMPLETED", classificationStatus: "COMPLETED",
+    documentTypeCode, stage: "CONTRACT", itemId: "2", detailedAnalysisAllowed: true } };
+}
+
+test("서류 분류는 서버 코드와 사용 목적을 함께 확인한다", () => {
+  const file = verifiedFile("LEASE_CONTRACT");
+  assert.equal(reviewForFile(file, 2, policies).canAnalyze, true);
+  assert.equal(reviewForFile(file, "fixedDate", policies).canAnalyze, false);
+  assert.equal(reviewForFile(file, undefined, policies).canAnalyze, false);
+  assert.equal(reviewForFile(verifiedFile("REAL_ESTATE_REGISTER"), "registry", policies).verified, "registry");
+  assert.equal(reviewForFile(verifiedFile("NATIONAL_TAX_CERTIFICATE"), "localTax", policies).verified, "mismatch");
+  assert.equal(reviewForFile(verifiedFile("UNKNOWN"), 2, policies).canAnalyze, false);
+  file.progress.classificationStatus = "NEEDS_REVIEW";
+  assert.equal(reviewForFile(file, 2, policies).verified, null);
+  assert.equal(reviewForFile({ originalName: "계약서.pdf" }, 2, policies).ocr, "대기");
+});
+
+test("계약서를 공유해도 확정일자 부여는 직접 확인해야 한다", () => {
+  const file = verifiedFile("LEASE_CONTRACT");
+  const { groups } = summarizeStages([file], { a: 2 }, { a: 2 });
+  assert.equal(sharingCandidate(groups, 2), null);
+  const sharing = sharingCandidate(groups, 2, ["a"]);
+  const { _fileTypes, _checks } = applySharing({ ...sharing, fileIds: ["a"] }, {}, { a: 2 });
+  assert.deepEqual(_fileTypes.a, [2, "fixedDate"]);
+  const summary = summarizeStages([file], _fileTypes, { a: 2 }, _checks);
+  assert.equal(summary.completed, 1);
+  const fixed = summary.groups[2].items.find(item => item.id === "fixedDate");
+  assert.equal(fixed.count, 1);
+  assert.equal(fixed.checked, false);
+  assert.equal(fixed.mismatch, false);
+  assert.equal(summarizeStages([file], _fileTypes, { a: 2 }, { fixedDate: true }).completed, 2);
+});
+
+test("이체확인증은 선택한 용도 한 곳에만 반영한다", () => {
+  for (const id of ["depositTransfer", "balanceTransfer", "rentTransfer"]) {
+    const file = verifiedFile("TRANSFER_RECEIPT");
+    const review = reviewForFile(file, id, policies);
+    assert.equal(review.verified, id);
+    assert.equal(review.canAnalyze, false);
+    assert.equal(summarizeStages([file], { a: id }, { a: review.verified }).completed, 1);
+  }
+});
 
 function taxSummary(types, checks = {}) {
   const files = types.map((_, fileId) => ({ fileId }));

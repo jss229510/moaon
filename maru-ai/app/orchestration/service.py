@@ -8,19 +8,24 @@ from uuid import UUID
 
 from pydantic import ValidationError
 
+from ocr_agent.service import analyze_document, document_inputs
+
 from .agents import AgentRegistry
 from .errors import CoordinationError
-from .gateway import Principal
-from .models import Agent, AgentCall, CachedResult, Conditions, Context, Intent, Reply, Turn
+from .gateway import Principal, SpringGateway
+from .models import Agent, AgentCall, CachedResult, CommuteConditions, CommuteRecommendationRequest, Conditions, Context, Intent, Reply, Turn
+from .neighborhood import SpringCommuteClient
 from .store import SavedReply
 
 LOG = logging.getLogger("maru.execution")
+# 요청 의도에 따라 담당 전문 에이전트를 선택한다.
 ROUTES = {
     Intent.NEIGHBORHOOD: Agent.NEIGHBORHOOD, Intent.PROPERTY_SEARCH: Agent.PROPERTY,
     Intent.COMPARE: Agent.COMPARE, Intent.POLICY: Agent.POLICY,
     Intent.DOCUMENT: Agent.DOCUMENT, Intent.SCHEDULE: Agent.MANAGEMENT,
     Intent.NOTIFICATIONS: Agent.MANAGEMENT,
 }
+# 조건이 바뀌면 영향을 받는 이전 결과를 다시 계산하도록 연결한다.
 DEPENDENCIES = {
     Agent.NEIGHBORHOOD: {"region", "workplace", "deposit_won", "monthly_rent_won", "lease_type", "room_type", "max_commute_minutes", "transport_mode"},
     Agent.PROPERTY: {"region", "deposit_won", "monthly_rent_won", "lease_type", "room_type"},
@@ -44,10 +49,14 @@ def fingerprint(value) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":"), default=str).encode()).hexdigest()
 
 
+# 인증과 현재 맥락 확인부터 전문 에이전트 실행 및 결과 저장까지 조율한다.
 class Orchestrator:
-    def __init__(self, store, gateway, interpreter, agents: AgentRegistry, *, deadline=25):
+    def __init__(self, store, gateway, interpreter, agents: AgentRegistry, *, deadline=25, commute_client=None):
         self.store, self.gateway, self.interpreter, self.agents = store, gateway, interpreter, agents
         self.deadline = deadline
+        self.commute_client = commute_client
+        if self.commute_client is None and isinstance(gateway, SpringGateway):
+            self.commute_client = SpringCommuteClient(gateway.base_url, gateway.transport)
 
     async def _context(self, principal):
         try:
@@ -59,8 +68,9 @@ class Orchestrator:
         except (ValidationError, ValueError, TypeError):
             raise CoordinationError("SPRING_CONTEXT_INVALID", 502) from None
 
+    # 저장된 대화를 불러올 때 현재 권한과 동의 상태를 다시 확인한다.
     async def restore(self, principal, conversation):
-        # Build a current read view without overwriting an in-flight turn's state.
+        # 진행 중인 요청의 상태를 덮어쓰지 않고 현재 조회 결과를 만든다.
         try:
             async with asyncio.timeout(6):
                 await self.gateway.authorize(principal)
@@ -78,8 +88,9 @@ class Orchestrator:
         return fingerprint({"snapshot": context.model_dump(mode="json"),
                             "adapters": {agent.value: self.agents.version(agent) for agent in Agent}})
 
+    # 요청의 중복 여부와 처리권을 확인하고 결과를 저장한다.
     async def turn(self, principal: Principal, conversation: UUID, turn: Turn) -> Reply:
-        # Authenticate even idempotent replays; expired JWTs cannot retrieve cached replies.
+        # 같은 요청의 재응답도 인증해 만료된 JWT로 캐시를 조회하지 못하게 한다.
         try:
             async with asyncio.timeout(6):
                 await self.gateway.authorize(principal)
@@ -105,7 +116,7 @@ class Orchestrator:
                 receipt_context = self._receipt_context(context)
                 self._sync(state, context)
                 result = await self._execute(state, context, turn)
-                # Reject a late result if Spring changed property, document or relevant conditions.
+                # 처리 중 매물, 문서 또는 관련 조건이 바뀌었다면 늦게 도착한 결과를 거부한다.
                 latest = await self.gateway.snapshot(principal)
                 if fingerprint(context) != fingerprint(latest):
                     self._sync(state, latest)
@@ -131,11 +142,12 @@ class Orchestrator:
         except BaseException:
             await asyncio.to_thread(self.store.release, principal.owner, conversation, generation)
             raise
-        # No user identifier, prompt, token, file name, income or agent data in logs.
+        # 로그에 사용자 ID, 프롬프트, 토큰, 파일명, 소득과 에이전트 데이터를 남기지 않는다.
         LOG.info("execution request=%s intent=%s status=%s code=%s elapsed_ms=%d", turn.request_id, result.intent, result.status, result.error_code, (time.monotonic()-started)*1000)
         return result
 
     @staticmethod
+    # 최신 사용자 정보와 저장된 조건을 동기화하고 영향을 받는 결과를 비운다.
     def _sync(state, context):
         spring = context.conditions.model_dump(mode="json")
         if not context.income_consent:
@@ -155,7 +167,7 @@ class Orchestrator:
             for key in list(state.result_cache):
                 if DEPENDENCIES[state.result_cache[key].agent] & changed:
                     del state.result_cache[key]
-        # Resource changes invalidate only results that depend on those resources.
+        # 자료 변경 시 해당 자료에 의존하는 결과만 무효화한다.
         selected = next((item for item in context.properties if item.id == context.selected_property_id), None)
         resources = fingerprint(selected)
         if state.context_fingerprint and state.context_fingerprint != resources:
@@ -189,6 +201,7 @@ class Orchestrator:
                 or (intent == Intent.DOCUMENT and turn.document_id is not None and turn.document_id != state.pending_document_id)
                 or (intent == Intent.COMPARE and bool(turn.property_ids) and turn.property_ids != state.pending_property_ids))
 
+    # 이어서 처리할 작업과 선택한 문서 또는 매물을 준비한다.
     def _prepare_task(self, state, context, turn, intent):
         if self._task_changed(state, turn, intent):
             self._clear_task(state)
@@ -204,20 +217,19 @@ class Orchestrator:
             state.pending_property_ids = list(turn.property_ids)
         state.pending_refresh = state.pending_refresh or turn.refresh
         if state.pending_refresh:
-            # Persist refresh intent before any agent call or confirmation wait.
-            # Exceptions cannot leave an earlier success available as a fallback.
+            # 호출이나 확인 대기 전에 새로고침 의도를 저장해 이전 성공 결과로 대체하지 않게 한다.
             state.result_cache.pop(ROUTES[intent].value, None)
 
     def _finish_agent_reply(self, state, reply):
         if reply.status != "ok" and state.pending_intent in ROUTES:
-            # A refresh that needs more input (or is now empty) supersedes an
-            # earlier successful result; it must not bypass the pending task.
+            # 새로고침에 입력이 필요하거나 결과가 비면 이전 성공보다 현재 대기 작업을 우선한다.
             state.result_cache.pop(ROUTES[state.pending_intent].value, None)
         if reply.status == "needs_input":
             state.pending_missing_fields = list(reply.missing_fields)
         elif reply.status in ("ok", "empty"):
             self._clear_task(state)
 
+    # 확인과 취소, 입력 부족, 에이전트 호출 순서에 따라 요청을 처리한다.
     async def _execute(self, state, context, turn):
         if turn.condition_decision == "cancel":
             state.pending_conditions = None
@@ -252,10 +264,13 @@ class Orchestrator:
         else:
             if parsed is None:
                 parsed = await self.interpreter.interpret(turn.message, state.conditions.model_copy(deep=True), income_consent=context.income_consent)
-            # An injected interpreter cannot bypass the same schema as the real LLM.
+            # 주입된 해석기도 실제 LLM과 동일한 스키마 검증을 거친다.
             from .models import Interpretation
             parsed = Interpretation.model_validate(parsed.model_dump(mode="json"))
             interpretation_intent = parsed.intent
+            if (turn.workplaceSelection is not None and state.pending_intent == Intent.NEIGHBORHOOD
+                    and parsed.intent == Intent.UNCLEAR):
+                interpretation_intent = Intent.NEIGHBORHOOD
             if parsed.intent in (Intent.UNSUPPORTED, Intent.CHAT, Intent.HELP, Intent.PREVIOUS, Intent.UNCLEAR):
                 parsed.updates = Conditions()
             task_intent = parsed.intent if parsed.intent in ROUTES else state.pending_intent if parsed.intent in (Intent.CONDITIONS, Intent.CHANGE_CONDITIONS) else None
@@ -279,6 +294,8 @@ class Orchestrator:
             if parsed.intent in (Intent.CONDITIONS, Intent.CHANGE_CONDITIONS) and state.pending_intent:
                 interpretation_intent = state.pending_intent
         intent = interpretation_intent
+        if intent == Intent.NEIGHBORHOOD and turn.workplaceSelection is not None:
+            return await self._recommend_commute(state, turn)
         if intent == Intent.PREVIOUS:
             state.result_cache = {
                 key: value for key, value in state.result_cache.items()
@@ -306,23 +323,22 @@ class Orchestrator:
             missing += [key for key in fields if getattr(state.conditions, key) is None]
             if agent == Agent.NEIGHBORHOOD and not context.workplace_coordinates_verified:
                 missing.append("workplace_coordinates")
-        if agent in (Agent.POLICY, Agent.DOCUMENT) and selected is None:
+        related_property = selected if agent == Agent.POLICY else None
+        if agent == Agent.POLICY and selected is None:
             missing.append("selected_property")
         property_ids = state.pending_property_ids if agent == Agent.COMPARE else []
         properties = [item for item in context.properties if item.id in property_ids]
         if agent == Agent.COMPARE and (len(properties) < 2 or len(properties) != len(property_ids)):
             missing.append("property_ids")
-        if agent != Agent.DOCUMENT:
+        document = None
+        if agent == Agent.DOCUMENT:
+            document_id = turn.document_id or state.pending_document_id
             state.pending_document_id = None
-        document_id = turn.document_id or state.pending_document_id
-        document = next((item for item in context.documents if item.id == document_id), None)
-        if agent == Agent.DOCUMENT and document is None:
-            if document_id:
-                state.pending_document_id = None
-                raise CoordinationError("DOCUMENT_NOT_FOUND", 404)
-            missing.append("document_id")
-        if agent == Agent.DOCUMENT and document is not None:
-            state.pending_document_id = document.id
+            document, related_property, required = document_inputs(context.documents, document_id, selected)
+            state.pending_document_id = document.id if document else None
+            missing.extend(required)
+        else:
+            state.pending_document_id = None
         if missing:
             state.pending_intent = intent
             missing = list(dict.fromkeys(missing))
@@ -330,32 +346,73 @@ class Orchestrator:
         minimal = Conditions.model_validate({key: getattr(state.conditions, key) for key in DEPENDENCIES[agent]})
         call = AgentCall(request_id=turn.request_id, conversation_id=state.id, condition_version=state.condition_version,
                          agent=agent, intent=intent, conditions=minimal,
-                         property=selected if agent in (Agent.POLICY, Agent.DOCUMENT) else None,
-                         properties=properties if agent == Agent.COMPARE else [], document=document if agent == Agent.DOCUMENT else None)
+                         property=related_property, properties=properties if agent == Agent.COMPARE else [],
+                         document=document)
         key = agent.value
         inputs = call.model_dump(mode="json", exclude={"request_id", "conversation_id", "condition_version"})
         versions = self._adapter_versions(agent)
         inputs["adapter_versions"] = versions
         cache_key = fingerprint(inputs)
         cached = state.result_cache.get(key)
-        if not state.pending_refresh and cached and cached.fingerprint == cache_key and time.time()-cached.created_at < 300:
+        if (not state.pending_refresh and cached and cached.fingerprint == cache_key
+                and (agent != Agent.DOCUMENT or document.can_analyze()) and time.time()-cached.created_at < 300):
             self._clear_task(state)
             return self._reply(state, turn, intent, "ok", "같은 입력으로 확인한 결과를 다시 보여드릴게요.", data=cached.data)
         if agent == Agent.DOCUMENT:
-            # OCR is a separate dependency, not a parallel contract-analysis call.
+            # 백엔드 판독 결과 참조를 확보한 뒤에만 서류 분석 에이전트를 호출한다.
             ocr = call.model_copy(update={"agent": Agent.OCR, "conditions": Conditions()})
             ocr_reply = await self.agents.execute(ocr)
             if ocr_reply.status != "ok":
                 self._finish_agent_reply(state, ocr_reply)
-                return self._reply(state, turn, intent, "needs_input" if ocr_reply.status == "needs_input" else "empty", "서류 인식 결과가 준비되지 않았어요.", missing_fields=ocr_reply.missing_fields)
+                return self._reply(state, turn, intent, ocr_reply.status, "서류 인식 결과가 준비되지 않았어요.",
+                                   missing_fields=ocr_reply.missing_fields)
+            if not document.can_analyze():
+                self._clear_task(state)
+                return self._reply(state, turn, intent, "ok", "문자 인식만 완료했어요. 서류함에서 연결 항목과 분류를 확인해 주세요.",
+                                   data={"pages": ocr_reply.data["pages"]})
             call.ocr_artifact_id = ocr_reply.data["artifact_id"]
-        reply = await self.agents.execute(call)
+            reply = await analyze_document(self.agents, call)
+        else:
+            reply = await self.agents.execute(call)
         self._finish_agent_reply(state, reply)
         if reply.status == "ok":
             state.result_cache[key] = CachedResult(fingerprint=cache_key, agent=agent, data=reply.data, created_at=time.time(), adapter_versions=versions)
         status = {"ok": "ok", "empty": "empty", "needs_input": "needs_input"}[reply.status]
         message = {"ok": "확인된 구조화 결과입니다. 추가 확인 사항과 근거를 함께 살펴보세요.", "empty": "현재 입력에 맞는 결과가 없어요.", "needs_input": "분석에 필요한 추가 정보를 확인해 주세요."}[status]
         return self._reply(state, turn, intent, status, message, data=reply.data, missing_fields=reply.missing_fields)
+
+    async def _recommend_commute(self, state, turn):
+        missing = [
+            field for field in ("transport_mode", "max_commute_minutes")
+            if getattr(state.conditions, field) is None
+        ]
+        if missing:
+            state.pending_intent = Intent.NEIGHBORHOOD
+            return self._reply(
+                state, turn, Intent.NEIGHBORHOOD, "needs_input",
+                " ".join(QUESTIONS[field] for field in missing), missing_fields=missing,
+            )
+        if self.commute_client is None:
+            raise CoordinationError("AGENT_UNAVAILABLE", 503)
+        selection = turn.workplaceSelection
+        request = CommuteRecommendationRequest(
+            analysisId=turn.request_id,
+            commute=CommuteConditions(
+                workplaceName=selection.workplaceName,
+                workplaceLatitude=selection.workplaceLatitude,
+                workplaceLongitude=selection.workplaceLongitude,
+                searchAreaCode=selection.searchAreaCode or "ALL",
+                mode=state.conditions.transport_mode,
+                maxCommuteMinutes=state.conditions.max_commute_minutes,
+            ),
+        )
+        result = await self.commute_client.recommend(request)
+        self._clear_task(state)
+        status = "ok" if result.candidates else "empty"
+        message = "통근 조건으로 조회한 지역 후보예요." if result.candidates else "조회된 지역 후보가 없어요."
+        return self._reply(
+            state, turn, Intent.NEIGHBORHOOD, status, message, data=result.model_dump(mode="json"),
+        )
 
     def _adapter_versions(self, agent):
         dependencies = (agent, Agent.OCR) if agent == Agent.DOCUMENT else (agent,)

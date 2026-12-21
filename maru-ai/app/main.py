@@ -18,7 +18,14 @@ from app.graph.workflow import graph
 from app.schemas.contracts import RunRequest, RunResponse
 
 
+def is_sqlite_locked(error: sqlite3.OperationalError) -> bool:
+    code = getattr(error, "sqlite_errorcode", None)
+    # 확장 오류 코드에서도 기본 오류 코드를 확인해 잠금만 구분한다.
+    return isinstance(code, int) and (code & 0xFF) in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
+
+
 def create_app(orchestrator=None, *, service_token=None, testing=False):
+    # 테스트에서 전달한 총괄 객체와 운영 환경의 설정을 구분한다.
     application = FastAPI(title="MOAON Maru Coordinator", version="1.0.0")
     token = service_token if service_token is not None else os.environ.get("MARU_SERVICE_TOKEN", "")
     if orchestrator is not None and orchestrator.agents.testing and not testing:
@@ -27,6 +34,7 @@ def create_app(orchestrator=None, *, service_token=None, testing=False):
 
     @application.middleware("http")
     async def limit_request(request: Request, call_next):
+        # 내부 POST 요청의 길이와 본문 크기를 확인한다.
         if request.url.path.startswith("/internal/ai/") and request.method == "POST":
             try:
                 length = int(request.headers.get("content-length", "-1"))
@@ -44,9 +52,16 @@ def create_app(orchestrator=None, *, service_token=None, testing=False):
     async def coordination_error(request, error):
         return JSONResponse({"error_code": error.code, "retryable": error.retryable}, status_code=error.status)
 
+    @application.exception_handler(sqlite3.OperationalError)
+    async def sqlite_operational_error(request, error):
+        # 일시적인 DB 잠금과 그 밖의 저장소 오류를 구분한다.
+        if is_sqlite_locked(error):
+            return JSONResponse({"error_code": "STATE_STORE_BUSY", "retryable": True}, status_code=503)
+        return JSONResponse({"error_code": "INTERNAL_ERROR", "retryable": False}, status_code=500)
+
     @application.exception_handler(RequestValidationError)
     async def invalid_request(request, error):
-        # Pydantic input values may include sensitive messages or headers. Never echo them.
+        # 입력값에는 민감한 메시지나 헤더가 있을 수 있으므로 오류 위치만 반환한다.
         return JSONResponse({"error_code": "INVALID_REQUEST", "fields": [".".join(map(str, item["loc"])) for item in error.errors()]}, status_code=422)
 
     @application.exception_handler(Exception)
@@ -56,6 +71,7 @@ def create_app(orchestrator=None, *, service_token=None, testing=False):
     def principal(authorization: str = Header(default=""),
                   x_authenticated_user: str = Header(default=""),
                   x_user_authorization: str = Header(default="")):
+        # 서버 간 토큰과 사용자 식별자를 검사하고 사용자 인증 정보는 Spring 확인에 전달한다.
         if len(token) < 32:
             raise CoordinationError("SERVICE_NOT_CONFIGURED", 503)
         if not hmac.compare_digest(authorization.encode(), ("Bearer " + token).encode()):
@@ -65,6 +81,7 @@ def create_app(orchestrator=None, *, service_token=None, testing=False):
         return Principal(x_authenticated_user, x_user_authorization)
 
     def coordinator():
+        # 첫 요청에서 저장소와 Spring 클라이언트를 준비하고 이후에는 재사용한다.
         if application.state.coordinator is None:
             path, spring = os.environ.get("MARU_STATE_DB"), os.environ.get("MARU_SPRING_ORIGIN")
             if not path or not spring:
@@ -72,6 +89,10 @@ def create_app(orchestrator=None, *, service_token=None, testing=False):
             interpreter = HybridInterpreter(OpenAIInterpreter(os.environ["OPENAI_API_KEY"], os.environ.get("MOAON_OPENAI_MODEL", "gpt-4.1-mini"))) if os.environ.get("OPENAI_API_KEY") else RuleInterpreter()
             try:
                 application.state.coordinator = Orchestrator(StateStore(path), SpringGateway(spring), interpreter, AgentRegistry())
+            except sqlite3.OperationalError as error:
+                if is_sqlite_locked(error):
+                    raise
+                raise CoordinationError("SERVICE_NOT_CONFIGURED", 503) from None
             except (ValueError, OSError, sqlite3.Error):
                 raise CoordinationError("SERVICE_NOT_CONFIGURED", 503) from None
         return application.state.coordinator
@@ -82,12 +103,13 @@ def create_app(orchestrator=None, *, service_token=None, testing=False):
 
     @application.post("/internal/ai/run", response_model=RunResponse)
     def run(req: RunRequest):
-        # Compatibility endpoint: same DTO, unavailable instead of fabricated success.
+        # 기존 요청 형식을 유지하되 연결되지 않은 에이전트를 성공으로 꾸미지 않는다.
         state = graph.invoke(req.model_dump(), config={"recursion_limit": 5})
         return RunResponse(**state)
 
     @application.post("/internal/ai/v1/conversations")
     async def create_conversation(who: Principal = Depends(principal), service=Depends(coordinator)):
+        # Spring에서 사용자를 확인한 뒤 대화 상태를 생성한다.
         await service.gateway.authorize(who)
         import asyncio
         state = await asyncio.to_thread(service.store.create, who.owner)
@@ -95,6 +117,7 @@ def create_app(orchestrator=None, *, service_token=None, testing=False):
 
     @application.get("/internal/ai/v1/conversations/{conversation_id}")
     async def conversation(conversation_id: UUID, who: Principal = Depends(principal), service=Depends(coordinator)):
+        # 해당 사용자의 대화와 현재 조건을 복원한다.
         state = await service.restore(who, conversation_id)
         return {"conversation_id": state.id, "revision": state.revision, "condition_version": state.condition_version,
                 "stage": state.stage, "conditions": state.conditions.model_dump(mode="json", exclude_none=True),
@@ -102,6 +125,7 @@ def create_app(orchestrator=None, *, service_token=None, testing=False):
 
     @application.post("/internal/ai/v1/conversations/{conversation_id}/turns", response_model=Reply)
     async def turn(conversation_id: UUID, body: Turn, who: Principal = Depends(principal), service=Depends(coordinator)):
+        # 한 번의 사용자 입력을 총괄 서비스에 전달한다.
         return await service.turn(who, conversation_id, body)
 
     return application

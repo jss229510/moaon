@@ -61,6 +61,9 @@ final class KakaoFacilityClient {
 
         Map<String, Facility> places = new LinkedHashMap<>();
         search(origin, search, preference, context, places);
+        if (preference == Preference.PARK) {
+            search(origin, keyword("산책로"), preference, context, places);
+        }
         if (preference == Preference.HOUSEHOLD_GOODS_STORE) {
             try {
                 // Distance sorting can crowd general stores out of the first keyword page.
@@ -115,6 +118,7 @@ final class KakaoFacilityClient {
             case HOUSEHOLD_GOODS_STORE -> keyword("생활용품점");
             case GROCERY_STORE -> keyword("슈퍼마켓");
             case LAUNDROMAT -> keyword("코인세탁소");
+            case PC_BANG -> keyword("PC방");
             case GYM -> keyword("헬스장");
             case LIBRARY -> keyword("도서관");
             case CULTURAL_FACILITY -> "category.json?category_group_code=CT1";
@@ -165,7 +169,8 @@ final class KakaoFacilityClient {
         for (JsonNode document : documents) {
             String category = document.path("category_name").stringValue("");
             String leafCategory = category.substring(category.lastIndexOf('>') + 1).strip();
-            if (preference == Preference.PARK && !leafCategory.endsWith("공원")) {
+            if (preference == Preference.PARK
+                    && !leafCategory.endsWith("공원") && !leafCategory.equals("산책로")) {
                 continue;
             }
             String name = document.path("place_name").stringValue("").strip();
@@ -183,7 +188,9 @@ final class KakaoFacilityClient {
                 BigDecimal latitude = new BigDecimal(document.path("y").stringValue(""));
                 BigDecimal longitude = new BigDecimal(document.path("x").stringValue(""));
                 String id = document.path("id").stringValue("");
-                String key = id.isBlank() ? name + "|" + latitude + "|" + longitude : id;
+                String key = preference == Preference.PARK || id.isBlank()
+                        ? name + "|" + latitude.stripTrailingZeros().toPlainString() + "|" + longitude.stripTrailingZeros().toPlainString()
+                        : id;
                 places.putIfAbsent(key, new Facility(name, new Point(latitude, longitude), distance));
             } catch (NumberFormatException exception) {
                 // Incomplete place coordinates cannot be used to look up a walking route.
@@ -206,6 +213,10 @@ final class KakaoFacilityClient {
                                 && (name.startsWith("DC마트 ") || name.equals("DC마트")
                                     || name.startsWith("DC클럽 ") || name.equals("DC클럽"))));
             }
+            case PC_BANG -> categoryParts(category).contains("게임방,PC방")
+                    && !name.contains("오락실")
+                    && (name.toUpperCase(java.util.Locale.ROOT).contains("PC")
+                        || name.contains("피시") || name.contains("피씨"));
             case LIBRARY -> categoryParts(category).contains("도서관");
             case CULTURAL_FACILITY -> {
                 List<String> parts = categoryParts(category);

@@ -13,10 +13,11 @@ from .models import Conditions, Context, Document, Property
 @dataclass(frozen=True)
 class Principal:
     owner: str
-    # Never persisted, serialized in a response, passed to agents, or logged.
+    # 인증 토큰은 저장, 응답, 에이전트 전달, 로그 기록 대상에서 제외한다.
     user_authorization: str = field(repr=False)
 
 
+# 허용된 Spring 서버 주소 형식만 외부 요청에 사용한다.
 def origin(value: str) -> str:
     parsed = urlsplit(value)
     if parsed.username or parsed.password or parsed.query or parsed.fragment or parsed.path not in ("", "/"):
@@ -28,6 +29,7 @@ def origin(value: str) -> str:
     return value.rstrip("/")
 
 
+# Spring 측 금액 단위를 원 단위로 변환한다.
 def won(value):
     if value is None:
         return None
@@ -39,6 +41,7 @@ def won(value):
     return int(result)
 
 
+# Spring 응답을 총괄 AI가 사용하는 공통 대화 맥락으로 변환한다.
 def map_snapshot(raw_conditions, journey, files) -> Context:
     raw = raw_conditions or {}
     journey = journey or {}
@@ -73,8 +76,8 @@ def map_snapshot(raw_conditions, journey, files) -> Context:
     properties = [Property(id=item["id"], title=item["title"], region=region,
                            deposit_won=won(item.get("deposit")), monthly_rent_won=won(item.get("rent")),
                            maintenance_won=won(item.get("maintenance")), area_square_meters=item.get("area")) for item in homes]
-    documents = [Document(id=item["fileId"], content_type=item["contentType"], size=item["size"]) for item in files]
-    # Legacy views 4/5 are management screens, not additional journey stages.
+    documents = [Document.from_spring(item) for item in files]
+    # 기존 화면 번호 4와 5는 관리 화면이며 별도의 여정 단계가 아니다.
     stage = {1: "explore", 2: "explore", 6: "policy", 3: "contract"}.get(journey.get("view"), "explore" if area else "before_journey")
     return Context(conditions=conditions, income_consent=consent, stage=stage,
                    properties=properties, selected_property_id=group.get("selectedId"), documents=documents)
@@ -86,6 +89,7 @@ class SpringGateway:
         self.base_url = origin(base_url)
         self.transport = transport
 
+    # Spring 인증 결과와 요청의 사용자 ID가 일치하는지 확인한다.
     async def authorize(self, principal: Principal):
         if not principal.user_authorization.startswith("Bearer "):
             raise CoordinationError("USER_AUTH_REQUIRED", 401)
@@ -105,12 +109,13 @@ class SpringGateway:
             identity = json.loads(raw)
             if not isinstance(identity, dict) or identity.get("userId") != principal.owner:
                 raise CoordinationError("USER_CONTEXT_MISMATCH", 403)
-            # /api/users/me also returns a token/email; retain neither.
+            # /api/users/me의 토큰과 이메일은 보관하지 않는다.
         except CoordinationError:
             raise
         except (httpx.HTTPError, ValueError, TypeError):
             raise CoordinationError("USER_AUTH_UNAVAILABLE", 503, True) from None
 
+    # 사용자 조건, 여정, 파일 정보를 가져와 현재 맥락을 구성한다.
     async def snapshot(self, principal: Principal) -> Context:
         await self.authorize(principal)
         if not principal.user_authorization.startswith("Bearer "):
@@ -130,7 +135,7 @@ class SpringGateway:
                     import json
                     return json.loads(raw)
             try:
-                # These three reads do not depend on each other's results.
+                # 세 조회는 서로의 결과에 의존하지 않는다.
                 values = await asyncio.gather(read("/api/my/state/conditions"), read("/api/my/state/journey"), read("/api/my/contract-files"))
                 return map_snapshot(*values)
             except CoordinationError:

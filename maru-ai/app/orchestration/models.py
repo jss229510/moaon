@@ -1,22 +1,14 @@
-from datetime import date
+from datetime import date, time
 from enum import StrEnum
-import re
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl, StringConstraints, field_validator, model_validator
+from pydantic import Field, HttpUrl, StringConstraints, field_validator, model_validator
 
-Text = Annotated[str, StringConstraints(min_length=1, max_length=128, strip_whitespace=True)]
+from ocr_agent.models import Document, DocumentResult
+from .schema import Schema, Text, redact_identifiers
+
 Money = Annotated[int, Field(strict=True, ge=0, le=1_000_000_000_000)]
-
-
-def redact_identifiers(text):
-    text = re.sub(r"(?<!\d)\d{6}[- ]?[1-8]\d{6}(?!\d)", "[주민등록번호 숨김]", text)
-    return re.sub(r"(?<!\d)01[016789][- ]?\d{3,4}[- ]?\d{4}(?!\d)", "[전화번호 숨김]", text)
-
-
-class Schema(BaseModel):
-    model_config = ConfigDict(extra="forbid", validate_assignment=True)
 
 
 class Intent(StrEnum):
@@ -46,6 +38,7 @@ class Agent(StrEnum):
     MANAGEMENT = "management"
 
 
+# 사용자의 주거 조건과 요청 해석 결과를 정의한다.
 class Conditions(Schema):
     region: Text | None = None
     workplace: Text | None = None
@@ -78,12 +71,7 @@ class Property(Schema):
     area_square_meters: Annotated[float, Field(gt=0, le=10000, allow_inf_nan=False)] | None = None
 
 
-class Document(Schema):
-    id: Text
-    content_type: Literal["application/pdf", "image/png", "image/jpeg"]
-    size: Annotated[int, Field(strict=True, gt=0, le=10 * 1024 * 1024)]
-
-
+# Spring에서 확인한 사용자 정보와 보유 자료를 대화 맥락으로 묶는다.
 class Context(Schema):
     """Snapshot resolved by Spring under the end user's credentials, never by an LLM."""
     conditions: Conditions = Field(default_factory=Conditions)
@@ -92,10 +80,11 @@ class Context(Schema):
     properties: Annotated[list[Property], Field(max_length=20)] = Field(default_factory=list)
     selected_property_id: Text | None = None
     documents: Annotated[list[Document], Field(max_length=50)] = Field(default_factory=list)
-    # Geocoding is a trusted service's responsibility. The LLM cannot invent coordinates.
+    # 좌표 변환은 신뢰할 수 있는 서비스가 담당하며 LLM이 좌표를 만들어서는 안 된다.
     workplace_coordinates_verified: bool = False
 
 
+# 정책의 출처와 기준일을 검증하기 위한 근거다.
 class Evidence(Schema):
     url: HttpUrl
     title: Annotated[str, Field(min_length=1, max_length=200)]
@@ -119,6 +108,61 @@ class Recommendation(Schema):
     candidates: Annotated[list[Candidate], Field(max_length=10)]
 
 
+# Java COMMUTE DTO와 지역 후보 표시에 필요한 필드를 정의한다.
+Latitude = Annotated[float, Field(ge=-90, le=90, allow_inf_nan=False)]
+Longitude = Annotated[float, Field(ge=-180, le=180, allow_inf_nan=False)]
+PositiveCount = Annotated[int, Field(strict=True, gt=0)]
+NonnegativeCount = Annotated[int, Field(strict=True, ge=0)]
+WorkplaceName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+SearchAreaCode = Annotated[str, StringConstraints(pattern=r"^(ALL|[0-9]{2}|[0-9]{5}|[0-9]{10})$")]
+
+
+class CommuteConditions(Schema):
+    workplaceName: WorkplaceName
+    workplaceLatitude: Latitude
+    workplaceLongitude: Longitude
+    mode: Literal["CAR", "BUS_ONLY", "SUBWAY_ONLY", "TRANSIT"]
+    maxCommuteMinutes: PositiveCount | None = None
+    maxStraightLineDistanceMeters: PositiveCount | None = None
+    arriveBy: time | None = None
+    searchAreaCode: SearchAreaCode | None = None
+
+    @model_validator(mode="after")
+    def require_commute_limit(self):
+        if self.maxCommuteMinutes is None and self.maxStraightLineDistanceMeters is None:
+            raise ValueError("A commute time or distance limit is required")
+        return self
+
+
+class CommuteRecommendationRequest(Schema):
+    stage: Literal["COMMUTE"] = "COMMUTE"
+    commute: CommuteConditions
+    analysisId: UUID | None = None
+
+
+class CommuteSummary(Schema):
+    minutes: NonnegativeCount | None = None
+    straightLineDistanceMeters: NonnegativeCount | None = None
+    transfers: NonnegativeCount | None = None
+    source: Literal["ROUTE_API", "RENTAL_TRANSACTIONS", "DEMO"] | None = None
+    lookupStatus: Literal["AVAILABLE", "NO_ROUTE", "QUOTA_EXCEEDED", "UNAVAILABLE"]
+
+
+class CommuteCandidate(Schema):
+    regionCode: Text
+    name: Text
+    latitude: Latitude
+    longitude: Longitude
+    status: Literal["MATCHED", "NEEDS_REVIEW", "NOT_MATCHED"]
+    commute: CommuteSummary
+
+
+class CommuteRecommendation(Schema):
+    stage: Literal["COMMUTE"]
+    candidates: list[CommuteCandidate]
+
+
+# 정책의 수혜 여부와 금액 등은 근거와 함께 검증한다.
 class Policy(Schema):
     id: Text
     title: Annotated[str, Field(min_length=1, max_length=200)]
@@ -143,20 +187,12 @@ class PolicyResult(Schema):
     policies: Annotated[list[Policy], Field(max_length=20)]
 
 
+ArtifactId = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$")]
+
+
 class OcrResult(Schema):
-    artifact_id: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$")]
+    artifact_id: ArtifactId
     pages: Annotated[int, Field(strict=True, ge=1, le=100)]
-
-
-class DocumentResult(Schema):
-    summary: Annotated[str, Field(max_length=1500)]
-    warnings: Annotated[list[Text], Field(max_length=20)] = Field(default_factory=list)
-    checks: Annotated[list[Text], Field(max_length=20)] = Field(default_factory=list)
-
-    @field_validator("summary", "warnings", "checks")
-    @classmethod
-    def redact_identifiers(cls, value):
-        return redact_identifiers(value) if isinstance(value, str) else [redact_identifiers(item) for item in value]
 
 
 class ManagementResult(Schema):
@@ -165,6 +201,7 @@ class ManagementResult(Schema):
     requires_confirmation: Literal[True] = True
 
 
+# 비교 결과의 매물 ID는 중복되지 않아야 한다.
 class ComparisonResult(Schema):
     property_ids: Annotated[list[Text], Field(min_length=2, max_length=3)]
     observations: Annotated[list[Text], Field(max_length=20)]
@@ -185,6 +222,14 @@ RESULT_MODELS = {
 }
 
 
+class WorkplaceSelection(Schema):
+    workplaceName: WorkplaceName
+    workplaceLatitude: Annotated[Latitude, Field(strict=True)]
+    workplaceLongitude: Annotated[Longitude, Field(strict=True)]
+    searchAreaCode: SearchAreaCode | None = None
+
+
+# 사용자 요청과 에이전트 간 입출력 형식을 정의한다.
 class Turn(Schema):
     request_id: UUID
     expected_revision: Annotated[int, Field(strict=True, ge=0)]
@@ -193,6 +238,8 @@ class Turn(Schema):
     property_ids: Annotated[list[Text], Field(max_length=3)] = Field(default_factory=list)
     condition_decision: Literal["confirm", "cancel"] | None = None
     refresh: bool = False
+    # Preserve the serialized shape of turns used for existing idempotency receipts.
+    workplaceSelection: WorkplaceSelection | None = Field(default=None, exclude_if=lambda value: value is None)
 
     @field_validator("property_ids")
     @classmethod
@@ -211,7 +258,7 @@ class AgentCall(Schema):
     property: Property | None = None
     properties: list[Property] = Field(default_factory=list)
     document: Document | None = None
-    ocr_artifact_id: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$")] | None = None
+    ocr_artifact_id: ArtifactId | None = None
     intent: Intent
 
 
@@ -251,6 +298,7 @@ class CachedResult(Schema):
     adapter_versions: dict[str, str] = Field(default_factory=dict)
 
 
+# 대화의 조건, 대기 작업, 버전과 재사용할 결과를 저장한다.
 class Conversation(Schema):
     id: UUID
     revision: int = 0

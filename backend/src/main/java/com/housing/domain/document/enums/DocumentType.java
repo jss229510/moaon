@@ -37,6 +37,8 @@ public enum DocumentType {
         return checklistName;
     }
 
+    public Set<String> evidenceLabels() { return evidenceLabels; }
+
     /** 실제 개인정보가 포함될 수 있는 원문 대신 서류별 항목명만 허용한다. */
     public boolean acceptsEvidence(String label) {
         return label != null && evidenceLabels.contains(label);
@@ -53,7 +55,6 @@ public enum DocumentType {
     }
 
     /**
-     * DocumentsPage의 verifiedDocumentIndex와 같은 서류명을 사용한다.
      * 파일명이나 원문 일부를 서류명으로 오인하지 않도록 공백 제거 후 전체 이름을 대조한다.
      */
     public static DocumentType fromDocumentName(String documentName) {

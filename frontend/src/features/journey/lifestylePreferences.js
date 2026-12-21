@@ -11,7 +11,18 @@ const lifestyleSearch = {
   GROCERY_STORE: { label: "마트·슈퍼", keywords: ["마트", "슈퍼마켓"] },
   HOUSEHOLD_GOODS_STORE: { label: "생활용품점", keyword: "다이소" },
   LAUNDROMAT: { label: "코인세탁소", keywords: ["코인세탁소", "셀프빨래방"] },
-  PARK: { label: "공원·산책", keyword: "공원" },
+  PC_BANG: {
+    label: "PC방", keyword: "PC방",
+    matchesPlace: place => (place.category_name ?? "").split(">").map(part => part.trim()).includes("게임방,PC방")
+      && /pc|피시|피씨/i.test(place.place_name ?? "") && !place.place_name.includes("오락실"),
+  },
+  PARK: {
+    label: "공원·산책로", keywords: ["공원", "산책로"],
+    matchesPlace: place => {
+      const category = (place.category_name ?? "").split(">").at(-1).trim();
+      return category.endsWith("공원") || category === "산책로";
+    },
+  },
   GYM: { label: "헬스장", keywords: ["헬스장", "피트니스"] },
   LIBRARY: { label: "도서관", keyword: "도서관" },
   CULTURAL_FACILITY: { label: "문화시설", category: "CT1" },

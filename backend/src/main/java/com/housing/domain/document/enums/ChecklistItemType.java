@@ -1,5 +1,7 @@
 package com.housing.domain.document.enums;
 
+import java.util.Arrays;
+import java.util.Optional;
 import java.util.Set;
 
 /** 연결 가능한 문서 종류를 정의한다. 실제 준비 여부와 사용자의 공유 동의는 별도로 확인한다. */
@@ -38,6 +40,36 @@ public enum ChecklistItemType {
     public ContractStage stage() { return stage; }
     public String legacyId() { return legacyId; }
     public Set<DocumentType> acceptedTypes() { return types; }
+
+    public static Optional<ChecklistItemType> fromTarget(String id) {
+        if ("nationalTax".equals(id) || "localTax".equals(id)) return Optional.of(TAX_CLEARANCE);
+        return Arrays.stream(values()).filter(item -> item.legacyId.equals(id)).findFirst();
+    }
+
+    public boolean accepts(String target, DocumentType type) {
+        if (type == null || !types.contains(type)) return false;
+        if (this != TAX_CLEARANCE) return legacyId.equals(target);
+        return ("nationalTax".equals(target) && type == DocumentType.NATIONAL_TAX_CERTIFICATE)
+                || ("localTax".equals(target) && type == DocumentType.LOCAL_TAX_CERTIFICATE);
+    }
+
+    public boolean allowsDetailedAnalysis() {
+        if (stage != ContractStage.PRE_CONTRACT && stage != ContractStage.CONTRACT) return false;
+        return switch (this) {
+            case PROPERTY_REGISTRY, BUILDING_LEDGER, PRIOR_LEASES, LEASE_AGREEMENT, BROKER_DISCLOSURE -> true;
+            default -> false;
+        };
+    }
+
+    /** 연결은 사용자 동의가 있어야 하며, 다른 항목의 완료 상태는 복사하지 않는다. */
+    public Set<String> shareTargets() {
+        return switch (this) {
+            case LANDLORD_ID -> Set.of(PARTY_ID.legacyId);
+            case PARTY_ID -> Set.of(LANDLORD_ID.legacyId);
+            case LEASE_AGREEMENT -> Set.of(FIXED_DATE_CHECK.legacyId);
+            default -> Set.of();
+        };
+    }
 
     /** 사용자가 해당 항목에 연결한 증빙만 전달한다. */
     public boolean hasRequiredTypes(Set<DocumentType> linkedTypes) {

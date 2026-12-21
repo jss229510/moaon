@@ -21,6 +21,7 @@ CCTV_KINDS = (("P", "생활방범"), ("M", "다목적"))
 OUTPUT = Path("backend/src/main/resources/night-walk-points.tsv.gz")
 
 
+# 공공 데이터에서 자주 사용하는 인코딩을 순서대로 시도한다.
 def open_csv(path):
     for encoding in ("utf-8-sig", "cp949"):
         try:
@@ -48,6 +49,7 @@ def cctv_kind(value):
     return None
 
 
+# 필요한 CCTV 종류와 유효한 좌표만 모으고 중복 좌표는 제거한다.
 def read_points(path, kind, as_of=None):
     points = set()
     skipped = 0
@@ -129,6 +131,7 @@ def to_float(value):
         return None
 
 
+# 제공 데이터의 열 이름이나 값 범위로 위도·경도 필드를 찾는다.
 def coordinate_fields(samples):
     """위도·경도 필드를 이름으로 먼저 찾고, 없으면 값 범위(한국 위경도)로 찾는다."""
     keys = list(samples[0].keys())

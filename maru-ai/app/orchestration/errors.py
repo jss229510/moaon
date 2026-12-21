@@ -1,3 +1,4 @@
+# 외부로 내보낼 수 있는 오류 코드만 허용한다.
 PUBLIC_CODES = frozenset("""
 SERVICE_NOT_CONFIGURED SERVICE_AUTH_REQUIRED USER_CONTEXT_REQUIRED USER_CONTEXT_MISMATCH
 USER_AUTH_REQUIRED USER_AUTH_REJECTED USER_AUTH_UNAVAILABLE SPRING_UNAVAILABLE SPRING_TIMEOUT SPRING_CONTEXT_INVALID CONTEXT_TOO_LARGE
@@ -11,6 +12,7 @@ SERVER_BUSY RATE_LIMITED CONVERSATION_REQUEST_LIMIT STATE_TOO_LARGE STALE_EXECUT
 
 class CoordinationError(Exception):
     def __init__(self, code: str, status: int = 400, retryable: bool = False):
+        # 알 수 없는 오류에는 내부 정보 대신 공통 실패 코드를 사용한다.
         self.code = code if code in PUBLIC_CODES else "EXECUTION_FAILED"
         super().__init__(self.code)
         self.status = status if 400 <= status <= 599 else 500
