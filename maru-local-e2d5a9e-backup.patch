@@ -1,0 +1,963 @@
+diff --git a/maru-ai/app/agents/supervisor.py b/maru-ai/app/agents/supervisor.py
+index 527d09e..900ae49 100644
+--- a/maru-ai/app/agents/supervisor.py
++++ b/maru-ai/app/agents/supervisor.py
+@@ -4,10 +4,9 @@ from app.graph.state import MaruState
+ from app.schemas.contracts import PAYLOAD_MODELS
+ 
+ def supervisor(state:MaruState):
+-    # 1. 꺼낸다
++    # 요청 종류에 맞는 입력 검증 모델을 선택한다.
+     action = state["action"]
+ 
+-    # 2. action에 맞는 검사기 꺼내기
+     model = PAYLOAD_MODELS.get(action)
+     if model is None:
+         return {"status": "error", "result": {}, "error_code": "UNSUPPORTED_ACTION", "next_agent": "stop"}
+@@ -15,7 +14,7 @@ def supervisor(state:MaruState):
+     try:
+         data = model.model_validate(state["payload"])
+     except ValidationError as e:
+-        # 3. 실패 : 빠지거나 잘못된 칸 이름을 모은다
++        # 누락되거나 잘못된 필드를 모아 사용자 입력을 기다린다.
+         missing = [str(err["loc"][0]) for err in e.errors()]
+         return {
+             "status" : "needs_input",
+@@ -23,5 +22,5 @@ def supervisor(state:MaruState):
+             "next_agent" : "stop",
+         }
+ 
+-    # 4. 통과 : 정리된 값을 담고 갈 곳을 적는다.
++    # 검증된 입력과 다음 에이전트 이름을 그래프에 전달한다.
+     return {"payload" : data.model_dump(), "next_agent" : action}
+diff --git a/maru-ai/app/graph/state.py b/maru-ai/app/graph/state.py
+index 42aa1fa..a77c34d 100644
+--- a/maru-ai/app/graph/state.py
++++ b/maru-ai/app/graph/state.py
+@@ -2,8 +2,9 @@ from typing import TypedDict
+ from app.schemas.contracts import Status
+ 
+ class MaruState(TypedDict, total =False):
+-    action: str # 주문한 것
+-    payload: dict # 세부 내용
++    # 기존 그래프의 요청·검증·실행 결과를 노드 사이에 전달한다.
++    action: str # 요청 종류
++    payload: dict # 요청 입력
+     status: Status # 처리 상태
+     missing_fields: list[str] # 빠진 항목
+     result: dict # 결과
+diff --git a/maru-ai/app/graph/workflow.py b/maru-ai/app/graph/workflow.py
+index 25eb613..8c649db 100644
+--- a/maru-ai/app/graph/workflow.py
++++ b/maru-ai/app/graph/workflow.py
+@@ -5,17 +5,19 @@ from app.graph.state import MaruState
+ 
+ 
+ def unavailable(state: MaruState):
++    # 실제 에이전트가 없을 때 가짜 성공 대신 연결되지 않았음을 반환한다.
+     return {"status": "error", "result": {}, "error_code": "AGENT_UNAVAILABLE"}
+ 
+ 
+ def build_graph(test_agents=None):
+-    """Legacy shape retained. The deployed graph never fabricates successful results."""
++    """기존 요청 형식을 유지하는 검증·분기 그래프를 만든다."""
+     builder = StateGraph(MaruState)
+     builder.add_node("supervisor", supervisor)
+     for name in ("neighborhood", "house_compare", "ocr_review"):
+         builder.add_node(name, (test_agents or {}).get(name, unavailable))
+         builder.add_edge(name, END)
+     builder.add_edge(START, "supervisor")
++    # supervisor의 검증 결과에 따라 에이전트 또는 종료로 이동한다.
+     builder.add_conditional_edges("supervisor", lambda state: state["next_agent"], {
+         "neighborhood": "neighborhood", "house_compare": "house_compare",
+         "ocr_review": "ocr_review", "stop": END,
+diff --git a/maru-ai/app/main.py b/maru-ai/app/main.py
+index f15030f..db68cde 100644
+--- a/maru-ai/app/main.py
++++ b/maru-ai/app/main.py
+@@ -18,7 +18,14 @@ from app.graph.workflow import graph
+ from app.schemas.contracts import RunRequest, RunResponse
+ 
+ 
++def is_sqlite_locked(error: sqlite3.OperationalError) -> bool:
++    code = getattr(error, "sqlite_errorcode", None)
++    # 확장 오류 코드에서도 기본 오류 코드를 확인해 잠금만 구분한다.
++    return isinstance(code, int) and (code & 0xFF) in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
++
++
+ def create_app(orchestrator=None, *, service_token=None, testing=False):
++    # 테스트에서 전달한 총괄 객체와 운영 환경의 설정을 구분한다.
+     application = FastAPI(title="MOAON Maru Coordinator", version="1.0.0")
+     token = service_token if service_token is not None else os.environ.get("MARU_SERVICE_TOKEN", "")
+     if orchestrator is not None and orchestrator.agents.testing and not testing:
+@@ -27,6 +34,7 @@ def create_app(orchestrator=None, *, service_token=None, testing=False):
+ 
+     @application.middleware("http")
+     async def limit_request(request: Request, call_next):
++        # 내부 POST 요청의 길이와 본문 크기를 확인한다.
+         if request.url.path.startswith("/internal/ai/") and request.method == "POST":
+             try:
+                 length = int(request.headers.get("content-length", "-1"))
+@@ -44,9 +52,16 @@ def create_app(orchestrator=None, *, service_token=None, testing=False):
+     async def coordination_error(request, error):
+         return JSONResponse({"error_code": error.code, "retryable": error.retryable}, status_code=error.status)
+ 
++    @application.exception_handler(sqlite3.OperationalError)
++    async def sqlite_operational_error(request, error):
++        # 일시적인 DB 잠금과 그 밖의 저장소 오류를 구분한다.
++        if is_sqlite_locked(error):
++            return JSONResponse({"error_code": "STATE_STORE_BUSY", "retryable": True}, status_code=503)
++        return JSONResponse({"error_code": "INTERNAL_ERROR", "retryable": False}, status_code=500)
++
+     @application.exception_handler(RequestValidationError)
+     async def invalid_request(request, error):
+-        # Pydantic input values may include sensitive messages or headers. Never echo them.
++        # 입력값에는 민감한 메시지나 헤더가 있을 수 있으므로 오류 위치만 반환한다.
+         return JSONResponse({"error_code": "INVALID_REQUEST", "fields": [".".join(map(str, item["loc"])) for item in error.errors()]}, status_code=422)
+ 
+     @application.exception_handler(Exception)
+@@ -56,6 +71,7 @@ def create_app(orchestrator=None, *, service_token=None, testing=False):
+     def principal(authorization: str = Header(default=""),
+                   x_authenticated_user: str = Header(default=""),
+                   x_user_authorization: str = Header(default="")):
++        # 서버 간 토큰과 사용자 식별자를 검사하고 사용자 인증 정보는 Spring 확인에 전달한다.
+         if len(token) < 32:
+             raise CoordinationError("SERVICE_NOT_CONFIGURED", 503)
+         if not hmac.compare_digest(authorization.encode(), ("Bearer " + token).encode()):
+@@ -65,6 +81,7 @@ def create_app(orchestrator=None, *, service_token=None, testing=False):
+         return Principal(x_authenticated_user, x_user_authorization)
+ 
+     def coordinator():
++        # 첫 요청에서 저장소와 Spring 클라이언트를 준비하고 이후에는 재사용한다.
+         if application.state.coordinator is None:
+             path, spring = os.environ.get("MARU_STATE_DB"), os.environ.get("MARU_SPRING_ORIGIN")
+             if not path or not spring:
+@@ -72,6 +89,10 @@ def create_app(orchestrator=None, *, service_token=None, testing=False):
+             interpreter = HybridInterpreter(OpenAIInterpreter(os.environ["OPENAI_API_KEY"], os.environ.get("MOAON_OPENAI_MODEL", "gpt-4.1-mini"))) if os.environ.get("OPENAI_API_KEY") else RuleInterpreter()
+             try:
+                 application.state.coordinator = Orchestrator(StateStore(path), SpringGateway(spring), interpreter, AgentRegistry())
++            except sqlite3.OperationalError as error:
++                if is_sqlite_locked(error):
++                    raise
++                raise CoordinationError("SERVICE_NOT_CONFIGURED", 503) from None
+             except (ValueError, OSError, sqlite3.Error):
+                 raise CoordinationError("SERVICE_NOT_CONFIGURED", 503) from None
+         return application.state.coordinator
+@@ -82,12 +103,13 @@ def create_app(orchestrator=None, *, service_token=None, testing=False):
+ 
+     @application.post("/internal/ai/run", response_model=RunResponse)
+     def run(req: RunRequest):
+-        # Compatibility endpoint: same DTO, unavailable instead of fabricated success.
++        # 기존 요청 형식을 유지하되 연결되지 않은 에이전트를 성공으로 꾸미지 않는다.
+         state = graph.invoke(req.model_dump(), config={"recursion_limit": 5})
+         return RunResponse(**state)
+ 
+     @application.post("/internal/ai/v1/conversations")
+     async def create_conversation(who: Principal = Depends(principal), service=Depends(coordinator)):
++        # Spring에서 사용자를 확인한 뒤 대화 상태를 생성한다.
+         await service.gateway.authorize(who)
+         import asyncio
+         state = await asyncio.to_thread(service.store.create, who.owner)
+@@ -95,6 +117,7 @@ def create_app(orchestrator=None, *, service_token=None, testing=False):
+ 
+     @application.get("/internal/ai/v1/conversations/{conversation_id}")
+     async def conversation(conversation_id: UUID, who: Principal = Depends(principal), service=Depends(coordinator)):
++        # 해당 사용자의 대화와 현재 조건을 복원한다.
+         state = await service.restore(who, conversation_id)
+         return {"conversation_id": state.id, "revision": state.revision, "condition_version": state.condition_version,
+                 "stage": state.stage, "conditions": state.conditions.model_dump(mode="json", exclude_none=True),
+@@ -102,6 +125,7 @@ def create_app(orchestrator=None, *, service_token=None, testing=False):
+ 
+     @application.post("/internal/ai/v1/conversations/{conversation_id}/turns", response_model=Reply)
+     async def turn(conversation_id: UUID, body: Turn, who: Principal = Depends(principal), service=Depends(coordinator)):
++        # 한 번의 사용자 입력을 총괄 서비스에 전달한다.
+         return await service.turn(who, conversation_id, body)
+ 
+     return application
+diff --git a/maru-ai/app/orchestration/agents.py b/maru-ai/app/orchestration/agents.py
+index 3033669..dccaa84 100644
+--- a/maru-ai/app/orchestration/agents.py
++++ b/maru-ai/app/orchestration/agents.py
+@@ -11,6 +11,7 @@ from .models import Agent, AgentCall, AgentReply, RESULT_MODELS
+ 
+ @dataclass(frozen=True)
+ class Adapter:
++    # 실제 호출 함수와 테스트 전용 여부·재시도 가능 여부·버전을 함께 보관한다.
+     call: Callable[[AgentCall], Awaitable[AgentReply]]
+     test_only: bool = False
+     retry_safe: bool = False
+@@ -29,6 +30,7 @@ class AgentRegistry:
+         return adapter.version if adapter else "unavailable"
+ 
+     async def execute(self, call: AgentCall) -> AgentReply:
++        # 등록된 어댑터만 호출하고 응답의 크기와 요청 문맥을 다시 검증한다.
+         adapter = self.adapters.get(call.agent)
+         if adapter is None:
+             raise CoordinationError("AGENT_UNAVAILABLE", 503)
+@@ -36,7 +38,7 @@ class AgentRegistry:
+             try:
+                 async with asyncio.timeout(8):
+                     raw = await adapter.call(call.model_copy(deep=True))
+-                # Dict conversion also revalidates a mutated Pydantic instance.
++                # 변경된 모델 객체도 딕셔너리로 변환한 뒤 다시 검증한다.
+                 payload = raw.model_dump(mode="json") if isinstance(raw, AgentReply) else raw
+                 if len(json.dumps(payload, ensure_ascii=False).encode()) > 64 * 1024:
+                     raise CoordinationError("AGENT_RESPONSE_TOO_LARGE", 502)
+@@ -63,6 +65,7 @@ class AgentRegistry:
+                     raise CoordinationError("AGENT_FAILED", 502)
+                 return reply
+             except (TimeoutError, CoordinationError) as error:
++                # 재시도해도 안전하다고 등록된 일시 오류만 한 번 더 호출한다.
+                 retry = isinstance(error, TimeoutError) or error.retryable
+                 if retry and adapter.retry_safe and attempt == 0:
+                     await asyncio.sleep(.05)
+diff --git a/maru-ai/app/orchestration/errors.py b/maru-ai/app/orchestration/errors.py
+index 79a9f1e..0898276 100644
+--- a/maru-ai/app/orchestration/errors.py
++++ b/maru-ai/app/orchestration/errors.py
+@@ -1,3 +1,4 @@
++# 외부로 내보낼 수 있는 오류 코드만 허용한다.
+ PUBLIC_CODES = frozenset("""
+ SERVICE_NOT_CONFIGURED SERVICE_AUTH_REQUIRED USER_CONTEXT_REQUIRED USER_CONTEXT_MISMATCH
+ USER_AUTH_REQUIRED USER_AUTH_REJECTED USER_AUTH_UNAVAILABLE SPRING_UNAVAILABLE SPRING_TIMEOUT SPRING_CONTEXT_INVALID CONTEXT_TOO_LARGE
+@@ -11,6 +12,7 @@ SERVER_BUSY RATE_LIMITED CONVERSATION_REQUEST_LIMIT STATE_TOO_LARGE STALE_EXECUT
+ 
+ class CoordinationError(Exception):
+     def __init__(self, code: str, status: int = 400, retryable: bool = False):
++        # 알 수 없는 오류에는 내부 정보 대신 공통 실패 코드를 사용한다.
+         self.code = code if code in PUBLIC_CODES else "EXECUTION_FAILED"
+         super().__init__(self.code)
+         self.status = status if 400 <= status <= 599 else 500
+diff --git a/maru-ai/app/orchestration/gateway.py b/maru-ai/app/orchestration/gateway.py
+index 40c709a..47d6a71 100644
+--- a/maru-ai/app/orchestration/gateway.py
++++ b/maru-ai/app/orchestration/gateway.py
+@@ -13,10 +13,11 @@ from .models import Conditions, Context, Document, Property
+ @dataclass(frozen=True)
+ class Principal:
+     owner: str
+-    # Never persisted, serialized in a response, passed to agents, or logged.
++    # 인증 토큰은 저장, 응답, 에이전트 전달, 로그 기록 대상에서 제외한다.
+     user_authorization: str = field(repr=False)
+ 
+ 
++# 허용된 Spring 서버 주소 형식만 외부 요청에 사용한다.
+ def origin(value: str) -> str:
+     parsed = urlsplit(value)
+     if parsed.username or parsed.password or parsed.query or parsed.fragment or parsed.path not in ("", "/"):
+@@ -28,6 +29,7 @@ def origin(value: str) -> str:
+     return value.rstrip("/")
+ 
+ 
++# Spring 측 금액 단위를 원 단위로 변환한다.
+ def won(value):
+     if value is None:
+         return None
+@@ -39,6 +41,7 @@ def won(value):
+     return int(result)
+ 
+ 
++# Spring 응답을 총괄 AI가 사용하는 공통 대화 맥락으로 변환한다.
+ def map_snapshot(raw_conditions, journey, files) -> Context:
+     raw = raw_conditions or {}
+     journey = journey or {}
+@@ -74,7 +77,7 @@ def map_snapshot(raw_conditions, journey, files) -> Context:
+                            deposit_won=won(item.get("deposit")), monthly_rent_won=won(item.get("rent")),
+                            maintenance_won=won(item.get("maintenance")), area_square_meters=item.get("area")) for item in homes]
+     documents = [Document(id=item["fileId"], content_type=item["contentType"], size=item["size"]) for item in files]
+-    # Legacy views 4/5 are management screens, not additional journey stages.
++    # 기존 화면 번호 4와 5는 관리 화면이며 별도의 여정 단계가 아니다.
+     stage = {1: "explore", 2: "explore", 6: "policy", 3: "contract"}.get(journey.get("view"), "explore" if area else "before_journey")
+     return Context(conditions=conditions, income_consent=consent, stage=stage,
+                    properties=properties, selected_property_id=group.get("selectedId"), documents=documents)
+@@ -86,6 +89,7 @@ class SpringGateway:
+         self.base_url = origin(base_url)
+         self.transport = transport
+ 
++    # Spring 인증 결과와 요청의 사용자 ID가 일치하는지 확인한다.
+     async def authorize(self, principal: Principal):
+         if not principal.user_authorization.startswith("Bearer "):
+             raise CoordinationError("USER_AUTH_REQUIRED", 401)
+@@ -105,12 +109,13 @@ class SpringGateway:
+             identity = json.loads(raw)
+             if not isinstance(identity, dict) or identity.get("userId") != principal.owner:
+                 raise CoordinationError("USER_CONTEXT_MISMATCH", 403)
+-            # /api/users/me also returns a token/email; retain neither.
++            # /api/users/me의 토큰과 이메일은 보관하지 않는다.
+         except CoordinationError:
+             raise
+         except (httpx.HTTPError, ValueError, TypeError):
+             raise CoordinationError("USER_AUTH_UNAVAILABLE", 503, True) from None
+ 
++    # 사용자 조건, 여정, 파일 정보를 가져와 현재 맥락을 구성한다.
+     async def snapshot(self, principal: Principal) -> Context:
+         await self.authorize(principal)
+         if not principal.user_authorization.startswith("Bearer "):
+@@ -130,7 +135,7 @@ class SpringGateway:
+                     import json
+                     return json.loads(raw)
+             try:
+-                # These three reads do not depend on each other's results.
++                # 세 조회는 서로의 결과에 의존하지 않는다.
+                 values = await asyncio.gather(read("/api/my/state/conditions"), read("/api/my/state/journey"), read("/api/my/contract-files"))
+                 return map_snapshot(*values)
+             except CoordinationError:
+diff --git a/maru-ai/app/orchestration/interpreter.py b/maru-ai/app/orchestration/interpreter.py
+index 3f01057..195b7b0 100644
+--- a/maru-ai/app/orchestration/interpreter.py
++++ b/maru-ai/app/orchestration/interpreter.py
+@@ -9,6 +9,28 @@ from .errors import CoordinationError
+ from .models import Conditions, Intent, Interpretation, redact_identifiers
+ 
+ 
++# 한글 숫자는 십·백·천 단위를 내림차순으로 쓴 명확한 표현만 변환한다.
++def korean_number(text: str) -> int | None:
++    digits = dict(zip("일이삼사오육칠팔구", range(1, 10)))
++    units = {"천": 1000, "백": 100, "십": 10}
++    total, digit, previous_unit = 0, None, 10000
++    for char in text:
++        if char in digits:
++            if digit is not None:
++                return None
++            digit = digits[char]
++        elif char in units:
++            unit = units[char]
++            if unit >= previous_unit:
++                return None
++            total += (digit if digit is not None else 1) * unit
++            digit, previous_unit = None, unit
++        else:
++            return None
++    return total + (digit or 0) if text else None
++
++
++# 명확한 요청과 조건은 외부 모델을 호출하지 않고 규칙으로 해석한다.
+ class RuleInterpreter:
+     """Local, conservative fallback for explicit Korean phrases; no invented facts."""
+     async def interpret(self, message: str, conditions: Conditions, *, income_consent: bool = False) -> Interpretation:
+@@ -16,9 +38,12 @@ class RuleInterpreter:
+             return Interpretation(intent=Intent.UNSUPPORTED)
+         updates = {}
+         for word, field in (("보증금", "deposit_won"), ("월세", "monthly_rent_won"), ("소득", "income_won")):
+-            match = re.search(word + r"\s*(?:은|는|을|를|이|가)?\s*([\d,]+(?:\.\d+)?)\s*(억|만)?\s*원", message)
++            match = re.search(word + r"\s*(?:은|는|을|를|이|가)?\s*([\d,]+(?:\.\d+)?|[일이삼사오육칠팔구십백천]+)\s*(억|만)?\s*원", message)
+             if match:
+-                amount = Decimal(match[1].replace(",", "")) * {"억": 100_000_000, "만": 10_000, None: 1}[match[2]]
++                number = korean_number(match[1]) if re.fullmatch(r"[일이삼사오육칠팔구십백천]+", match[1]) else Decimal(match[1].replace(",", ""))
++                if number is None:
++                    continue
++                amount = Decimal(number) * {"억": 100_000_000, "만": 10_000, None: 1}[match[2]]
+                 if amount != amount.to_integral_value():
+                     raise CoordinationError("INVALID_AMOUNT")
+                 updates[field] = int(amount)
+@@ -26,16 +51,27 @@ class RuleInterpreter:
+             match = re.search(label + r"\s*[:=]\s*([^,;\n]{1,80})", message)
+             if match:
+                 updates[field] = match[1].strip()
++        # 자연어 근무지는 명시된 위치 문장만 받고 좌표는 추측하지 않는다.
++        workplace = re.search(r"(?:회사|직장|근무지|통학지)\s*(?:위치)?\s*(?:은|는|이|가)\s*([가-힣A-Za-z0-9 ]{1,60}?)(?:이야|이에요|예요|입니다)(?:[.!?]|$)", message)
++        if workplace and "workplace" not in updates:
++            updates["workplace"] = workplace[1].strip()
+         if "전세" in message:
+             updates["lease_type"] = "JEONSE"
+         elif "월세" in message:
+             updates["lease_type"] = "MONTHLY"
+         commute = re.search(r"(?:통근|출근|통학)\s*(?:시간)?\s*(\d{1,3})\s*분", message)
++        if not commute and re.search(r"(?:출근|통근|통학|동네)", message):
++            commute = re.search(r"(?<![\d.])(\d{1,3})\s*분\s*(?:안|이내|이하)", message)
+         if commute:
+             updates["max_commute_minutes"] = int(commute[1])
+         for term, value in (("자가용", "CAR"), ("버스만", "BUS_ONLY"), ("지하철만", "SUBWAY_ONLY"), ("대중교통", "TRANSIT")):
+             if term in message:
+                 updates["transport_mode"] = value
++        # 둘 이상의 교통수단이 함께 나오면 단일 수단을 임의로 확정하지 않는다.
++        if "transport_mode" not in updates:
++            modes = {value for pattern, value in ((r"(?:지하철|전철)(?:로|을|를|이용)", "SUBWAY_ONLY"), (r"버스(?:로|를|이용)", "BUS_ONLY"), (r"(?:차|자동차)로", "CAR")) if re.search(pattern, message)}
++            if len(modes) == 1:
++                updates["transport_mode"] = modes.pop()
+         move = re.search(r"입주\s*(?:일)?\s*[:=]?\s*(\d{4}-\d{2}-\d{2})", message)
+         if move:
+             updates["move_date"] = move[1]
+@@ -63,6 +99,7 @@ class RuleInterpreter:
+         return Interpretation(intent=intent, updates=Conditions.model_validate(updates))
+ 
+ 
++# 구조화된 모델 응답에 사용할 스키마를 엄격한 형태로 바꾼다.
+ def strict_schema(schema: dict) -> dict:
+     """Responses strict schemas require all properties, including nullable ones."""
+     if isinstance(schema, dict):
+@@ -76,6 +113,7 @@ def strict_schema(schema: dict) -> dict:
+     return schema
+ 
+ 
++# 모호한 문장을 구조화된 의도와 조건으로 해석한다.
+ class OpenAIInterpreter:
+     def __init__(self, api_key: str, model: str = "gpt-4.1-mini", transport=None):
+         self._key = api_key
+@@ -83,11 +121,10 @@ class OpenAIInterpreter:
+         self.transport = transport
+ 
+     async def interpret(self, message: str, conditions: Conditions, *, income_consent: bool = False) -> Interpretation:
+-        # A raw message can contain unrecognized income phrasing. Regex redaction
+-        # cannot guarantee consent, so no external interpretation is allowed here.
++        # 원문에 감지되지 않은 소득 정보가 있을 수 있으므로 동의 없이 외부로 보내지 않는다.
+         if not income_consent:
+             return await RuleInterpreter().interpret(message, conditions)
+-        # Income is excluded; no document, agent response or entire history enters the prompt.
++        # 프롬프트에서 소득, 문서, 에이전트 응답과 전체 대화 기록을 제외한다.
+         context = conditions.model_dump(mode="json", exclude={"income_won", "income_basis", "age_years", "homeless", "lives_apart"}, exclude_none=True)
+         body = {
+             "model": self.model, "store": False, "max_output_tokens": 700,
+@@ -126,6 +163,7 @@ class OpenAIInterpreter:
+             raise CoordinationError("LLM_UNAVAILABLE", 503, True) from None
+ 
+ 
++# 규칙 해석과 모델 해석을 요청과 동의 상태에 따라 선택한다.
+ class HybridInterpreter:
+     """Exact commands need no LLM. Open-ended phrasing gets one structured call."""
+     def __init__(self, llm):
+diff --git a/maru-ai/app/orchestration/models.py b/maru-ai/app/orchestration/models.py
+index 4fe6ed9..06dc03d 100644
+--- a/maru-ai/app/orchestration/models.py
++++ b/maru-ai/app/orchestration/models.py
+@@ -10,6 +10,7 @@ Text = Annotated[str, StringConstraints(min_length=1, max_length=128, strip_whit
+ Money = Annotated[int, Field(strict=True, ge=0, le=1_000_000_000_000)]
+ 
+ 
++# 문서 결과에 포함된 민감한 식별 정보를 가린다.
+ def redact_identifiers(text):
+     text = re.sub(r"(?<!\d)\d{6}[- ]?[1-8]\d{6}(?!\d)", "[주민등록번호 숨김]", text)
+     return re.sub(r"(?<!\d)01[016789][- ]?\d{3,4}[- ]?\d{4}(?!\d)", "[전화번호 숨김]", text)
+@@ -46,6 +47,7 @@ class Agent(StrEnum):
+     MANAGEMENT = "management"
+ 
+ 
++# 사용자의 주거 조건과 요청 해석 결과를 정의한다.
+ class Conditions(Schema):
+     region: Text | None = None
+     workplace: Text | None = None
+@@ -84,6 +86,7 @@ class Document(Schema):
+     size: Annotated[int, Field(strict=True, gt=0, le=10 * 1024 * 1024)]
+ 
+ 
++# Spring에서 확인한 사용자 정보와 보유 자료를 대화 맥락으로 묶는다.
+ class Context(Schema):
+     """Snapshot resolved by Spring under the end user's credentials, never by an LLM."""
+     conditions: Conditions = Field(default_factory=Conditions)
+@@ -92,10 +95,11 @@ class Context(Schema):
+     properties: Annotated[list[Property], Field(max_length=20)] = Field(default_factory=list)
+     selected_property_id: Text | None = None
+     documents: Annotated[list[Document], Field(max_length=50)] = Field(default_factory=list)
+-    # Geocoding is a trusted service's responsibility. The LLM cannot invent coordinates.
++    # 좌표 변환은 신뢰할 수 있는 서비스가 담당하며 LLM이 좌표를 만들어서는 안 된다.
+     workplace_coordinates_verified: bool = False
+ 
+ 
++# 정책의 출처와 기준일을 검증하기 위한 근거다.
+ class Evidence(Schema):
+     url: HttpUrl
+     title: Annotated[str, Field(min_length=1, max_length=200)]
+@@ -119,6 +123,7 @@ class Recommendation(Schema):
+     candidates: Annotated[list[Candidate], Field(max_length=10)]
+ 
+ 
++# 정책의 수혜 여부와 금액 등은 근거와 함께 검증한다.
+ class Policy(Schema):
+     id: Text
+     title: Annotated[str, Field(min_length=1, max_length=200)]
+@@ -165,6 +170,7 @@ class ManagementResult(Schema):
+     requires_confirmation: Literal[True] = True
+ 
+ 
++# 비교 결과의 매물 ID는 중복되지 않아야 한다.
+ class ComparisonResult(Schema):
+     property_ids: Annotated[list[Text], Field(min_length=2, max_length=3)]
+     observations: Annotated[list[Text], Field(max_length=20)]
+@@ -185,6 +191,7 @@ RESULT_MODELS = {
+ }
+ 
+ 
++# 사용자 요청과 에이전트 간 입출력 형식을 정의한다.
+ class Turn(Schema):
+     request_id: UUID
+     expected_revision: Annotated[int, Field(strict=True, ge=0)]
+@@ -251,6 +258,7 @@ class CachedResult(Schema):
+     adapter_versions: dict[str, str] = Field(default_factory=dict)
+ 
+ 
++# 대화의 조건, 대기 작업, 버전과 재사용할 결과를 저장한다.
+ class Conversation(Schema):
+     id: UUID
+     revision: int = 0
+diff --git a/maru-ai/app/orchestration/service.py b/maru-ai/app/orchestration/service.py
+index 2a85b3c..7838167 100644
+--- a/maru-ai/app/orchestration/service.py
++++ b/maru-ai/app/orchestration/service.py
+@@ -15,12 +15,14 @@ from .models import Agent, AgentCall, CachedResult, Conditions, Context, Intent,
+ from .store import SavedReply
+ 
+ LOG = logging.getLogger("maru.execution")
++# 요청 의도에 따라 담당 전문 에이전트를 선택한다.
+ ROUTES = {
+     Intent.NEIGHBORHOOD: Agent.NEIGHBORHOOD, Intent.PROPERTY_SEARCH: Agent.PROPERTY,
+     Intent.COMPARE: Agent.COMPARE, Intent.POLICY: Agent.POLICY,
+     Intent.DOCUMENT: Agent.DOCUMENT, Intent.SCHEDULE: Agent.MANAGEMENT,
+     Intent.NOTIFICATIONS: Agent.MANAGEMENT,
+ }
++# 조건이 바뀌면 영향을 받는 이전 결과를 다시 계산하도록 연결한다.
+ DEPENDENCIES = {
+     Agent.NEIGHBORHOOD: {"region", "workplace", "deposit_won", "monthly_rent_won", "lease_type", "room_type", "max_commute_minutes", "transport_mode"},
+     Agent.PROPERTY: {"region", "deposit_won", "monthly_rent_won", "lease_type", "room_type"},
+@@ -44,6 +46,7 @@ def fingerprint(value) -> str:
+     return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":"), default=str).encode()).hexdigest()
+ 
+ 
++# 인증과 현재 맥락 확인부터 전문 에이전트 실행 및 결과 저장까지 조율한다.
+ class Orchestrator:
+     def __init__(self, store, gateway, interpreter, agents: AgentRegistry, *, deadline=25):
+         self.store, self.gateway, self.interpreter, self.agents = store, gateway, interpreter, agents
+@@ -59,8 +62,9 @@ class Orchestrator:
+         except (ValidationError, ValueError, TypeError):
+             raise CoordinationError("SPRING_CONTEXT_INVALID", 502) from None
+ 
++    # 저장된 대화를 불러올 때 현재 권한과 동의 상태를 다시 확인한다.
+     async def restore(self, principal, conversation):
+-        # Build a current read view without overwriting an in-flight turn's state.
++        # 진행 중인 요청의 상태를 덮어쓰지 않고 현재 조회 결과를 만든다.
+         try:
+             async with asyncio.timeout(6):
+                 await self.gateway.authorize(principal)
+@@ -78,8 +82,9 @@ class Orchestrator:
+         return fingerprint({"snapshot": context.model_dump(mode="json"),
+                             "adapters": {agent.value: self.agents.version(agent) for agent in Agent}})
+ 
++    # 요청의 중복 여부와 처리권을 확인하고 결과를 저장한다.
+     async def turn(self, principal: Principal, conversation: UUID, turn: Turn) -> Reply:
+-        # Authenticate even idempotent replays; expired JWTs cannot retrieve cached replies.
++        # 같은 요청의 재응답도 인증해 만료된 JWT로 캐시를 조회하지 못하게 한다.
+         try:
+             async with asyncio.timeout(6):
+                 await self.gateway.authorize(principal)
+@@ -105,7 +110,7 @@ class Orchestrator:
+                 receipt_context = self._receipt_context(context)
+                 self._sync(state, context)
+                 result = await self._execute(state, context, turn)
+-                # Reject a late result if Spring changed property, document or relevant conditions.
++                # 처리 중 매물, 문서 또는 관련 조건이 바뀌었다면 늦게 도착한 결과를 거부한다.
+                 latest = await self.gateway.snapshot(principal)
+                 if fingerprint(context) != fingerprint(latest):
+                     self._sync(state, latest)
+@@ -131,11 +136,12 @@ class Orchestrator:
+         except BaseException:
+             await asyncio.to_thread(self.store.release, principal.owner, conversation, generation)
+             raise
+-        # No user identifier, prompt, token, file name, income or agent data in logs.
++        # 로그에 사용자 ID, 프롬프트, 토큰, 파일명, 소득과 에이전트 데이터를 남기지 않는다.
+         LOG.info("execution request=%s intent=%s status=%s code=%s elapsed_ms=%d", turn.request_id, result.intent, result.status, result.error_code, (time.monotonic()-started)*1000)
+         return result
+ 
+     @staticmethod
++    # 최신 사용자 정보와 저장된 조건을 동기화하고 영향을 받는 결과를 비운다.
+     def _sync(state, context):
+         spring = context.conditions.model_dump(mode="json")
+         if not context.income_consent:
+@@ -155,7 +161,7 @@ class Orchestrator:
+             for key in list(state.result_cache):
+                 if DEPENDENCIES[state.result_cache[key].agent] & changed:
+                     del state.result_cache[key]
+-        # Resource changes invalidate only results that depend on those resources.
++        # 자료 변경 시 해당 자료에 의존하는 결과만 무효화한다.
+         selected = next((item for item in context.properties if item.id == context.selected_property_id), None)
+         resources = fingerprint(selected)
+         if state.context_fingerprint and state.context_fingerprint != resources:
+@@ -189,6 +195,7 @@ class Orchestrator:
+                 or (intent == Intent.DOCUMENT and turn.document_id is not None and turn.document_id != state.pending_document_id)
+                 or (intent == Intent.COMPARE and bool(turn.property_ids) and turn.property_ids != state.pending_property_ids))
+ 
++    # 이어서 처리할 작업과 선택한 문서 또는 매물을 준비한다.
+     def _prepare_task(self, state, context, turn, intent):
+         if self._task_changed(state, turn, intent):
+             self._clear_task(state)
+@@ -204,20 +211,19 @@ class Orchestrator:
+             state.pending_property_ids = list(turn.property_ids)
+         state.pending_refresh = state.pending_refresh or turn.refresh
+         if state.pending_refresh:
+-            # Persist refresh intent before any agent call or confirmation wait.
+-            # Exceptions cannot leave an earlier success available as a fallback.
++            # 호출이나 확인 대기 전에 새로고침 의도를 저장해 이전 성공 결과로 대체하지 않게 한다.
+             state.result_cache.pop(ROUTES[intent].value, None)
+ 
+     def _finish_agent_reply(self, state, reply):
+         if reply.status != "ok" and state.pending_intent in ROUTES:
+-            # A refresh that needs more input (or is now empty) supersedes an
+-            # earlier successful result; it must not bypass the pending task.
++            # 새로고침에 입력이 필요하거나 결과가 비면 이전 성공보다 현재 대기 작업을 우선한다.
+             state.result_cache.pop(ROUTES[state.pending_intent].value, None)
+         if reply.status == "needs_input":
+             state.pending_missing_fields = list(reply.missing_fields)
+         elif reply.status in ("ok", "empty"):
+             self._clear_task(state)
+ 
++    # 확인과 취소, 입력 부족, 에이전트 호출 순서에 따라 요청을 처리한다.
+     async def _execute(self, state, context, turn):
+         if turn.condition_decision == "cancel":
+             state.pending_conditions = None
+@@ -252,7 +258,7 @@ class Orchestrator:
+         else:
+             if parsed is None:
+                 parsed = await self.interpreter.interpret(turn.message, state.conditions.model_copy(deep=True), income_consent=context.income_consent)
+-            # An injected interpreter cannot bypass the same schema as the real LLM.
++            # 주입된 해석기도 실제 LLM과 동일한 스키마 검증을 거친다.
+             from .models import Interpretation
+             parsed = Interpretation.model_validate(parsed.model_dump(mode="json"))
+             interpretation_intent = parsed.intent
+@@ -342,7 +348,7 @@ class Orchestrator:
+             self._clear_task(state)
+             return self._reply(state, turn, intent, "ok", "같은 입력으로 확인한 결과를 다시 보여드릴게요.", data=cached.data)
+         if agent == Agent.DOCUMENT:
+-            # OCR is a separate dependency, not a parallel contract-analysis call.
++            # OCR은 계약서 분석과 병렬로 실행하는 작업이 아니라 선행 단계다.
+             ocr = call.model_copy(update={"agent": Agent.OCR, "conditions": Conditions()})
+             ocr_reply = await self.agents.execute(ocr)
+             if ocr_reply.status != "ok":
+diff --git a/maru-ai/app/orchestration/store.py b/maru-ai/app/orchestration/store.py
+index 3ef7f04..dafcc70 100644
+--- a/maru-ai/app/orchestration/store.py
++++ b/maru-ai/app/orchestration/store.py
+@@ -17,6 +17,7 @@ class SavedReply:
+     context_fingerprint: str = ""
+ 
+ 
++# 대화 상태와 요청 처리 이력만 SQLite에 저장한다.
+ class StateStore:
+     def __init__(self, path: str | Path, lease_seconds: float = 35):
+         self.path = str(path)
+@@ -34,6 +35,7 @@ class StateStore:
+             """)
+ 
+     @contextmanager
++    # 하나의 작업을 트랜잭션으로 묶고 성공 시 반영하며 실패 시 되돌린다.
+     def _db(self):
+         db = sqlite3.connect(self.path, timeout=2)
+         db.row_factory = sqlite3.Row
+@@ -46,6 +48,7 @@ class StateStore:
+         finally:
+             db.close()
+ 
++    # 쓰기 잠금을 먼저 확보해 동시에 생성할 때 사용자별 제한을 지킨다.
+     def create(self, owner: str) -> Conversation:
+         state = Conversation(id=uuid4())
+         with self._db() as db:
+@@ -55,6 +58,7 @@ class StateStore:
+             db.execute("INSERT INTO conversations(id, owner, state) VALUES (?, ?, ?)", (str(state.id), owner, state.model_dump_json()))
+         return state
+ 
++    # 대화 ID뿐 아니라 소유자도 함께 확인한다.
+     def read(self, owner: str, conversation: UUID) -> Conversation:
+         with self._db() as db:
+             row = db.execute("SELECT state FROM conversations WHERE id=? AND owner=?", (str(conversation), owner)).fetchone()
+@@ -62,6 +66,7 @@ class StateStore:
+             raise CoordinationError("CONVERSATION_NOT_FOUND", 404)
+         return Conversation.model_validate_json(row[0])
+ 
++    # 중복 요청, 상태 버전, 처리 중인 요청과 사용량 제한을 확인한 뒤 처리권을 얻는다.
+     def claim(self, owner: str, conversation: UUID, request: UUID, revision: int, digest: str):
+         now = time.time()
+         with self._db() as db:
+@@ -77,7 +82,7 @@ class StateStore:
+                     saved = json.loads(previous["response"])
+                     if "reply" in saved:
+                         return SavedReply(Reply.model_validate(saved["reply"]), saved.get("context_fingerprint", ""))
+-                    # Old receipts have no provenance and cannot be safely replayed.
++                    # 출처 정보가 없는 과거 응답은 안전하게 재사용할 수 없다.
+                     return SavedReply(Reply.model_validate(saved))
+             state = Conversation.model_validate_json(row["state"])
+             if state.revision != revision:
+@@ -96,9 +101,10 @@ class StateStore:
+             db.execute("INSERT INTO requests(conversation, request, digest, started) VALUES (?, ?, ?, ?) ON CONFLICT(conversation, request) DO UPDATE SET started=excluded.started", (str(conversation), str(request), digest, now))
+             return state, generation
+ 
++    # 아직 유효한 처리권을 가진 요청만 결과와 응답을 저장한다.
+     def finish(self, owner: str, state: Conversation, request: UUID, generation: int, reply: Reply, context_fingerprint: str = ""):
+         serialized = state.model_dump_json()
+-        # Limits are checked before persistence as well as on external responses.
++        # 외부 응답뿐 아니라 저장 직전에도 크기 제한을 확인한다.
+         if len(serialized.encode()) > 128 * 1024:
+             raise CoordinationError("STATE_TOO_LARGE", 413)
+         with self._db() as db:
+@@ -109,6 +115,7 @@ class StateStore:
+             saved = json.dumps({"reply": reply.model_dump(mode="json"), "context_fingerprint": context_fingerprint}, ensure_ascii=False)
+             db.execute("UPDATE requests SET response=? WHERE conversation=? AND request=?", (saved, str(state.id), str(request)))
+ 
++    # 실패한 요청이 보유한 처리권을 해제한다.
+     def release(self, owner: str, conversation: UUID, generation: int):
+         with self._db() as db:
+             db.execute("UPDATE conversations SET lease=0 WHERE id=? AND owner=? AND generation=?", (str(conversation), owner, generation))
+diff --git a/maru-ai/app/schemas/contracts.py b/maru-ai/app/schemas/contracts.py
+index fac6bd4..26ed154 100644
+--- a/maru-ai/app/schemas/contracts.py
++++ b/maru-ai/app/schemas/contracts.py
+@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field, StringConstraints, field_validator
+ Action = Literal["neighborhood", "house_compare", "ocr_review"]
+ Status = Literal["ok", "needs_input", "error"]
+ 
++# 기존 API의 금액은 음수가 아닌 정수, ID는 빈 문자열이 아니어야 한다.
+ Money = Annotated[int, Field(strict=True, ge=0)]
+ Id = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+ 
+@@ -20,6 +21,7 @@ class HouseComparePayload(BaseModel):
+     @field_validator("house_ids")
+     @classmethod
+     def at_least_two(cls, ids: list[str]) -> list[str]:
++        # 중복을 제거한 뒤 서로 다른 매물이 둘 이상인지 확인한다.
+         unique = list(dict.fromkeys(ids))
+         if len(unique) < 2:
+             raise ValueError("비교할 집을 2개 이상 선택하세요")
+@@ -30,6 +32,7 @@ class OcrReviewPayload(BaseModel):
+     document_id: Id
+ 
+ 
++# 요청 종류별로 사용할 입력 검증 모델을 연결한다.
+ PAYLOAD_MODELS: dict[str, type[BaseModel]] = {
+     "neighborhood": NeighborhoodPayload,
+     "house_compare": HouseComparePayload,
+@@ -46,4 +49,4 @@ class RunResponse(BaseModel):
+     status: Status
+     result: dict = Field(default_factory=dict)
+     missing_fields: list[str] = Field(default_factory=list)
+-    error_code: str | None = None
+\ No newline at end of file
++    error_code: str | None = None
+diff --git a/maru-ai/scripts/build_night_walk_points.py b/maru-ai/scripts/build_night_walk_points.py
+index 78fbe64..63cebb3 100644
+--- a/maru-ai/scripts/build_night_walk_points.py
++++ b/maru-ai/scripts/build_night_walk_points.py
+@@ -21,6 +21,7 @@ CCTV_KINDS = (("P", "생활방범"), ("M", "다목적"))
+ OUTPUT = Path("backend/src/main/resources/night-walk-points.tsv.gz")
+ 
+ 
++# 공공 데이터에서 자주 사용하는 인코딩을 순서대로 시도한다.
+ def open_csv(path):
+     for encoding in ("utf-8-sig", "cp949"):
+         try:
+@@ -48,6 +49,7 @@ def cctv_kind(value):
+     return None
+ 
+ 
++# 필요한 CCTV 종류와 유효한 좌표만 모으고 중복 좌표는 제거한다.
+ def read_points(path, kind, as_of=None):
+     points = set()
+     skipped = 0
+@@ -129,6 +131,7 @@ def to_float(value):
+         return None
+ 
+ 
++# 제공 데이터의 열 이름이나 값 범위로 위도·경도 필드를 찾는다.
+ def coordinate_fields(samples):
+     """위도·경도 필드를 이름으로 먼저 찾고, 없으면 값 범위(한국 위경도)로 찾는다."""
+     keys = list(samples[0].keys())
+diff --git a/maru-ai/tests/test_orchestration.py b/maru-ai/tests/test_orchestration.py
+index 2a305a8..99dd1b1 100644
+--- a/maru-ai/tests/test_orchestration.py
++++ b/maru-ai/tests/test_orchestration.py
+@@ -22,6 +22,7 @@ from app.orchestration.service import Orchestrator, fingerprint
+ from app.orchestration.store import StateStore
+ 
+ 
++# 외부 Spring 서버 없이 인증과 사용자 맥락을 재현하는 테스트 대역이다.
+ class Gateway:
+     def __init__(self, context=None):
+         self.context = context or Context()
+@@ -35,6 +36,7 @@ class Gateway:
+         return self.context.model_copy(deep=True)
+ 
+ 
++# 테스트마다 원하는 의도와 조건을 반환하는 해석기 대역이다.
+ class Interpreter:
+     def __init__(self, intent=Intent.POLICY, **updates):
+         self.value = Interpretation(intent=intent, updates=Conditions(**updates))
+@@ -60,6 +62,7 @@ def response(call, data=None, **overrides):
+     return AgentReply(**(values | overrides))
+ 
+ 
++# 테스트마다 별도의 임시 SQLite와 에이전트 대역을 사용한다.
+ def setup(tmp_path, interpreter=None, context=None, handlers=None, **options):
+     store = StateStore(tmp_path / f"state-{uuid4()}.sqlite")
+     gateway = Gateway(context or owned_context())
+@@ -196,7 +199,7 @@ def test_replay_after_withdrawal_never_returns_old_income(tmp_path):
+     assert replay.status == "stale" and not replay.data
+     assert "3000000" not in replay.model_dump_json()
+     assert parser.calls == 1
+-    # A fresh turn must not make the old receipt valid again.
++    # 새 요청이 이전 응답의 접근 권한을 되살려서는 안 된다.
+     service.interpreter = Interpreter(Intent.CHAT)
+     execute(service, state)
+     again = asyncio.run(service.turn(principal, state.id, request))
+@@ -238,7 +241,7 @@ def test_document_selection_survives_wait_and_is_reauthorized(tmp_path, deleted)
+     service, gateway, state = setup(tmp_path, Interpreter(Intent.DOCUMENT), context,
+                                    {agent: Adapter(handler, test_only=True) for agent in (Agent.OCR, Agent.DOCUMENT)})
+     assert execute(service, state, document_id="doc-a").missing_fields == ["selected_property"]
+-    # Restore the persisted coordinator to verify this is not process-local memory.
++    # 저장된 상태를 다시 불러와 프로세스 내부 메모리에만 의존하지 않는지 확인한다.
+     service.store = StateStore(service.store.path)
+     gateway.context.selected_property_id = "home-a"
+     if deleted:
+@@ -276,7 +279,7 @@ def test_old_receipt_without_provenance_cannot_be_replayed(tmp_path):
+     request = Turn(request_id=uuid4(), expected_revision=0, message="안녕")
+     principal = Principal("alice", "Bearer user")
+     first = asyncio.run(service.turn(principal, state.id, request))
+-    # Simulate the original JSON format stored before context-bound receipts.
++    # 맥락 정보가 포함되기 전의 기존 JSON 저장 형식을 재현한다.
+     with sqlite3.connect(service.store.path) as db:
+         db.execute("UPDATE requests SET response=? WHERE conversation=? AND request=?", (first.model_dump_json(), str(state.id), str(request.request_id)))
+     replay = asyncio.run(service.turn(principal, state.id, request))
+@@ -698,6 +701,23 @@ def test_korean_money_dates_and_slot_normalization():
+     assert result.updates.move_date == date(2099, 3, 25)
+ 
+ 
++# 실제 표현과 모호한 입력을 함께 검사해 로컬 해석 결과의 회귀를 방지한다.
++@pytest.mark.parametrize("message,expected", [
++    ("보증금은 천만 원이고 월세는 70만 원이야", {"deposit_won": 10_000_000, "monthly_rent_won": 700_000}),
++    ("보증금 삼천오백만원", {"deposit_won": 35_000_000}),
++    ("보증금 일억 원", {"deposit_won": 100_000_000}),
++    ("지하철로 40분 안에 갈 수 있는 동네 찾아줘", {"max_commute_minutes": 40, "transport_mode": "SUBWAY_ONLY"}),
++    ("회사 위치는 서울시청이야", {"workplace": "서울시청"}),
++    ("버스로 30분 이내 동네 추천", {"max_commute_minutes": 30, "transport_mode": "BUS_ONLY"}),
++    ("버스로 또는 지하철로 동네 추천", {"transport_mode": None}),
++    ("보증금 십백만원", {"deposit_won": None}),
++])
++def test_rule_interpreter_korean_money_commute_and_workplace(message, expected):
++    result = asyncio.run(RuleInterpreter().interpret(message, Conditions()))
++    for field, value in expected.items():
++        assert getattr(result.updates, field) == value
++
++
+ def test_missing_slots_do_not_call_agent_and_followup_resumes(tmp_path):
+     interpreter = Interpreter(Intent.PROPERTY_SEARCH)
+     calls = []
+@@ -774,7 +794,7 @@ def test_policy_cache_reuse_and_property_change_invalidates(tmp_path):
+     gateway.context.properties[0].maintenance_won = 100_000
+     assert execute(service, state).status == "ok"
+     assert len(calls) == 2
+-    # Adding a document should not delete a policy result for the same property.
++    # 문서를 추가해도 같은 매물의 정책 결과는 삭제되지 않아야 한다.
+     gateway.context.documents = [Document(id="own-doc", content_type="application/pdf", size=100)]
+     execute(service, state)
+     assert len(calls) == 2
+@@ -845,6 +865,7 @@ def test_policy_claims_need_evidence_and_money_bounds():
+     with pytest.raises(ValidationError): Interpretation(intent="arbitrary_tool")
+ 
+ 
++# 중복 요청의 재처리 방지와 사용자별 대화 격리를 검증한다.
+ def test_request_idempotency_and_owner_isolation(tmp_path):
+     interpreter = Interpreter(Intent.CHAT)
+     service, _, state = setup(tmp_path, interpreter)
+@@ -861,6 +882,7 @@ def test_request_idempotency_and_owner_isolation(tmp_path):
+     assert restored.revision == 1
+ 
+ 
++# 동시 요청과 처리 시간 초과 시 상태가 안전하게 보호되는지 확인한다.
+ def test_concurrent_requests_and_timeout(tmp_path):
+     async def scenario():
+         entered = asyncio.Event()
+@@ -907,6 +929,7 @@ def test_expired_generation_cannot_overwrite_new_claim(tmp_path):
+     assert generation > old_generation
+ 
+ 
++# Spring 응답의 단위 변환과 사용자별 조회 경로를 확인한다.
+ def test_spring_adapter_maps_actual_units_and_owner_scoped_paths():
+     requests = []
+     def transport(request):
+@@ -938,6 +961,7 @@ def test_spring_auth_failure_does_not_become_success():
+         asyncio.run(gateway.snapshot(Principal("alice", "Bearer test")))
+ 
+ 
++# 모델 응답 형식과 외부로 전송되는 정보의 범위를 검증한다.
+ def test_openai_structured_output_and_no_income_or_history_sent():
+     seen = []
+     def handler(request):
+@@ -1111,3 +1135,56 @@ def test_authentication_timeout_has_stable_error(tmp_path):
+     with pytest.raises(CoordinationError, match="USER_AUTH_UNAVAILABLE"):
+         execute(service, state)
+     assert service.store.read("alice", state.id).revision == 0
++
++
++# 임시 DB의 잠금 오류가 재시도 가능하게 반환되고 잠금 해제 후 복구되는지 확인한다.
++def test_sqlite_lock_returns_retryable_error_and_recovers(tmp_path):
++    service, _, _ = setup(tmp_path)
++    headers = {"Authorization": "Bearer " + "s"*32, "X-Authenticated-User": "alice", "X-User-Authorization": "Bearer user"}
++    lock = sqlite3.connect(service.store.path)
++    try:
++        lock.execute("BEGIN IMMEDIATE")
++        before = lock.execute("SELECT COUNT(*) FROM conversations").fetchone()[0]
++        with TestClient(create_app(service, service_token="s"*32, testing=True), raise_server_exceptions=False) as client:
++            blocked = client.post("/internal/ai/v1/conversations", headers=headers)
++            assert blocked.status_code == 503
++            assert blocked.json() == {"error_code": "STATE_STORE_BUSY", "retryable": True}
++            assert lock.execute("SELECT COUNT(*) FROM conversations").fetchone()[0] == before
++
++            lock.rollback()
++            recovered = client.post("/internal/ai/v1/conversations", headers=headers)
++            assert recovered.status_code == 200
++            assert recovered.json()["revision"] == 0
++    finally:
++        lock.close()
++
++
++def test_sqlite_lock_during_store_initialization_is_retryable(tmp_path, monkeypatch):
++    path = tmp_path / "locked.sqlite"
++    StateStore(path)
++    monkeypatch.setenv("MARU_STATE_DB", str(path))
++    monkeypatch.setenv("MARU_SPRING_ORIGIN", "http://localhost:8080")
++    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
++    lock = sqlite3.connect(path)
++    try:
++        lock.execute("BEGIN EXCLUSIVE")
++        headers = {"Authorization": "Bearer " + "s"*32, "X-Authenticated-User": "alice", "X-User-Authorization": "Bearer user"}
++        with TestClient(create_app(service_token="s"*32), raise_server_exceptions=False) as client:
++            blocked = client.post("/internal/ai/v1/conversations", headers=headers)
++        assert blocked.status_code == 503
++        assert blocked.json() == {"error_code": "STATE_STORE_BUSY", "retryable": True}
++    finally:
++        lock.rollback()
++        lock.close()
++
++
++def test_other_sqlite_operational_error_remains_internal_error(tmp_path, monkeypatch):
++    service, _, _ = setup(tmp_path)
++    def fail(owner):
++        raise sqlite3.OperationalError("private database detail")
++    monkeypatch.setattr(service.store, "create", fail)
++    headers = {"Authorization": "Bearer " + "s"*32, "X-Authenticated-User": "alice", "X-User-Authorization": "Bearer user"}
++    with TestClient(create_app(service, service_token="s"*32, testing=True), raise_server_exceptions=False) as client:
++        result = client.post("/internal/ai/v1/conversations", headers=headers)
++    assert result.status_code == 500
++    assert result.json() == {"error_code": "INTERNAL_ERROR", "retryable": False}
+diff --git a/maru-ai/tests/test_supervisor.py b/maru-ai/tests/test_supervisor.py
+index ec5ac6d..11e93ae 100644
+--- a/maru-ai/tests/test_supervisor.py
++++ b/maru-ai/tests/test_supervisor.py
+@@ -1,6 +1,7 @@
+ from app.graph.workflow import graph, build_graph
+ 
+ 
++# 매물이 한 개뿐이면 비교를 실행하지 않고 추가 입력을 요청한다.
+ def test_one_house_needs_input():
+     out = graph.invoke({"action": "house_compare", "payload": {"house_ids": ["A"]}})
+ 
+@@ -8,6 +9,7 @@ def test_one_house_needs_input():
+     assert "result" not in out
+ 
+ 
++# 명시적으로 주입한 테스트 에이전트로 두 매물 비교 흐름을 확인한다.
+ def test_two_houses_ok_with_explicit_test_agent():
+     test_graph = build_graph({"house_compare": lambda state: {"status": "ok", "result": {"agent": "house_compare", "source": "mock"}}})
+     out = test_graph.invoke({"action": "house_compare", "payload": {"house_ids": ["A", "B"]}})
+@@ -16,6 +18,7 @@ def test_two_houses_ok_with_explicit_test_agent():
+     assert out["result"]["agent"] == "house_compare"
+ 
+ 
++# 실제 에이전트가 없을 때 가짜 성공 대신 연결 불가를 반환한다.
+ def test_deployed_graph_does_not_return_mock_success():
+     out = graph.invoke({"action": "house_compare", "payload": {"house_ids": ["A", "B"]}})
+     assert out["status"] == "error"
