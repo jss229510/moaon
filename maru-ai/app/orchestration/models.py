@@ -113,17 +113,19 @@ Latitude = Annotated[float, Field(ge=-90, le=90, allow_inf_nan=False)]
 Longitude = Annotated[float, Field(ge=-180, le=180, allow_inf_nan=False)]
 PositiveCount = Annotated[int, Field(strict=True, gt=0)]
 NonnegativeCount = Annotated[int, Field(strict=True, ge=0)]
+WorkplaceName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+SearchAreaCode = Annotated[str, StringConstraints(pattern=r"^(ALL|[0-9]{2}|[0-9]{5}|[0-9]{10})$")]
 
 
 class CommuteConditions(Schema):
-    workplaceName: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+    workplaceName: WorkplaceName
     workplaceLatitude: Latitude
     workplaceLongitude: Longitude
     mode: Literal["CAR", "BUS_ONLY", "SUBWAY_ONLY", "TRANSIT"]
     maxCommuteMinutes: PositiveCount | None = None
     maxStraightLineDistanceMeters: PositiveCount | None = None
     arriveBy: time | None = None
-    searchAreaCode: Annotated[str, StringConstraints(pattern=r"^(ALL|[0-9]{2}|[0-9]{5}|[0-9]{10})$")] | None = None
+    searchAreaCode: SearchAreaCode | None = None
 
     @model_validator(mode="after")
     def require_commute_limit(self):
@@ -220,6 +222,13 @@ RESULT_MODELS = {
 }
 
 
+class WorkplaceSelection(Schema):
+    workplaceName: WorkplaceName
+    workplaceLatitude: Annotated[Latitude, Field(strict=True)]
+    workplaceLongitude: Annotated[Longitude, Field(strict=True)]
+    searchAreaCode: SearchAreaCode | None = None
+
+
 # 사용자 요청과 에이전트 간 입출력 형식을 정의한다.
 class Turn(Schema):
     request_id: UUID
@@ -229,6 +238,8 @@ class Turn(Schema):
     property_ids: Annotated[list[Text], Field(max_length=3)] = Field(default_factory=list)
     condition_decision: Literal["confirm", "cancel"] | None = None
     refresh: bool = False
+    # Preserve the serialized shape of turns used for existing idempotency receipts.
+    workplaceSelection: WorkplaceSelection | None = Field(default=None, exclude_if=lambda value: value is None)
 
     @field_validator("property_ids")
     @classmethod

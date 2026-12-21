@@ -3,6 +3,7 @@
  */
 package com.housing.domain.recommendation.controller;
 
+import com.housing.domain.recommendation.dto.MaruWorkplaceSelection;
 import com.housing.domain.recommendation.service.MaruOpenAiClient;
 import com.housing.domain.recommendation.service.MaruOpenAiClient.CommuteInput;
 import com.housing.domain.recommendation.service.MaruOpenAiClient.CommuteContext;
@@ -11,11 +12,17 @@ import com.housing.domain.recommendation.service.MaruOpenAiClient.HousingContext
 import com.housing.domain.recommendation.service.MaruOpenAiClient.HousingDecision;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.security.Principal;
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.concurrent.FutureTask;
@@ -27,10 +34,13 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import jakarta.annotation.PreDestroy;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -39,8 +49,9 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import tools.jackson.core.JacksonException;
@@ -48,7 +59,6 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 @RestController
-@RequestMapping("/api/maru/chat")
 public class MaruChatController {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(MaruChatController.class);
@@ -60,6 +70,14 @@ public class MaruChatController {
     private final ThreadPoolExecutor commuteWorkers = new ThreadPoolExecutor(
             0, 4, 60, TimeUnit.SECONDS, new SynchronousQueue<>());
     private final MaruOpenAiClient openAi;
+    private final HttpClient coordinatorClient = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(3)).followRedirects(HttpClient.Redirect.NEVER).build();
+
+    @Value("${MARU_SERVICE_TOKEN:}")
+    private String coordinatorToken;
+
+    @Value("${MARU_COORDINATOR_PORT:8000}")
+    private int coordinatorPort;
 
     public MaruChatController(MaruOpenAiClient openAi) {
         this.openAi = openAi;
@@ -70,7 +88,7 @@ public class MaruChatController {
         commuteWorkers.shutdownNow();
     }
 
-    @PostMapping(path = "/stream", consumes = MediaType.APPLICATION_JSON_VALUE,
+    @PostMapping(path = "/api/maru/chat/stream", consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public ResponseEntity<SseEmitter> stream(@Valid @RequestBody ChatRequest request, Principal principal)
             throws IOException {
@@ -107,6 +125,61 @@ public class MaruChatController {
         return "시작하기".equals(message) ? greeting()
                 : streamReply(emitter -> sendCommuteReply(emitter, message, request.commuteContext()));
     }
+
+    @PostMapping(path = "/api/my/maru/conversations/{conversationId}/turns",
+            consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<byte[]> sendWorkplaceTurn(
+            @PathVariable UUID conversationId, @Valid @RequestBody WorkplaceTurnRequest request,
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String userAuthorization, Principal principal) {
+        if (principal == null || !userAuthorization.startsWith("Bearer ")) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        if (coordinatorToken == null || coordinatorToken.length() < 32
+                || coordinatorPort < 1 || coordinatorPort > 65535) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
+        }
+        long retryAfterSeconds = requestLimit.retryAfterSeconds(principal.getName());
+        if (retryAfterSeconds > 0) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .header(HttpHeaders.RETRY_AFTER, Long.toString(retryAfterSeconds)).build();
+        }
+
+        try {
+            byte[] body = FACTS_READER.writeValueAsBytes(Map.of(
+                    "request_id", request.requestId(),
+                    "expected_revision", request.expectedRevision(),
+                    "message", request.message(),
+                    "workplaceSelection", request.workplaceSelection()));
+            URI destination = URI.create("http://127.0.0.1:" + coordinatorPort
+                    + "/internal/ai/v1/conversations/" + conversationId + "/turns");
+            HttpRequest forwarded = HttpRequest.newBuilder(destination).timeout(Duration.ofSeconds(30))
+                    .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + coordinatorToken)
+                    .header("X-Authenticated-User", principal.getName())
+                    .header("X-User-Authorization", userAuthorization)
+                    .POST(HttpRequest.BodyPublishers.ofByteArray(body)).build();
+            var response = coordinatorClient.send(forwarded, HttpResponse.BodyHandlers.ofByteArray());
+            int status = response.statusCode();
+            if ((status >= 200 && status < 300) || (status >= 400 && status < 600)) {
+                return ResponseEntity.status(status).contentType(MediaType.APPLICATION_JSON).body(response.body());
+            }
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY).build();
+        } catch (java.net.http.HttpTimeoutException timeout) {
+            return ResponseEntity.status(HttpStatus.GATEWAY_TIMEOUT).build();
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
+        } catch (IOException | JacksonException | IllegalArgumentException failure) {
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY).build();
+        }
+    }
+
+    public record WorkplaceTurnRequest(
+            @NotNull UUID requestId,
+            @NotNull @PositiveOrZero Long expectedRevision,
+            @NotBlank @Size(max = 2000) String message,
+            @NotNull @Valid MaruWorkplaceSelection workplaceSelection
+    ) {}
 
     private static final Set<String> FACT_KEYS = Set.of("rankType", "primary", "comparison", "walkingTieBreak", "criteria");
     private static final Set<String> CANDIDATE_KEYS = Set.of("name", "score", "rank");
@@ -419,9 +492,16 @@ public class MaruChatController {
 
     public record ChatRequest(@NotBlank @Size(max = 480) String message, Boolean walkingLimit,
                               Boolean explainRecommendation, @Valid HousingContext housingContext,
-                              @Valid CommuteContext commuteContext, Boolean interpretPreferences) {
+                              @Valid CommuteContext commuteContext,
+                              Boolean interpretPreferences,
+                              @Valid MaruWorkplaceSelection workplaceSelection) {
+        public ChatRequest(String message, Boolean walkingLimit, Boolean explainRecommendation,
+                           HousingContext housingContext, CommuteContext commuteContext) {
+            this(message, walkingLimit, explainRecommendation, housingContext, commuteContext, null, null);
+        }
+
         public ChatRequest(String message) {
-            this(message, null, null, null, null, null);
+            this(message, null, null, null, null, null, null);
         }
     }
 }

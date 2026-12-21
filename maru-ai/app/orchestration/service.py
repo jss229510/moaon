@@ -12,8 +12,9 @@ from ocr_agent.service import analyze_document, document_inputs
 
 from .agents import AgentRegistry
 from .errors import CoordinationError
-from .gateway import Principal
-from .models import Agent, AgentCall, CachedResult, Conditions, Context, Intent, Reply, Turn
+from .gateway import Principal, SpringGateway
+from .models import Agent, AgentCall, CachedResult, CommuteConditions, CommuteRecommendationRequest, Conditions, Context, Intent, Reply, Turn
+from .neighborhood import SpringCommuteClient
 from .store import SavedReply
 
 LOG = logging.getLogger("maru.execution")
@@ -50,9 +51,12 @@ def fingerprint(value) -> str:
 
 # 인증과 현재 맥락 확인부터 전문 에이전트 실행 및 결과 저장까지 조율한다.
 class Orchestrator:
-    def __init__(self, store, gateway, interpreter, agents: AgentRegistry, *, deadline=25):
+    def __init__(self, store, gateway, interpreter, agents: AgentRegistry, *, deadline=25, commute_client=None):
         self.store, self.gateway, self.interpreter, self.agents = store, gateway, interpreter, agents
         self.deadline = deadline
+        self.commute_client = commute_client
+        if self.commute_client is None and isinstance(gateway, SpringGateway):
+            self.commute_client = SpringCommuteClient(gateway.base_url, gateway.transport)
 
     async def _context(self, principal):
         try:
@@ -264,6 +268,9 @@ class Orchestrator:
             from .models import Interpretation
             parsed = Interpretation.model_validate(parsed.model_dump(mode="json"))
             interpretation_intent = parsed.intent
+            if (turn.workplaceSelection is not None and state.pending_intent == Intent.NEIGHBORHOOD
+                    and parsed.intent == Intent.UNCLEAR):
+                interpretation_intent = Intent.NEIGHBORHOOD
             if parsed.intent in (Intent.UNSUPPORTED, Intent.CHAT, Intent.HELP, Intent.PREVIOUS, Intent.UNCLEAR):
                 parsed.updates = Conditions()
             task_intent = parsed.intent if parsed.intent in ROUTES else state.pending_intent if parsed.intent in (Intent.CONDITIONS, Intent.CHANGE_CONDITIONS) else None
@@ -287,6 +294,8 @@ class Orchestrator:
             if parsed.intent in (Intent.CONDITIONS, Intent.CHANGE_CONDITIONS) and state.pending_intent:
                 interpretation_intent = state.pending_intent
         intent = interpretation_intent
+        if intent == Intent.NEIGHBORHOOD and turn.workplaceSelection is not None:
+            return await self._recommend_commute(state, turn)
         if intent == Intent.PREVIOUS:
             state.result_cache = {
                 key: value for key, value in state.result_cache.items()
@@ -371,6 +380,39 @@ class Orchestrator:
         status = {"ok": "ok", "empty": "empty", "needs_input": "needs_input"}[reply.status]
         message = {"ok": "확인된 구조화 결과입니다. 추가 확인 사항과 근거를 함께 살펴보세요.", "empty": "현재 입력에 맞는 결과가 없어요.", "needs_input": "분석에 필요한 추가 정보를 확인해 주세요."}[status]
         return self._reply(state, turn, intent, status, message, data=reply.data, missing_fields=reply.missing_fields)
+
+    async def _recommend_commute(self, state, turn):
+        missing = [
+            field for field in ("transport_mode", "max_commute_minutes")
+            if getattr(state.conditions, field) is None
+        ]
+        if missing:
+            state.pending_intent = Intent.NEIGHBORHOOD
+            return self._reply(
+                state, turn, Intent.NEIGHBORHOOD, "needs_input",
+                " ".join(QUESTIONS[field] for field in missing), missing_fields=missing,
+            )
+        if self.commute_client is None:
+            raise CoordinationError("AGENT_UNAVAILABLE", 503)
+        selection = turn.workplaceSelection
+        request = CommuteRecommendationRequest(
+            analysisId=turn.request_id,
+            commute=CommuteConditions(
+                workplaceName=selection.workplaceName,
+                workplaceLatitude=selection.workplaceLatitude,
+                workplaceLongitude=selection.workplaceLongitude,
+                searchAreaCode=selection.searchAreaCode or "ALL",
+                mode=state.conditions.transport_mode,
+                maxCommuteMinutes=state.conditions.max_commute_minutes,
+            ),
+        )
+        result = await self.commute_client.recommend(request)
+        self._clear_task(state)
+        status = "ok" if result.candidates else "empty"
+        message = "통근 조건으로 조회한 지역 후보예요." if result.candidates else "조회된 지역 후보가 없어요."
+        return self._reply(
+            state, turn, Intent.NEIGHBORHOOD, status, message, data=result.model_dump(mode="json"),
+        )
 
     def _adapter_versions(self, agent):
         dependencies = (agent, Agent.OCR) if agent == Agent.DOCUMENT else (agent,)
