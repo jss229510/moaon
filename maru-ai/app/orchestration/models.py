@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, time
 from enum import StrEnum
 import re
 from typing import Annotated, Literal
@@ -128,6 +128,58 @@ class Candidate(Schema):
 
 class Recommendation(Schema):
     candidates: Annotated[list[Candidate], Field(max_length=10)]
+
+
+# Java COMMUTE DTO와 지역 후보 표시에 필요한 필드를 정의한다.
+Latitude = Annotated[float, Field(ge=-90, le=90, allow_inf_nan=False)]
+Longitude = Annotated[float, Field(ge=-180, le=180, allow_inf_nan=False)]
+PositiveCount = Annotated[int, Field(strict=True, gt=0)]
+NonnegativeCount = Annotated[int, Field(strict=True, ge=0)]
+
+
+class CommuteConditions(Schema):
+    workplaceName: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+    workplaceLatitude: Latitude
+    workplaceLongitude: Longitude
+    mode: Literal["CAR", "BUS_ONLY", "SUBWAY_ONLY", "TRANSIT"]
+    maxCommuteMinutes: PositiveCount | None = None
+    maxStraightLineDistanceMeters: PositiveCount | None = None
+    arriveBy: time | None = None
+    searchAreaCode: Annotated[str, StringConstraints(pattern=r"^(ALL|[0-9]{2}|[0-9]{5}|[0-9]{10})$")] | None = None
+
+    @model_validator(mode="after")
+    def require_commute_limit(self):
+        if self.maxCommuteMinutes is None and self.maxStraightLineDistanceMeters is None:
+            raise ValueError("A commute time or distance limit is required")
+        return self
+
+
+class CommuteRecommendationRequest(Schema):
+    stage: Literal["COMMUTE"] = "COMMUTE"
+    commute: CommuteConditions
+    analysisId: UUID | None = None
+
+
+class CommuteSummary(Schema):
+    minutes: NonnegativeCount | None = None
+    straightLineDistanceMeters: NonnegativeCount | None = None
+    transfers: NonnegativeCount | None = None
+    source: Literal["ROUTE_API", "RENTAL_TRANSACTIONS", "DEMO"] | None = None
+    lookupStatus: Literal["AVAILABLE", "NO_ROUTE", "QUOTA_EXCEEDED", "UNAVAILABLE"]
+
+
+class CommuteCandidate(Schema):
+    regionCode: Text
+    name: Text
+    latitude: Latitude
+    longitude: Longitude
+    status: Literal["MATCHED", "NEEDS_REVIEW", "NOT_MATCHED"]
+    commute: CommuteSummary
+
+
+class CommuteRecommendation(Schema):
+    stage: Literal["COMMUTE"]
+    candidates: list[CommuteCandidate]
 
 
 # 정책의 수혜 여부와 금액 등은 근거와 함께 검증한다.
