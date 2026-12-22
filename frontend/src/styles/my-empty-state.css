@@ -1,0 +1,73 @@
+/* 마이페이지 공통 빈 화면 (마루 홈 캘린더의 빈 상자와 같은 모양) */
+.my-empty-card {
+  padding: 24px;
+  border: 1px solid var(--color-border, #e4e3e0);
+  border-radius: 16px;
+  background: var(--surface-card, #fff);
+}
+.my-empty-state {
+  box-sizing: border-box;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+  min-height: 240px;
+  /* 아래 여백을 더 줘서 내용이 가운데보다 살짝 위에 오게 합니다. */
+  padding: 24px 20px 36px;
+  border: 1px dashed #d9d6d1;
+  border-radius: 14px;
+  background: var(--color-surface-soft, #f6f6f4);
+  color: var(--color-text, #232220);
+  text-align: center;
+  white-space: normal;
+  /* 한글이 단어 중간에서 줄바꿈되지 않게 합니다. */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.my-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 4px;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--color-accent, #c2a670) 22%, #fff);
+  color: var(--color-accent-hover, #ae9159);
+  font-size: 18px;
+}
+.my-empty-state.error .my-empty-icon { background: #f8e7e3; color: #b4574a; }
+.my-empty-title { font-size: 16px; font-weight: 800; line-height: 1.4; }
+.my-empty-desc {
+  max-width: 380px;
+  margin: 0;
+  color: var(--color-text-muted, #6a6762);
+  font-size: 13px;
+  line-height: 1.6;
+}
+/* 다른 버튼 규칙(연한 회색 버튼 등)에 덮이지 않도록 상자 클래스와 함께 씁니다. */
+.my-empty-state button.my-empty-action {
+  min-height: 40px;
+  margin: 10px 0 0;
+  padding: 0 18px;
+  border: 1px solid var(--color-primary, #383633);
+  border-radius: 12px;
+  background: var(--color-primary, #383633);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, box-shadow 0.15s ease;
+}
+.my-empty-state button.my-empty-action:hover { background: #1f1e1c; box-shadow: 0 4px 12px rgb(56 54 51 / 0.22); }
+.my-empty-state button.my-empty-action:focus-visible { outline: 2px solid var(--color-accent, #c2a670); outline-offset: 2px; }
+@media (max-width: 760px) {
+  .my-empty-card { padding: 16px; }
+  .my-empty-state { min-height: 210px; padding: 20px 16px 30px; }
+}
+
+/* 계약서 카드 안에서의 여백 */
+.contracts-list > .contracts-empty-state { margin: 20px 0 24px; }
+.contracts-card > .contracts-empty-state { margin: 20px 24px 24px; }
+@media (max-width: 760px) {
+  .contracts-card > .contracts-empty-state { margin: 16px 19px 19px; }
+}

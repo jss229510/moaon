@@ -44,6 +44,22 @@ export async function loginAccount({ userId, password }) {
   }
 }
 
+// TODO(임시): 실제 Google OAuth를 붙이기 전까지 쓰는 데모 계정 자동 로그인입니다. 배포 전에 지워 주세요.
+const GOOGLE_DEMO_ACCOUNT = {
+  email: "google.demo@example.com",
+  userId: "google_demo",
+  nickname: "구글 사용자",
+  password: "google-demo-2026",
+};
+
+// 계정은 DB에 미리 만들어 둡니다. 없을 때 자동 가입을 하면 SMTP가 설정된 서버에서는 실제 인증 메일이 나가므로 하지 않습니다.
+export async function loginWithGoogleDemo() {
+  const { userId, password } = GOOGLE_DEMO_ACCOUNT;
+  const result = await loginAccount({ userId, password });
+  if (result.ok) return result;
+  return { ok: false, message: `임시 Google 로그인(데모 계정 ${userId})에 실패했어요. ${result.message}` };
+}
+
 export async function changePassword({ currentPassword, newPassword }) {
   try {
     await apiRequest("/api/users/me/password", {
