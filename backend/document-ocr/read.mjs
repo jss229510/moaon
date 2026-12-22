@@ -1,3 +1,10 @@
+import {confirmsPrice} from './price-check.mjs';
+import {compactLeaseDates} from './date-layout.mjs';
+import {cleanRules} from './preprocess.mjs';
+import {sensitive} from './privacy.mjs';
+import {numbered} from './clauses.mjs';
+import {leaseFields} from './lease.mjs';
+import {tableRows} from './layout.mjs';
 import { createCanvas, loadImage, GlobalFonts } from "@napi-rs/canvas";
 import { PDFDocument } from "pdf-lib";
 import { getDocument, Util } from "pdfjs-dist/legacy/build/pdf.mjs";
@@ -23,35 +30,13 @@ const font = GlobalFonts.has("Malgun Gothic") ? "Malgun Gothic" : "sans-serif";
 // Rebuild the reading copy on a fresh canvas. No source pixels, attachments, text layer or EXIF are copied.
 const title = /주택임대차|임대차계약서|건축물대장|등기사항|등기부등본|신고필증|이체확인증|납세증명서|공제증서|가족관계증명|재직증명|신분증|주민등록|운전면허증|소득금액증명|전입신고|확정일자|중개대상물|임대차정보|통장사본/;
 const details = /보증금|관리비|월세|차임|임대차기간|계약금|중도금|잔금|주차비|특약|제\d+조|전기료|수도료|수리비|청소비|중도해지|반려|수선|임차주택|전세|공제기간|공제금액|이체금액|부여일|발급일|처리상태|거래일|유효기간/;
-const privatePattern = /성명|생년|주소|소재지|계좌|연락처|서명|날인|인감|전화|주민등록번호|여권번호|등록번호|사업자|예금주|수취인|명의자|이름|임대인[:：]|임차인[:：]|[가-힣]+(?:로|길)\d+|\d+동\d+호|@|https?:|가상(?:임대|임차)|[0-9]{2,}[-.][0-9]{2,}[-.][0-9]{3,}/i;
-function sensitive(s) {
-  const t = s.normalize("NFKC").replace(/\s/g, "");
-  return privatePattern.test(t) || /\d{7}/.test(t.replace(/(?:\d{1,3},)+\d{3}(?=원|[)]|$)/g, "").replace(/\D/g, ""))
-    || /(?:임대인|임차인|중개사)[가-힣]{2,4}(?:님|씨|에게|의|과|와)/.test(t);
-}
-let deliveryDate;
-function extract(s) {
-  const t = s.replace(/\s/g, "");
-  const price = t.split(/입금계좌|계좌번호|연락처|예금주/)[0].match(/(?:\d{1,3}(?:,\d{3})+|\d{4,10}(?=원)|\d+(?=만원))/)?.[0];
-  if (price) {
-    const amount = String(Number(price.replaceAll(",", "")) * (t.includes(price+"만원") ? 10000 : 1));
-    if (/^보증금/.test(t)) fields.depositWon ??= amount;
-    if (/^(차임|월세)/.test(t)) fields.monthlyRentWon ??= amount;
-    if (/^(관리비|\(정액인경우\)총액)/.test(t)) fields.maintenanceFeeWon ??= amount;
-    if (/^(이체금액|송금액)/.test(t)) fields.transferWon ??= amount;
+function extract(s, raster) {
+  const t=s.replace(/\s/g,"");
+  if(/^(이체금액|송금액)/.test(t)){
+    const price=t.split(/입금계좌|계좌번호|연락처|예금주/)[0].match(/(?:\d{1,3}(?:,\d{3})+|\d{4,10}(?=원)|\d+(?=만원))/)?.[0];
+    if(price)fields.transferWon??=String(Number(price.replaceAll(",",""))*(t.includes(price+"만원")?10000:1));
   }
-  if (/(임대차기간|계약기간|인도일로부터)/.test(t)) {
-    const dates = [...t.matchAll(/(20\d{2})[년./-](\d{1,2})[월./-](\d{1,2})/g)]
-      .map(x => [x[1], x[2].padStart(2,"0"), x[3].padStart(2,"0")].join("-"));
-    if (dates.length === 2) [fields.startDate, fields.endDate] = dates;
-    if (dates.length === 1 && /임대차기간.*임대인은.*일까지/.test(t)) deliveryDate = dates[0];
-    if (deliveryDate && dates.length === 1 && /임차인에게인도하고.*인도일로부터/.test(t)) {
-      [fields.startDate, fields.endDate] = [deliveryDate, dates[0]];
-    }
-  }
-  if (!/[□☐]/.test(s) && !s.includes("원정") && !sensitive(s) && /^(?:※\s*기타\s*)?\d+[.)]\s*.+/.test(s)
-      && /주차|공과금|관리비|수리|비용|반려|해지|청소|보증금|차임|퇴거|부담|협의|금지|실비|월세|납부/.test(s))
-    clauses.push(...s.replace(/^※\s*기타\s*/, "").split(/\s+(?=\d+[.)]\s+[가-힣])/));
+  clauses.push(...numbered(s, raster));
 }
 async function recognize(image) {
   worker ??= await createWorker("kor", 1, { langPath: korean.langPath, gzip: true, cacheMethod: "none" });
@@ -81,7 +66,7 @@ for (let n=1; n<=pages; n++) {
     throw Error("format");
   const image = !page && await loadImage(input);
   const size = page ? page.getViewport({scale:1}) : image;
-  const scale = [1900,2050,1750,2200][attempt]/Math.max(size.width,size.height);
+  const scale = [2200,2050,1750,2200][attempt]/Math.max(size.width,size.height);
   const view = page && page.getViewport({scale});
   const width = Math.round(size.width*scale), height = Math.round(size.height*scale);
   if (!(Math.min(width,height)>180)) throw Error("dimensions");
@@ -94,21 +79,36 @@ for (let n=1; n<=pages; n++) {
       return { x:m[4], y:m[5], h:t.height*scale, w:t.width*scale, text:t.str.trim() };
     });
   }
-  if (items.map(i=>i.text).join("").length < 20) {
+  const raster=items.map(i=>i.text).join("").length < 20;
+  if (raster) {
     ctx.fillStyle="white";ctx.fillRect(0,0,width,height);
     if (page) await page.render({canvasContext:ctx,viewport:view}).promise;
     else ctx.drawImage(image,0,0,width,height);
+    const ruleCount=cleanRules(ctx,width,height);
+    if(ruleCount && attempt===0)compactLeaseDates(ctx,width,height);
     items = await recognize(render.toBuffer("image/png"));
   }
   if (!items.length) throw Error("unreadable");
   const clean = createCanvas(width,height), c=clean.getContext("2d");
   c.fillStyle="#fff"; c.fillRect(0,0,width,height);
-  for (const parts of group(items)) {
+  const original=group(items);
+  if(!appendix) {
+    const rows=raster ? tableRows(items) : original.map(parts=>parts.map(p=>p.text).join(" ").normalize("NFKC"));
+    const parsed=leaseFields(rows,raster ? (row,price)=>{
+      const anchors=items.filter(i=>i.text.normalize("NFKC")===row);
+      if(anchors.length!==1)return false;
+      const box=anchors[0];
+      // On long rows keep the account and payment-day cells outside the search.
+      return confirmsPrice(ctx,{...box,w:Math.min(box.w,Math.floor(width*.40))},price);
+    } : undefined,raster);
+    for(const [key,val] of Object.entries(parsed))fields[key]??=val;
+  }
+  for (const parts of original) {
     const text = parts.map(p=>p.text).join(" ").trim().normalize("NFKC");
     const compact=text.replace(/\s/g,"");
     lines.push(text);
     if (/^(?:\[?별지\d+|계약갱신거절통지서)/.test(compact)) appendix = true;
-    if (!appendix) extract(text);
+    if (!appendix) extract(text, raster);
     const hide = sensitive(text) || !(title.test(compact) || details.test(compact) ||
       /^(\d+[.)]|[①-⑳])/.test(compact) && /임차|계약|납부|퇴거|실비|수리|주차|반려/.test(compact));
     // Never reprint the account details that can share a line with the rent.
@@ -137,6 +137,7 @@ await worker?.terminate();
 await source?.destroy();
 if (clauses.length) fields.specialClauses=clauses.join("\n").slice(0,3000);
 if (fields.monthlyRentWon && Number(fields.monthlyRentWon)>0) fields.leaseType="MONTHLY";
+else if(fields.monthlyRentWon==="0" && Number(fields.depositWon)>0) fields.leaseType="JEONSE";
 const pdfBytes = await output.save();
 if (pdfBytes.length > 10485760) throw Error("large");
 process.stdout.write(JSON.stringify({ text:lines.join("\n").slice(0,80000), fields,

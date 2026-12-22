@@ -24,7 +24,10 @@ public class DocumentDraftService {
             "maintenanceFeeWon", "startDate", "endDate", "specialClauses");
     private static final Pattern PRIVATE = Pattern.compile(
             "@|https?:|주민번호|주민등록번호|연락처|전화번호|계좌번호|생년월일|성명|주[ ]*소[ :：]|(?:임대인|임차인|중개사)\\s*[:：]|"
-            + "[가-힣]+(?:로|길)\\s*\\d+|\\d+\\s*(?:동|호)|[가-힣]{2,4}\\s*(?:님|씨)\\b|\\d{2,}[-.]\\d{2,}[-.]\\d{3,}|\\p{Cf}");
+            + "\\d+\\s*(?:동|호)|[가-힣]{2,4}\\s*(?:님|씨)\\b|\\d{2,}[-.]\\d{2,}[-.]\\d{3,}|\\p{Cf}");
+    private static final Pattern STREET_NUMBER = Pattern.compile("[가-힣]+(?:로|길)\\d+");
+    private static final Pattern CLAUSE_FEE = Pattern.compile(
+            "(주차비|이용료|관리비|사용료)로(?=[1-9]\\d{0,2}(?:,\\d{3}){1,3}원(?:을|씩|이|의|에|[.,。]|$))");
     private final Map<String, Session> sessions = new ConcurrentHashMap<>();
     private final Semaphore workers = new Semaphore(2);
     private final ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor(r -> {
@@ -186,6 +189,16 @@ public class DocumentDraftService {
         return Set.of();
     }
 
+    private static boolean containsPrivateInfo(String key, String value) {
+        String compact = value.replaceAll("\\s+", "");
+        if (PRIVATE.matcher(value).find() || PRIVATE.matcher(compact).find()) return true;
+        // 특약의 '이용료로 30,000원'에서 조사 '로'만 도로명 검사에서 구분한다.
+        // 나머지 주소와 개인정보 검사는 유지하고 반환할 원문에는 손대지 않는다.
+        String addressText = "specialClauses".equals(key)
+                ? CLAUSE_FEE.matcher(compact).replaceAll("$1·") : compact;
+        return STREET_NUMBER.matcher(addressText).find();
+    }
+
     public static String checked(String key, String raw) {
         if (raw == null || raw.length()>3000) throw invalid("입력 길이를 확인하세요.");
         String value=Normalizer.normalize(raw.strip(),Normalizer.Form.NFKC);
@@ -198,7 +211,7 @@ public class DocumentDraftService {
         } else if ("leaseType".equals(key)) {
             if (!Set.of("JEONSE","MONTHLY").contains(value)) throw invalid("계약 유형을 확인하세요.");
         } else if (!Set.of("specialClauses","revisionRequest").contains(key)
-                || PRIVATE.matcher(value).find() || PRIVATE.matcher(value.replaceAll("\\s+","")).find()
+                || containsPrivateInfo(key, value)
                 || value.matches("(?s).*(?:임대인|임차인|성명|집주인|대리인)\\s+[가-힣]{2,4}(?:\\s|$).*")
                 || Pattern.compile("\\d{7}").matcher(value.replaceAll("\\b\\d{1,3}(?:,\\d{3})+\\s*원","").replaceAll("[^0-9\\n]","")).find()) {
             throw invalid("입력 내용에 개인정보가 포함됐는지 확인해 주세요.");
