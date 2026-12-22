@@ -4,6 +4,7 @@
 package com.housing.domain.recommendation.controller;
 
 import com.housing.domain.recommendation.dto.MaruWorkplaceSelection;
+import com.housing.domain.recommendation.dto.NeighborhoodRecommendationRequest.TransportMode;
 import com.housing.domain.recommendation.service.MaruOpenAiClient;
 import com.housing.domain.recommendation.service.MaruOpenAiClient.CommuteInput;
 import com.housing.domain.recommendation.service.MaruOpenAiClient.CommuteContext;
@@ -37,6 +38,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.slf4j.Logger;
@@ -154,6 +156,15 @@ public class MaruChatController {
                     "message", request.message(),
                     "workplaceSelection", request.workplaceSelection()));
             if (request.conditionDecision() != null) payload.put("condition_decision", request.conditionDecision());
+            if (request.transportMode() != null) {
+                payload.put("transportMode", request.transportMode().name());
+            }
+            if (request.maxCommuteMinutes() != null) {
+                payload.put("maxCommuteMinutes", request.maxCommuteMinutes());
+            }
+            if (request.maxStraightLineDistanceMeters() != null) {
+                payload.put("maxStraightLineDistanceMeters", request.maxStraightLineDistanceMeters());
+            }
             byte[] body = FACTS_READER.writeValueAsBytes(payload);
             return forwardCoordinator("/internal/ai/v1/conversations/" + conversationId + "/turns",
                     body, userAuthorization, principal);
@@ -207,7 +218,10 @@ public class MaruChatController {
             @NotNull @PositiveOrZero Long expectedRevision,
             @NotBlank @Size(max = 2000) String message,
             @NotNull @Valid MaruWorkplaceSelection workplaceSelection,
-            @Pattern(regexp = "confirm|cancel") String conditionDecision
+            @Pattern(regexp = "confirm|cancel") String conditionDecision,
+            TransportMode transportMode,
+            @Positive Integer maxCommuteMinutes,
+            @Positive Integer maxStraightLineDistanceMeters
     ) {}
 
     private static final Set<String> FACT_KEYS = Set.of("rankType", "primary", "comparison", "walkingTieBreak", "criteria");

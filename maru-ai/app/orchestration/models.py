@@ -112,6 +112,8 @@ class Recommendation(Schema):
 Latitude = Annotated[float, Field(ge=-90, le=90, allow_inf_nan=False)]
 Longitude = Annotated[float, Field(ge=-180, le=180, allow_inf_nan=False)]
 PositiveCount = Annotated[int, Field(strict=True, gt=0)]
+TurnCommuteLimit = Annotated[PositiveCount, Field(le=2_147_483_647)]
+TransportMode = Literal["CAR", "BUS_ONLY", "SUBWAY_ONLY", "TRANSIT"]
 NonnegativeCount = Annotated[int, Field(strict=True, ge=0)]
 WorkplaceName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 SearchAreaCode = Annotated[str, StringConstraints(pattern=r"^(ALL|[0-9]{2}|[0-9]{5}|[0-9]{10})$")]
@@ -121,7 +123,7 @@ class CommuteConditions(Schema):
     workplaceName: WorkplaceName
     workplaceLatitude: Latitude
     workplaceLongitude: Longitude
-    mode: Literal["CAR", "BUS_ONLY", "SUBWAY_ONLY", "TRANSIT"]
+    mode: TransportMode
     maxCommuteMinutes: PositiveCount | None = None
     maxStraightLineDistanceMeters: PositiveCount | None = None
     arriveBy: time | None = None
@@ -240,6 +242,9 @@ class Turn(Schema):
     refresh: bool = False
     # Preserve the serialized shape of turns used for existing idempotency receipts.
     workplaceSelection: WorkplaceSelection | None = Field(default=None, exclude_if=lambda value: value is None)
+    transportMode: TransportMode | None = Field(default=None, exclude_if=lambda value: value is None)
+    maxCommuteMinutes: TurnCommuteLimit | None = Field(default=None, exclude_if=lambda value: value is None)
+    maxStraightLineDistanceMeters: TurnCommuteLimit | None = Field(default=None, exclude_if=lambda value: value is None)
 
     @field_validator("property_ids")
     @classmethod

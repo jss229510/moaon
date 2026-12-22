@@ -382,10 +382,17 @@ class Orchestrator:
         return self._reply(state, turn, intent, status, message, data=reply.data, missing_fields=reply.missing_fields)
 
     async def _recommend_commute(self, state, turn):
-        missing = [
-            field for field in ("transport_mode", "max_commute_minutes")
-            if getattr(state.conditions, field) is None
-        ]
+        mode = turn.transportMode or state.conditions.transport_mode
+        minutes = turn.maxCommuteMinutes
+        distance = turn.maxStraightLineDistanceMeters
+        if minutes is None and distance is None:
+            minutes = state.conditions.max_commute_minutes
+
+        missing = []
+        if mode is None:
+            missing.append("transport_mode")
+        if minutes is None and distance is None:
+            missing.append("max_commute_minutes")
         if missing:
             state.pending_intent = Intent.NEIGHBORHOOD
             return self._reply(
@@ -402,8 +409,9 @@ class Orchestrator:
                 workplaceLatitude=selection.workplaceLatitude,
                 workplaceLongitude=selection.workplaceLongitude,
                 searchAreaCode=selection.searchAreaCode or "ALL",
-                mode=state.conditions.transport_mode,
-                maxCommuteMinutes=state.conditions.max_commute_minutes,
+                mode=mode,
+                maxCommuteMinutes=minutes,
+                maxStraightLineDistanceMeters=distance,
             ),
         )
         result = await self.commute_client.recommend(request)

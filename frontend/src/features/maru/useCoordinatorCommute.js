@@ -3,14 +3,14 @@ import { createCoordinatorSession } from "./coordinatorClient.js";
 
 const idle = { status: "idle", rows: [], reply: null, conditions: null };
 
-export function useCoordinatorCommute({ enabled, city, autoStart = true, initialMessage = "동네 추천" }) {
+export function useCoordinatorCommute({ enabled, city, commute, autoStart = true, initialMessage = "동네 추천" }) {
   const session = useRef(null);
   if (!session.current) session.current = createCoordinatorSession();
   const current = useRef(null);
   const serial = useRef(0);
   const controller = useRef(null);
   const key = enabled && city ? JSON.stringify([city.workplaceName, city.work, city.searchAreaCode]) : null;
-  current.current = { enabled, city, key, autoStart, initialMessage };
+  current.current = { enabled, city, key, commute, autoStart, initialMessage };
   const [state, setState] = useState(idle);
 
   const send = useCallback(async (message, decision) => {
@@ -24,7 +24,9 @@ export function useCoordinatorCommute({ enabled, city, autoStart = true, initial
     setState({ ...idle, key: selected.key, status: "loading", lastMessage: message, lastDecision: decision });
     try {
       session.current.selectWorkplace(selected.city);
-      const result = await session.current.send(message, { signal: request.signal, decision });
+      const result = await session.current.send(message, {
+        signal: request.signal, decision, commute: selected.commute,
+      });
       if (request.signal.aborted || current.current.key !== selected.key || serial.current !== version) return null;
       const status = result.reply.data?.stage === "COMMUTE" && ["ok", "empty"].includes(result.reply.status)
         ? "ready" : result.reply.status;

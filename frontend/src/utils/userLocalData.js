@@ -17,10 +17,21 @@ const LOCAL_KEYS = [
 ];
 
 const SESSION_KEYS = ["housingUserProfile", "housingRecommendationDraft", "housingDocumentChecklist"];
+export const pendingJourneyKey = "passPendingJourney";
+
+export function getPendingJourney(userId) {
+  try {
+    const draft = JSON.parse(window.sessionStorage.getItem(pendingJourneyKey));
+    return userId && draft?.userId === userId && draft.plan?.regions && draft.plan?.dates ? draft.plan : null;
+  } catch {
+    return null;
+  }
+}
 
 /** 이전 사용자의 이사 조건·관심 지역·체크리스트 등이 다음 사용자에게 보이지 않도록 지운다. */
-export function clearUserLocalData() {
-  for (const [storage, keys] of [[window.localStorage, LOCAL_KEYS], [window.sessionStorage, SESSION_KEYS]]) {
+export function clearUserLocalData(nextUserId) {
+  const sessionKeys = getPendingJourney(nextUserId) ? SESSION_KEYS : [...SESSION_KEYS, pendingJourneyKey];
+  for (const [storage, keys] of [[window.localStorage, LOCAL_KEYS], [window.sessionStorage, sessionKeys]]) {
     try {
       keys.forEach((key) => storage.removeItem(key));
     } catch {

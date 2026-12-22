@@ -3,6 +3,7 @@
  * 일반 분석은 사용자가 고른 근무지를 기준으로 통근 후보와 최종 순위를 조회합니다.
  */
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { FiSearch } from "react-icons/fi";
 import maruImage from "../assets/maru-guide-v2.png";
 import {
@@ -2076,6 +2077,14 @@ function parseCommuteSuggestion(payload) {
   return mode || range ? { mode, range } : null;
 }
 
+function coordinatorCommuteOptions(mode, range) {
+  return {
+    transportMode: transportModes[mode],
+    maxCommuteMinutes: range?.unit === "분" ? Math.ceil(range.value) : undefined,
+    maxStraightLineDistanceMeters: range?.unit === "km" ? Math.round(range.value * 1000) : undefined,
+  };
+}
+
 function commuteAnswers(city, range, mode) {
   if (!mode) return [city, range];
   return range ? [city, range, mode, null] : [city, null, mode];
@@ -2378,28 +2387,33 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
   const [searchingWorkplace, setSearchingWorkplace] = useState(false);
   useEffect(() => () => { workplaceSearch.current += 1; }, []);
   const [city, range, mode, , type] = answers;
+  const [commuteSelection, setCommuteSelection] = useState(null);
+  const selectedCommute = commuteSelection?.city === city ? commuteSelection : null;
+  const selectedMode = selectedCommute?.mode ?? mode;
+  const selectedRange = selectedCommute?.range ?? range;
+  const commute = coordinatorCommuteOptions(selectedMode, selectedRange);
   const [coordinatorContinued, setCoordinatorContinued] = useState(() => storedAnswers[step.lease] != null);
   const answersComplete = answers.length === totalSteps && (!centumOnly || answers[step.building] != null);
   const done = answersComplete && (!centumOnly || coordinatorContinued);
   const coordinator = useCoordinatorCommute({
     enabled: started && centumOnly && Boolean(city), city, autoStart: !done,
-    initialMessage: ["동네 추천", mode && ({ CAR: "자가용", BUS_ONLY: "버스만", SUBWAY_ONLY: "지하철만", TRANSIT: "대중교통" })[transportModes[mode]],
-      range?.unit === "분" && "통근 " + range.value + "분"].filter(Boolean).join(", "),
+    commute,
   });
   const syncedCoordinatorReply = useRef(null);
   useEffect(() => {
     if (!centumOnly || !city || !coordinator.conditions || !["ready", "needs_input", "waiting", "ok"].includes(coordinator.status)) return;
     if (syncedCoordinatorReply.current === coordinator.reply) return;
     syncedCoordinatorReply.current = coordinator.reply;
-    const nextMode = commuteModeLabels[coordinator.conditions.transport_mode] ?? null;
+    const nextMode = selectedMode ?? commuteModeLabels[coordinator.conditions.transport_mode] ?? null;
     const minutes = coordinator.conditions.max_commute_minutes;
-    const nextRange = Number.isInteger(minutes) && minutes > 0 ? { value: minutes, unit: "분" } : null;
+    const nextRange = selectedRange ?? (Number.isInteger(minutes) && minutes > 0 ? { value: minutes, unit: "분" } : null);
     if ((!nextMode || !nextRange) && savedAnswers.length > step.lease) return;
     const prefix = commuteAnswers(city, nextRange, nextMode);
     const next = nextMode && nextRange ? [...prefix, ...savedAnswers.slice(step.lease)] : prefix;
     if (JSON.stringify(next) === JSON.stringify(savedAnswers) && reviewIndex === null) return;
     onFlowChange({ savedAnswers: next, reviewIndex: null, selected: null, focus: false });
-  }, [centumOnly, city, coordinator.conditions, coordinator.status, savedAnswers, reviewIndex, onFlowChange]);
+  }, [centumOnly, city, coordinator.conditions, coordinator.status, coordinator.reply, selectedMode, selectedRange,
+    savedAnswers, reviewIndex, onFlowChange]);
   const showGreeting = started && centumOnly && savedAnswers.length === 0 && reviewIndex === null;
   const nickname = getServerSession()?.nickname?.trim();
   const greetingName = nickname && (nickname.endsWith("님") ? nickname : nickname + "님");
@@ -2660,6 +2674,7 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
   }, [preferencePhase, preferenceGroupIndex]);
 
   function confirmWorkplace(workplace) {
+    setCommuteSelection(null);
     workplaceSearch.current += 1;
     setSearchingWorkplace(false);
     setWorkplaceOptions([]);
@@ -2760,9 +2775,11 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
   function saveCommute(suggestion, aiInput = null) {
     if (centumOnly) {
       if (coordinatorBusy) return;
-      const phrase = suggestion.mode && ({ CAR: "자가용", BUS_ONLY: "버스만", SUBWAY_ONLY: "지하철만", TRANSIT: "대중교통" })[transportModes[suggestion.mode]];
-      const message = ["동네 추천", phrase, suggestion.range && "통근 " + suggestion.range.value + "분"].filter(Boolean).join(", ");
-      void coordinator.send(message).then(result => { if (result) setInput(""); });
+      flushSync(() => setCommuteSelection({
+        city, mode: suggestion.mode ?? selectedMode ?? savedAnswers[step.mode],
+        range: suggestion.range ?? selectedRange ?? savedAnswers[step.range],
+      }));
+      void coordinator.send("동네 추천").then(result => { if (result) setInput(""); });
       return;
     }
     const inputs = { ...aiCommuteInputs };

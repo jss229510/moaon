@@ -19,13 +19,14 @@ function fixture(intercept = () => {}) {
     if (intercepted !== undefined) return intercepted;
     if (path === "/api/my/maru/conversations") {
       const id = makeUuid(++counter);
-      conversations.set(id, 3);
+      conversations.set(id, 0);
       return { conversation_id: id, revision: 0 };
     }
     const id = path.split("/")[5];
     if (!path.endsWith("/turns")) return { conversation_id: id, revision: conversations.get(id),
       conditions: { transport_mode: "BUS_ONLY", max_commute_minutes: 30 } };
     if (receipts.has(body.requestId)) return receipts.get(body.requestId);
+    assert.equal(body.expectedRevision, conversations.get(id));
     const revision = conversations.get(id) + 1;
     conversations.set(id, revision);
     const reply = { conversation_id: id, request_id: body.requestId, revision,
@@ -36,14 +37,14 @@ function fixture(intercept = () => {}) {
   return { session: createCoordinatorSession({ request, createId: () => makeUuid(++ids) }), calls, conversations };
 }
 
-test("creates/restores latest revision and keeps exact workplace for follow-up answers", async () => {
+test("uses the creation revision and keeps the exact workplace for follow-up answers", async () => {
   const { session, calls } = fixture();
   session.selectWorkplace(city);
   const first = await session.send("동네 추천");
   const second = await session.send("버스로 통근 30분");
   const turns = calls.filter(call => call.path.endsWith("/turns"));
   assert.equal(turns.length, 2);
-  assert.deepEqual(turns.map(call => call.body.expectedRevision), [3, 4]);
+  assert.deepEqual(turns.map(call => call.body.expectedRevision), [0, 1]);
   assert.deepEqual(turns[0].body.workplaceSelection, workplaceSelectionFromCity(city));
   assert.deepEqual(turns[1].body.workplaceSelection, turns[0].body.workplaceSelection);
   assert.equal(first.rows[0].commute, 25);

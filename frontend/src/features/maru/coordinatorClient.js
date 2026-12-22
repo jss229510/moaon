@@ -4,6 +4,23 @@ const base = "/api/my/maru/conversations";
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const statuses = new Set(["ok", "empty", "needs_input", "needs_confirmation", "waiting", "stale", "error"]);
 const candidateStatuses = new Set(["MATCHED", "NEEDS_REVIEW", "NOT_MATCHED"]);
+const transportModes = new Set(["CAR", "BUS_ONLY", "SUBWAY_ONLY", "TRANSIT"]);
+
+function normalizeCommuteConditions({ transportMode, maxCommuteMinutes, maxStraightLineDistanceMeters }) {
+  const conditions = {};
+  if (transportMode != null) {
+    if (!transportModes.has(transportMode)) throw new Error("교통수단을 다시 선택해 주세요.");
+    conditions.transportMode = transportMode;
+  }
+  for (const [key, value] of Object.entries({ maxCommuteMinutes, maxStraightLineDistanceMeters })) {
+    if (value == null) continue;
+    if (!Number.isInteger(value) || value < 1 || value > 2147483647) {
+      throw new Error("통근 시간과 직선거리 상한은 양의 정수로 입력해 주세요.");
+    }
+    conditions[key] = value;
+  }
+  return conditions;
+}
 
 export function workplaceSelectionFromCity(city) {
   const name = city?.workplaceName?.trim();
@@ -50,7 +67,10 @@ export function createCoordinatorSession({ request = apiRequest, createId = () =
     const key = JSON.stringify(selection);
     if (current?.key === key) return;
     current?.controller?.abort();
-    current = { key, selection, conversationId: null, revision: 0, pending: null, busy: false };
+    current = {
+      key, selection, commute: {}, conversationId: null, revision: 0,
+      needsRestore: true, pending: null, busy: false,
+    };
   }
   function clear() {
     current?.controller?.abort();
@@ -64,9 +84,10 @@ export function createCoordinatorSession({ request = apiRequest, createId = () =
       throw new Error("대화의 최신 상태를 확인하지 못했어요. 다시 시도해 주세요.");
     }
     scope.revision = result.revision;
+    scope.needsRestore = false;
     return result;
   }
-  async function send(message, { signal, decision } = {}) {
+  async function send(message, { signal, decision, commute } = {}) {
     const scope = current;
     if (!scope) throw new Error("먼저 근무지를 선택해 주세요.");
     if (scope.busy) throw new Error("이전 답변을 확인하고 있어요.");
@@ -74,6 +95,13 @@ export function createCoordinatorSession({ request = apiRequest, createId = () =
       throw new Error("답변은 1~2000자로 입력해 주세요.");
     }
     if (signal?.aborted) throw aborted();
+    if (commute !== undefined) {
+      const nextCommute = normalizeCommuteConditions(commute ?? {});
+      if (JSON.stringify(nextCommute) !== JSON.stringify(scope.commute)) {
+        scope.commute = nextCommute;
+        scope.pending = null;
+      }
+    }
     const controller = new AbortController();
     const cancel = () => controller.abort();
     signal?.addEventListener("abort", cancel, { once: true });
@@ -88,12 +116,16 @@ export function createCoordinatorSession({ request = apiRequest, createId = () =
         }
         scope.conversationId = created.conversation_id;
         scope.revision = created.revision;
+        scope.needsRestore = false;
       }
       const text = message.trim();
       if (scope.pending?.message !== text || scope.pending?.decision !== decision) scope.pending = null;
       if (!scope.pending) {
-        await restore(scope, controller.signal);
-        const body = { requestId: createId(), expectedRevision: scope.revision, message: text, workplaceSelection: scope.selection };
+        if (scope.needsRestore) await restore(scope, controller.signal);
+        const body = {
+          requestId: createId(), expectedRevision: scope.revision, message: text,
+          workplaceSelection: scope.selection, ...scope.commute,
+        };
         if (decision) body.conditionDecision = decision;
         scope.pending = { message: text, decision, body };
       }
@@ -109,19 +141,34 @@ export function createCoordinatorSession({ request = apiRequest, createId = () =
         }
         pending.reply = reply;
       }
+      const reply = pending.reply;
+      const hasCommuteResult = reply.data?.stage === "COMMUTE" && ["ok", "empty"].includes(reply.status);
+      const { transportMode, maxCommuteMinutes, maxStraightLineDistanceMeters } = pending.body;
+      if (hasCommuteResult && pending.message === "동네 추천" && !pending.decision && transportMode
+          && (maxCommuteMinutes != null || maxStraightLineDistanceMeters != null)) {
+        const rows = commuteCandidateRows(reply.data);
+        scope.revision = reply.revision;
+        scope.needsRestore = false;
+        scope.pending = null;
+        return { reply, rows, conditions: {
+          transport_mode: transportMode,
+          max_commute_minutes: maxCommuteMinutes ?? null,
+        } };
+      }
+      // Keep the revision dirty until the conditions for this reply are loaded.
+      scope.needsRestore = true;
       const conversation = await restore(scope, controller.signal);
       if (conversation.revision !== pending.reply.revision) {
         scope.pending = null;
         throw new Error("다른 요청으로 대화가 변경됐어요. 최신 조건으로 다시 요청해 주세요.");
       }
-      const reply = pending.reply;
-      const rows = reply.data?.stage === "COMMUTE" && ["ok", "empty"].includes(reply.status)
-        ? commuteCandidateRows(reply.data) : [];
+      const rows = hasCommuteResult ? commuteCandidateRows(reply.data) : [];
       scope.pending = null;
       return { reply, conditions: conversation.conditions, rows };
     } catch (error) {
       if ([401, 404, 409].includes(error.status)) {
         scope.pending = null;
+        scope.needsRestore = true;
         if (error.status !== 409) scope.conversationId = null;
       }
       throw error;

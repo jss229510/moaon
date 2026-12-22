@@ -110,7 +110,7 @@ function FeatureIcon({ type }) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M8 3v4M16 3v4M4 10h16M8.5 15l2.1 2.1 4.5-4.5" /></svg>;
 }
 
-function LandingPage({ onStartAnalysis, onNavigate, onOpenRegionSearch }) {
+function LandingPage({ onStartAnalysis, hasJourney, onNavigate, onOpenRegionSearch }) {
   const guideSteps = [
     ["맞춤 주거 탐색", "동네와 매물을 비교하고 희망 주거지를 선택해요."],
     ["주거지원 맞춤 분석", "지원 대상과 신청 자료를 확인해요."],
@@ -189,7 +189,7 @@ function LandingPage({ onStartAnalysis, onNavigate, onOpenRegionSearch }) {
           <h1>살 동네를 찾는 날부터,<br /><b>새집에 들어가는 날까지.</b></h1>
           <p className="desc">원하는 집 조건·예산에 맞는 동네를 찾고, 관심 매물 비교부터 계약·보증금 확인,<br />청년 주거지원과 입주 준비까지 한곳에서 이어가세요.</p>
           <div className="hero-actions">
-            <button className="start" type="button" onClick={onStartAnalysis}>이사 여정 시작하기</button>
+            <button className="start" type="button" onClick={onStartAnalysis}>{hasJourney ? "이사 여정 이어가기" : "이사 여정 시작하기"}</button>
           </div>
         </div>
         <div className="landing-maru">

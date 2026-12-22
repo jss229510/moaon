@@ -24,7 +24,7 @@ import PropertyMapSearchPage from "./pages/PropertyMapSearchPage";
 import SupportPage from "./pages/SupportPage";
 import OnboardingPage from "./pages/OnboardingPage";
 import { hydrateMoveConditions, markOnboardingDone } from "./utils/conditionsStore";
-import { clearUserLocalData } from "./utils/userLocalData";
+import { clearUserLocalData, getPendingJourney, pendingJourneyKey } from "./utils/userLocalData";
 import { getCurrentUser, logoutAccount } from "./utils/authStore";
 import { hydrateRecentRegionState } from "./utils/recentRegionsStore";
 import { loadUserState, saveUserState } from "./utils/userStateSync";
@@ -86,6 +86,7 @@ function createInitialNavigation() {
   const storedNavigation = hasSession ? getNavigationEntry(window.history.state) : null;
   if (storedNavigation) {
     const { mapSearchRegion, mapCompareRegions, ...navigation } = storedNavigation;
+    if (navigation.journeyImport?.region) navigation.mapSearchRegion = navigation.journeyImport.region;
     return navigation;
   }
   return {
@@ -105,6 +106,10 @@ function App() {
   const journeyPlanRef = useRef(journeyPlan);
   journeyPlanRef.current = journeyPlan;
   const [isJourneyStateHydrated, setIsJourneyStateHydrated] = useState(false);
+  const [journeyError, setJourneyError] = useState(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const loadedJourney = useRef(null);
+  const saveQueue = useRef(Promise.resolve());
   const [demoPlan, setDemoPlan] = useState(getStoredDemoPlan);
   const [authUser, setAuthUser] = useState(getCurrentUser);
   const [toast, setToast] = useState("");
@@ -113,21 +118,26 @@ function App() {
   useEffect(() => {
     let active = true;
     setIsJourneyStateHydrated(false);
+    setJourneyError(null);
     if (authUser) {
       hydrateRecentRegionState();
       hydrateMoveConditions();
       loadUserState("journey")
         .then((value) => {
           if (!active) return;
-          if (value?.regions && value?.dates) setJourneyPlan((current) => ({ ...current, ...value }));
+          const draft = getPendingJourney(authUser.userId);
+          const saved = value?.regions && value?.dates ? value : { area: null, regions: {}, dates: {} };
+          loadedJourney.current = draft ?? saved;
+          setJourneyPlan(loadedJourney.current);
+          if (draft) setJourneyError("save");
           setIsJourneyStateHydrated(true);
         })
         .catch(() => {
-          if (active) setToast("이사계획을 동기화하지 못했습니다. 현재 화면의 변경은 이 기기에만 보관됩니다.");
+          if (active) setJourneyError("load");
         });
     }
     return () => { active = false; };
-  }, [authUser]);
+  }, [authUser, loadAttempt]);
 
   useEffect(() => {
     const expireSession = () => {
@@ -198,10 +208,36 @@ function App() {
   useEffect(() => {
     try {
       window.localStorage.setItem(journeyStorageKey, JSON.stringify(journeyPlan));
-      if (authUser && isJourneyStateHydrated) saveUserState("journey", journeyPlan).catch(() => undefined);
     } catch {
-      // The current plan remains available in memory when browser storage is unavailable.
+      // A blocked cache must not prevent a server save.
     }
+    if (!authUser || !isJourneyStateHydrated || loadedJourney.current === journeyPlan) return;
+    const { userId } = authUser;
+    let active = true;
+    setJourneyError(null);
+    try {
+      window.sessionStorage.setItem(pendingJourneyKey, JSON.stringify({ userId, plan: journeyPlan }));
+    } catch {
+      // The in-memory plan can still be retried.
+    }
+    // Serialize full-plan writes and skip superseded edits that have not started.
+    saveQueue.current = saveQueue.current.then(async () => {
+      if (!active || getCurrentUser()?.userId !== userId) return;
+      try {
+        await saveUserState("journey", journeyPlan);
+      } catch {
+        if (active) setJourneyError("save");
+        return;
+      }
+      if (!active) return;
+      loadedJourney.current = journeyPlan;
+      try {
+        window.sessionStorage.removeItem(pendingJourneyKey);
+      } catch {
+        // Storage may be unavailable.
+      }
+    });
+    return () => { active = false; };
   }, [authUser, isJourneyStateHydrated, journeyPlan]);
 
   useEffect(() => {
@@ -220,6 +256,18 @@ function App() {
     }
     navigate("moving-journey", { journeyView: view, demoMode: view !== -1 && Boolean(navigationRef.current.demoMode) });
     window.scrollTo(0, 0);
+  };
+
+  const resumeJourney = () => {
+    if (authUser && !isJourneyStateHydrated) {
+      if (!journeyError) notify("저장한 이사계획을 불러오고 있어요. 잠시 후 다시 눌러 주세요.");
+      return;
+    }
+    const { area, regions } = journeyPlan;
+    if (!area) return openJourney();
+    const group = regions[area.city + " " + area.name];
+    const selected = group?.homes?.some(home => home.id === group.selectedId);
+    openJourney(selected ? 6 : 2);
   };
 
   const startJourneyAnalysis = (useDemo = false) => {
@@ -268,7 +316,7 @@ function App() {
     try {
       let picks = chosen;
       if (!picks) {
-        if (area.maruSearch) {
+        if (area.maruSearch?.budgetManwon > 0) {
           // 매물 찾기 화면과 같은 순위(생활환경 점수 → 월 지출)로 상위 매물을 담는다.
           picks = rankMaruListings(getMaruListings(location, area.maruSearch), area.maruSearch)
             .slice(0, RECOMMEND_COUNT).map(listing => ({ listing, note: listing.rankedBy === "lifestyle"
@@ -324,15 +372,36 @@ function App() {
     window.scrollTo(0, 0);
   };
 
-  const importToJourney = (newHomes) => {
-    const { region } = navigationRef.current.journeyImport ?? {};
-    if (!region) return;
-    setJourneyPlan(plan => {
-      const group = plan.regions[region] ?? { homes: [], progress: {} };
-      const fresh = newHomes.filter(home => !group.homes.some(existing => existing.id === home.id));
-      const homes = [...group.homes, ...fresh].slice(0, MAX_JOURNEY_HOMES);
-      return { ...plan, regions: { ...plan.regions, [region]: { ...group, homes } } };
-    });
+  const importToJourney = (newHomes, mapArea) => {
+    if (!newHomes.length) return;
+    if (!isJourneyStateHydrated) {
+      notify("저장한 이사계획을 확인한 뒤 다시 담아 주세요.");
+      return;
+    }
+    const { journeyImport, maruListingSearch } = navigationRef.current;
+    const currentArea = journeyPlan.area;
+    let area = currentArea;
+    if (journeyImport?.fromMaru && maruListingSearch) {
+      area = areaFromMaruSearch(maruListingSearch);
+    } else if (mapArea && (mapArea.city !== currentArea?.city || mapArea.name !== currentArea?.name)) {
+      const { lat, lng } = newHomes[0];
+      area = { ...mapArea, ...(Number.isFinite(lat) && Number.isFinite(lng) && { at: [lat, lng] }) };
+    }
+    const region = journeyImport?.region ?? (mapArea && mapArea.city + " " + mapArea.name);
+    if (!area || region !== area.city + " " + area.name) {
+      notify("이사계획의 동네가 바뀌었어요. 집 비교에서 지도를 다시 열어 주세요.");
+      return;
+    }
+    const group = journeyPlan.regions[region] ?? { homes: [], progress: {} };
+    const fresh = newHomes.filter(home => !group.homes.some(existing => existing.id === home.id));
+    const slots = MAX_JOURNEY_HOMES - group.homes.length;
+    if (fresh.length > slots) {
+      notify(slots ? `${region}에는 ${slots}곳만 더 담을 수 있어요.` : `${region} 집 비교에 이미 3곳이 있어요. 먼저 한 곳을 빼 주세요.`);
+      return;
+    }
+    const homes = [...group.homes, ...fresh];
+    setJourneyPlan(plan => ({ ...plan, area, regions: { ...plan.regions, [region]: { ...group, homes } } }));
+    if (!fresh.length) notify("이미 담은 집이에요. 비교 목록을 열었어요.");
     openJourney(2);
   };
 
@@ -340,6 +409,7 @@ function App() {
   // 매물 검색에서 담아 좌표가 있는 매물만 찾고, 선호가 바뀌면(lifestyleFor가 다르면) 다시 찾는다.
   const lifestyleRequestsRef = useRef(new Set());
   useEffect(() => {
+    if (!isJourneyStateHydrated) return;
     const area = journeyPlan.area;
     const forKey = preferencesKey(area?.preferences);
     if (!area || !forKey) return;
@@ -363,7 +433,7 @@ function App() {
         });
       });
     }
-  }, [journeyPlan]);
+  }, [isJourneyStateHydrated, journeyPlan]);
 
   const notify = (message) => {
     setToast(message);
@@ -383,14 +453,14 @@ function App() {
   };
 
   // 브라우저 캐시는 이전 사용자 것일 수 있으니 비우고, 기본정보 입력 여부는 서버에 저장된 이사 조건으로 판단합니다.
-  const resetUserCache = () => {
-    clearUserLocalData();
+  const resetUserCache = (nextUserId) => {
+    clearUserLocalData(nextUserId);
     setIsJourneyStateHydrated(false);
     setJourneyPlan(getStoredJourney());
   };
 
   const completeAuth = async (user, isNewAccount = false) => {
-    resetUserCache();
+    resetUserCache(user.userId);
     setAuthUser(user);
     window.sessionStorage.setItem("housingUserProfile", JSON.stringify({ name: user.nickname, email: user.email, income: "" }));
     const hasConditions = !isNewAccount && await hydrateMoveConditions();
@@ -399,6 +469,8 @@ function App() {
   };
 
   const logout = () => {
+    if ((journeyError === "save" || getPendingJourney(authUser?.userId)) &&
+        !window.confirm("아직 저장되지 않은 이사계획이 있어요. 변경 내용을 버리고 로그아웃할까요?")) return;
     logoutAccount();
     resetUserCache();
     setAuthUser(null);
@@ -406,17 +478,14 @@ function App() {
     navigate("login", {}, true);
   };
 
-  // 마루 결과 → 매물 찾기 → 집 비교하기: 고른 동네를 이사계획 동네로 저장하고,
-  // 매물 지도에서 고른 매물을 importToJourney로 집 비교에 담는다. 시연 모드는 시연 계획을 건드리지 않게 기존 검색만 연다.
+  // Previewing a new area must not replace the active plan until the user imports a home.
   const openMaruListingSearch = (conditions) => {
     const region = [conditions.city, conditions.neighborhood].join(" ");
     const toCompare = !navigationRef.current.demoMode;
     let journeyImport = null;
     if (toCompare) {
-      const area = areaFromMaruSearch(conditions);
-      setJourneyPlan(plan => ({ ...plan, area }));
       const saved = journeyPlanRef.current.regions[region]?.homes?.length ?? 0;
-      journeyImport = { region, regionLabel: region, slots: MAX_JOURNEY_HOMES - saved };
+      journeyImport = { region, regionLabel: region, slots: MAX_JOURNEY_HOMES - saved, fromMaru: true };
     }
     navigate("property-map-search", {
       mapSearchRegion: region,
@@ -431,6 +500,8 @@ function App() {
   const isOnboardingLayout = step === "onboarding" || step === "conditions-edit";
   const isMaruAnalysis = step === "journey-analysis" || step === "custom-analysis";
   const isStandalonePage = isAuthPage || isOnboardingLayout;
+  const waitingForPlan = authUser && !isJourneyStateHydrated &&
+    (step === "mypage" || step === "moving-journey" || step === "journey-analysis");
   const headerStep = journeySteps.has(step) ? "moving-journey"
     : step === "community-qna" ? "customer-center"
     : ["property-compare", "property-detail", "property-recommendations"].includes(step) ? "property-map-search"
@@ -438,11 +509,12 @@ function App() {
 
   return (
     <div className="housing-app">
-      {!isStandalonePage && <Header activeStep={headerStep} onOpenJourney={() => openJourney()} onNavigate={setStep} onNotify={notify} user={authUser} onLogout={logout} />}
+      {!isStandalonePage && <Header activeStep={headerStep} onOpenJourney={resumeJourney} onNavigate={setStep} onNotify={notify} user={authUser} onLogout={logout} />}
       <main className={step === "landing" ? "container landing-container" : isOnboardingLayout ? "onboarding-container" : isMaruAnalysis ? "maru-analysis-container" : isAuthPage ? "auth-container" : step === "moving-journey" ? "journey-container" : "container"}>
+        {waitingForPlan && <p role="status">{journeyError ? "저장한 이사계획을 확인한 후 편집할 수 있어요." : "이사계획을 불러오고 있어요."}</p>}
         {step === "landing" && (
-          <LandingPage properties={properties} onStartJourney={() => openJourney()}
-            onStartAnalysis={() => openJourney()} onNavigate={setStep} onPropertyDetail={openPropertyDetail} onOpenRegionSearch={openRegionSearch} />
+          <LandingPage properties={properties} onStartAnalysis={resumeJourney} hasJourney={Boolean(isJourneyStateHydrated && journeyPlan.area)}
+            onNavigate={setStep} onPropertyDetail={openPropertyDetail} onOpenRegionSearch={openRegionSearch} />
         )}
         {isAuthPage && <AuthPage mode={step} onModeChange={setStep} onComplete={completeAuth} />}
         {step === "onboarding" && <OnboardingPage onComplete={() => navigate("landing", {}, true)} onNotify={notify} />}
@@ -451,7 +523,7 @@ function App() {
           flow={maruFlow} onFlowChange={updateMaru} onBack={() => goBack(() => setStep("property-map-search"))}
           onFindListings={openMaruListingSearch}
         />}
-        {step === "moving-journey" && (
+        {!waitingForPlan && step === "moving-journey" && (
           <MovingJourneyPage
             view={[0, 4, 5].includes(journeyView) ? 1 : journeyView}
             onMyPage={() => navigate("mypage", { section: "dashboard" })}
@@ -470,7 +542,7 @@ function App() {
             onDocuments={() => setStep("journey-documents")}
           />
         )}
-        {step === "journey-analysis" && (
+        {!waitingForPlan && step === "journey-analysis" && (
           <AiRecommendationPage
             flow={maruFlow} onFlowChange={updateMaru}
             onBack={demoMode ? () => openJourney(-1) : () => openJourney(1)}
@@ -492,13 +564,14 @@ function App() {
           </>
         )}
         {["property-map-search", "property-recommendations", "property-compare"].includes(step) && <PropertyMapSearchPage initialSearchRegion={navigation.mapSearchRegion ?? ""} initialCompareRegions={navigation.mapCompareRegions ?? []}
-          initialListingSearch={navigation.maruListingSearch} journeyImport={navigation.journeyImport ?? null} onImportToJourney={importToJourney} onCancelJourneyImport={() => openJourney(2)} />}
+          initialListingSearch={navigation.maruListingSearch} journeyImport={navigation.journeyImport ?? null} onImportToJourney={importToJourney}
+          onCancelJourneyImport={() => navigation.journeyImport?.fromMaru ? goBack(resumeJourney) : openJourney(2)} />}
         {step === "property-detail" && <PropertyDetailPage property={selectedProperty} activeCategoryId={navigation.section ?? "overview"} onCategoryChange={section => navigate(step, { section })} onBack={() => goBack(() => setStep("property-map-search"))} onNext={() => setStep("support")} />}
         {step === "support" && <SupportPage onDocuments={() => setStep("documents")} />}
         {step === "documents" && <DocumentsPage onNotify={notify} onPolicies={() => setStep("support")} />}
         {step === "contracts" && <ContractsPage onNavigate={setStep} />}
         {step === "notifications" && <NotificationsPage />}
-        {step === "mypage" && <MyPage
+        {!waitingForPlan && step === "mypage" && <MyPage
           journeyPlan={journeyPlan} authUser={authUser} onOpenJourney={openJourney} onUpdateJourney={setJourneyPlan}
           journeyPanel={(view, stageExtra) => <MovingJourneyPage embedded view={view} stageExtra={stageExtra} plan={journeyPlan} onUpdate={setJourneyPlan}
             onViewChange={openJourney} onBack={() => navigate("mypage", { section: "dashboard" })}
@@ -512,7 +585,12 @@ function App() {
         {step === "customer-center" && <CustomerCenterPage onNavigate={setStep} onNotify={notify} />}
         {step === "community-qna" && <CommunityQnaPage onNavigate={setStep} onNotify={notify} />}
       </main>
-      {toast && <div className="toast">{toast}</div>}
+      {authUser && journeyError ? <div className="toast" role="alert">
+        {journeyError === "load" ? "이사계획을 불러오지 못했어요." : "이사계획의 변경 내용이 서버에 저장되지 않았어요."}{" "}
+        <button type="button" onClick={() => journeyError === "load" ? setLoadAttempt(n => n + 1) : setJourneyPlan(plan => ({ ...plan }))}>
+          {journeyError === "load" ? "다시 불러오기" : "다시 저장"}
+        </button>
+      </div> : toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );
 }
