@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 
 // 개발 모드: 메일이 도착한 것처럼 잠시 뒤 인증번호를 자동으로 채운다.
 const DEV_CODE_AUTOFILL_DELAY = 5000;
-import { loginAccount, registerAccount } from "../utils/authStore";
+import { loginAccount, loginWithGoogleDemo, registerAccount } from "../utils/authStore";
 
 const socialLogins = [
   ["google", "Google", "https://cdn.simpleicons.org/google/4285F4"],
@@ -32,6 +32,7 @@ function AuthPage({ mode, onModeChange, onComplete }) {
   const [isSendingCode, setIsSendingCode] = useState(false);
   const [isVerifyingCode, setIsVerifyingCode] = useState(false);
   const autofillTimer = useRef(null);
+  const [socialLoading, setSocialLoading] = useState("");
 
   useEffect(() => () => window.clearTimeout(autofillTimer.current), []);
 
@@ -110,6 +111,24 @@ function AuthPage({ mode, onModeChange, onComplete }) {
       userId: form.get("userId"),
       password: form.get("password"),
     });
+    if (!result.ok) {
+      setError(result.message);
+      return;
+    }
+    onComplete(result.user, false);
+  };
+
+  // TODO(임시): Google 버튼은 데모 계정으로 바로 로그인합니다. 나머지 소셜 로그인은 준비 중입니다.
+  const handleSocialLogin = async (provider) => {
+    if (provider !== "google") {
+      setError("소셜 로그인은 준비 중이에요. 기본정보로 로그인해 주세요.");
+      return;
+    }
+    if (socialLoading) return;
+    setError("");
+    setSocialLoading(provider);
+    const result = await loginWithGoogleDemo();
+    setSocialLoading("");
     if (!result.ok) {
       setError(result.message);
       return;
@@ -263,9 +282,9 @@ function AuthPage({ mode, onModeChange, onComplete }) {
             <div className="auth-v2-divider">또는 소셜 계정으로 로그인</div>
             <div className="auth-v2-socials">
               {socialLogins.map(([provider, label, icon]) => (
-                <button key={provider} type="button" onClick={() => setError("소셜 로그인은 준비 중이에요. 기본정보로 로그인해 주세요.")}>
+                <button key={provider} type="button" onClick={() => handleSocialLogin(provider)} disabled={Boolean(socialLoading)} aria-busy={socialLoading === provider}>
                   <img src={icon} alt="" />
-                  {label}
+                  {socialLoading === provider ? `${label} 로그인 중…` : label}
                 </button>
               ))}
             </div>

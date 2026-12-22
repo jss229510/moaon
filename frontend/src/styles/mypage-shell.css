@@ -832,3 +832,100 @@
   .my-page .journey-embedded .journey-cards > .journey-schedule-card { grid-column: 2; grid-row: 1 / span 3; align-self: stretch; }
   .my-page .journey-embedded .journey-cards > .journey-card:not(.journey-schedule-card) { grid-column: 1; }
 }
+
+/* 마이페이지 이사 준비·입주 후 관리 하단의 "이전 화면" 버튼은 차콜로 둡니다.
+   (연한 회색 버튼 규칙보다 우선하도록 클래스를 겹쳐 씁니다.) */
+.my-page .my-content .journey-embedded .journey-workspace-footer button.journey-back.journey-back.journey-back.journey-back.journey-back.journey-back {
+  border: 1px solid var(--color-primary) !important;
+  background: var(--color-primary) !important;
+  color: #fff !important;
+}
+.my-page .my-content .journey-embedded .journey-workspace-footer button.journey-back.journey-back.journey-back.journey-back.journey-back.journey-back:hover {
+  border-color: var(--btn-strong-hover-bg) !important;
+  background: var(--btn-strong-hover-bg) !important;
+}
+.my-page .my-content .journey-embedded .journey-workspace-footer button.journey-back.journey-back.journey-back.journey-back.journey-back.journey-back:active {
+  background: #111 !important;
+}
+
+/* 마루 홈: 대화 기능 연결 전 '준비 중' 안내 카드 */
+.my-page .my-content .maru-ask-soon {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 22px;
+  padding: 16px 18px;
+  border: 1px dashed #d9d6d1;
+  border-radius: 14px;
+  background: var(--color-surface-soft);
+}
+.my-page .my-content .maru-ask-soon-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--color-accent) 22%, #fff);
+  color: var(--color-accent-hover);
+  font-size: 17px;
+}
+.my-page .my-content .maru-ask-soon strong { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.my-page .my-content .maru-ask-soon p { margin: 4px 0 0; color: var(--color-text-muted); font-size: 13px; line-height: 1.55; word-break: keep-all; }
+.my-page .my-content .maru-ask-soon-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e9e7e3;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* 최근 본 지역: 넓은 화면은 표, 760px 이하는 지역별 카드 */
+.my-page .dashboard-region-cards { display: none; }
+@media (max-width: 760px) {
+  .my-page .my-dashboard .dashboard-table-wrap { display: none; }
+  .my-page .dashboard-region-cards { display: grid; gap: 12px; margin: 14px 0 0; padding: 0; list-style: none; }
+  .my-page .dashboard-region-card {
+    padding: 14px;
+    border: 1px solid var(--color-border);
+    border-radius: 14px;
+    background: var(--surface-card, #fff);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .my-page .dashboard-region-card.selected { border-color: var(--color-primary); box-shadow: 0 0 0 1px var(--color-primary) inset; }
+  .my-page .dashboard-region-card-head { display: flex; align-items: flex-start; gap: 10px; }
+  .my-page .dashboard-region-card-head input[type="checkbox"] { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--color-primary); }
+  .my-page .dashboard-region-card-title { flex: 1; min-width: 0; }
+  .my-page .dashboard-region-card-title b { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 15px; }
+  .my-page .dashboard-region-card-title small { display: block; margin-top: 3px; color: var(--color-text-muted); font-size: 12px; }
+  .my-page .dashboard-region-card .dashboard-star { flex: none; min-height: 0; padding: 0 2px; border: 0; background: transparent; font-size: 20px; line-height: 1; }
+  .my-page .dashboard-region-card-prices { display: grid; gap: 0; margin: 12px 0 0; padding: 0; list-style: none; }
+  .my-page .dashboard-region-card-prices li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 12px;
+    padding: 10px 0;
+    border-top: 1px solid #f0efec;
+  }
+  .my-page .dashboard-region-card-type { grid-column: 1 / -1; color: var(--color-text-muted); font-size: 12px; font-weight: 700; }
+  .my-page .dashboard-region-card-price { font-size: 14px; font-weight: 600; line-height: 1.45; }
+  .my-page .dashboard-region-card-trend { display: grid; justify-items: end; gap: 2px; font-size: 14px; font-weight: 800; }
+  .my-page .dashboard-region-card-trend small { color: var(--color-text-muted); font-size: 11px; font-weight: 500; }
+  .my-page .my-content .dashboard-region-card .dashboard-region-card-detail {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 40px;
+    margin-top: 6px;
+    border: 1px solid var(--btn-soft-border, #dfddd9);
+    border-radius: 10px;
+    background: var(--btn-soft-bg, #efeeeb);
+    color: var(--color-primary-strong, #2a2826);
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .my-page .my-content .dashboard-region-card .dashboard-region-card-detail:hover { border-color: var(--btn-soft-hover-border, #cfccc7); background: var(--btn-soft-hover-bg, #e2e0dc); }
+}

@@ -369,9 +369,11 @@ export default function MovingJourneyPage({
           <button type="button" aria-current={view === 2 ? "page" : undefined} onClick={() => goTo(2)}>주거지 비교</button>
         </nav>}
         {view === 0 ? <>
-          <PageHeader title="이사 여정" description={region ? `${demo ? demoScenario.destination : region} 이사계획을 확인하고 다음 할 일을 진행할 수 있어요.` : "이사계획을 확인하고 다음 할 일을 진행할 수 있어요."}>
+          {/* 마이페이지(이사 일정·현황)에서는 페이지 제목이 이미 있으므로 제목·설명 없이 다음 할 일 버튼만 둡니다. */}
+          {embedded ? firstOpen > 0 && <div className="journey-next-action"><button className="journey-primary" type="button" onClick={() => goTo(firstOpen)}>다음 할 일 · {nextTask}</button></div>
+          : <PageHeader title="이사 여정" description={region ? `${demo ? demoScenario.destination : region} 이사계획을 확인하고 다음 할 일을 진행할 수 있어요.` : "이사계획을 확인하고 다음 할 일을 진행할 수 있어요."}>
             {firstOpen > 0 && <button className="journey-primary" type="button" onClick={() => goTo(firstOpen)}>다음 할 일 · {nextTask}</button>}
-          </PageHeader>
+          </PageHeader>}
           <div className="journey-cards">
             <section className="journey-card journey-home-card">
               <div className="journey-card-head">
@@ -520,7 +522,7 @@ export default function MovingJourneyPage({
                 onAdd={() => setAdding("new")} onConfirm={() => picked && selectHome(picked)} />}
           {/* 집 비교하기는 하단 버튼 두 개(CompareFooter)만 두고, 단계 이동은 왼쪽 단계 목록으로 한다. */}
           {view !== 2 && <footer className="journey-actions journey-workspace-footer">
-            <button type="button" onClick={() => view === 6 ? goTo(2) : view === 3 ? goTo(6) : onBack()}>이전 화면</button>
+            <button className="journey-back" type="button" onClick={() => view === 6 ? goTo(2) : view === 3 ? goTo(6) : onBack()}>이전 화면</button>
             {view === 1 && <button type="button" onClick={() => goTo(2)}>주거지 비교하기</button>}
             {view === 6 && <button className="journey-primary" type="button" onClick={() => goTo(3)}>안전한 계약으로 이동</button>}
             {view === 3 && <><p>분석 및 체크리스트 확인은 실제 계약 체결 완료를 뜻하지 않습니다.</p><button className="journey-primary" type="button" onClick={onMyPage}>이사여정 마치고 마이페이지로</button></>}

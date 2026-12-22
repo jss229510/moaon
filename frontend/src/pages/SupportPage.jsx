@@ -46,7 +46,7 @@ function PolicyDetail({ policy, saved, onSave, onClose }) {
   </dialog>;
 }
 
-export default function SupportPage({ initialRegion = "", initialSavedOnly = false, embedded = false }) {
+export default function SupportPage({ initialRegion = "", initialSavedOnly = false, embedded = false, showHeader = true }) {
   const [library, setLibrary] = useState({ items: [], sources: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -112,7 +112,8 @@ export default function SupportPage({ initialRegion = "", initialSavedOnly = fal
   function changePreview() { if (import.meta.env.DEV) { setPreview((value) => !value); reset(); } }
 
   return <section className="policy-library" aria-labelledby="policy-library-title">
-    <PageHeader title="주거지원 정책" description="지역과 조건에 맞는 주거지원 정책 자료를 검색하고 확인할 수 있어요." />
+    {/* 마이페이지(관심 정책)에서는 페이지 제목이 이미 있으므로 머리말을 숨깁니다. */}
+    {showHeader && <PageHeader title="주거지원 정책" description="지역과 조건에 맞는 주거지원 정책 자료를 검색하고 확인할 수 있어요." />}
 
     <form className="pl-search-panel" onSubmit={(event) => { event.preventDefault(); setFilters({ ...draft, keyword: draft.keyword.trim() }); setPage(1); }}>
       <div className="pl-search-top"><label className="pl-search-input"><FiSearch /><span className="pl-sr-only">정책명 또는 키워드</span><input value={draft.keyword} onChange={(event) => setDraft({ ...draft, keyword: event.target.value })} placeholder="어떤 지원이 필요하세요? 정책명이나 키워드를 검색해 보세요" /></label><button className="pl-primary cta-button" type="submit"><FiSearch /> 정책 검색</button></div>

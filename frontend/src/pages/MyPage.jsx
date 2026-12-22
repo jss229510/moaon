@@ -6,6 +6,7 @@ import {
   FaCalendarAlt,
   FaChartBar,
   FaChevronDown,
+  FaClipboardList,
   FaCommentDots,
   FaFileAlt,
   FaFolderOpen,
@@ -18,13 +19,13 @@ import {
 import { journeyTasks } from "./MovingJourneyPage";
 import maruImage from "../assets/maru-beaver.png";
 import SupportPage from "./SupportPage";
-import { NotificationInbox } from "../components/NotificationMenu";
 import ContractsPage from "./ContractsPage";
 import PageHeader from "../components/PageHeader";
 import NotificationsPage from "./NotificationsPage";
 import "../styles/my-condition-insights.css";
 import FilterBar, { dealTypes, roomTypes } from "../features/mypage/FilterBar";
 import DashboardOverview from "../features/mypage/DashboardOverview";
+import MyEmptyState from "../features/mypage/MyEmptyState";
 import ScheduleCalendarModal, { ScheduleGroups, scheduleEnd, sortSchedules } from "../features/mypage/ScheduleCalendarModal";
 import { links } from "../links";
 import { formatRegionShort, loadMoveConditions } from "../utils/conditionsStore";
@@ -250,6 +251,13 @@ function ChangeText({ change }) {
   return `${change > 0 ? "▲" : "▼"}${Math.abs(change)}%`;
 }
 
+// 최근 중위값: 월세는 보증금·월세 두 줄, 전세는 보증금 한 줄로 보여 줍니다.
+function PriceText({ snapshot }) {
+  if (!snapshot) return "시세 없음";
+  if (snapshot.rent === null) return <>전세 {formatDeposit(snapshot.deposit)}원</>;
+  return <>보증금 {formatDeposit(snapshot.deposit)}원<br />월세 {snapshot.rent}만원</>;
+}
+
 const changeClass = (change, prefix) => (change > 0 ? `${prefix}-up` : change < 0 ? `${prefix}-down` : "");
 
 
@@ -369,6 +377,8 @@ function Dashboard({ onNavigate, onOpenTab, onCompareRegions, onOpenRegionSearch
         </div>
         <FilterBar value={filters} onChange={setFilters} />
         <p className="dashboard-market-note"><strong>시세 예시</strong> {filterLabel} 기준{largestChange ? ` · 최근 본 지역 중 1년 변동폭이 가장 큰 곳은 ${largestChange.name}${showType ? `(${largestChange.label})` : ""}입니다.` : " · 지역을 둘러보면 탐색 기록을 이곳에서 비교할 수 있어요."}</p>
+        {!regions.length && <MyEmptyState icon={FaMapMarkerAlt} title={recentRegions.length ? "이 분류의 탐색 기록이 없어요" : "아직 살펴본 지역이 없어요"} description="동네를 둘러보면 시세와 1년 추이를 여기서 비교할 수 있어요." actionLabel="지역 둘러보기" onAction={() => onNavigate("property-map-search")} />}
+        {regions.length > 0 && <>
         <div className="dashboard-table-wrap">
           <table className="dashboard-table">
             <thead>
@@ -385,7 +395,6 @@ function Dashboard({ onNavigate, onOpenTab, onCompareRegions, onOpenRegionSearch
               </tr>
             </thead>
             <tbody>
-              {!regions.length && <tr><td colSpan={showType ? 9 : 8}><div className="dashboard-history-empty"><h4>{recentRegions.length ? "이 분류의 탐색 기록이 없어요" : "아직 살펴본 지역이 없어요"}</h4><p>동네를 둘러보고 관심 지역을 비교해 보세요.</p><button type="button" onClick={() => onNavigate("property-map-search")}>지역 둘러보기</button></div></td></tr>}
               {regions.map((region, regionIndex) => {
                 const span = region.prices.length;
                 const select = (event) => {
@@ -427,17 +436,7 @@ function Dashboard({ onNavigate, onOpenTab, onCompareRegions, onOpenRegionSearch
                       {price.snapshot ? <Sparkline points={sparklinePoints(price.snapshot.series, 70, 22)} /> : "-"}
                     </td>
                     <td>
-                      {!price.snapshot ? (
-                        "시세 없음"
-                      ) : price.snapshot.rent === null ? (
-                        <>전세 {formatDeposit(price.snapshot.deposit)}원</>
-                      ) : (
-                        <>
-                          보증금 {formatDeposit(price.snapshot.deposit)}원
-                          <br />
-                          월세 {price.snapshot.rent}만원
-                        </>
-                      )}
+                      <PriceText snapshot={price.snapshot} />
                     </td>
                     <td className={changeClass(price.change, "dashboard")}>
                       <ChangeText change={price.change} />
@@ -470,6 +469,43 @@ function Dashboard({ onNavigate, onOpenTab, onCompareRegions, onOpenRegionSearch
             </tbody>
           </table>
         </div>
+        {/* 좁은 화면(760px 이하)에서는 표 대신 지역별 카드로 보여 줍니다. */}
+        <ul className="dashboard-region-cards" aria-label="최근 본 지역">
+          {regions.map((region) => (
+            <li className={`dashboard-region-card${selected.includes(region.id) ? " selected" : ""}`} key={region.id}>
+              <div className="dashboard-region-card-head">
+                <input
+                  type="checkbox"
+                  checked={selected.includes(region.id)}
+                  onChange={() => toggleSelected(region.id)}
+                  aria-label={`${region.name} 비교 선택`}
+                />
+                <div className="dashboard-region-card-title">
+                  <b>{region.name}<span className={`dashboard-badge ${region.type === "마루 추천" ? "candidate" : ""}`}>{region.type}</span></b>
+                  <small>최근 조회 {region.viewed}{region.marketLabel && region.marketLabel !== region.name && ` · ${region.marketLabel} 시세`}</small>
+                </div>
+                <button type="button" className="dashboard-star" onClick={() => toggleFavorite(region.name)} aria-label={`${region.name} 관심 토글`}>
+                  {favorites.includes(region.name) ? "★" : "☆"}
+                </button>
+              </div>
+              <ul className="dashboard-region-card-prices">
+                {region.prices.map((price) => (
+                  <li key={price.key}>
+                    {showType && <span className="dashboard-region-card-type">{price.label}</span>}
+                    <div className="dashboard-region-card-price"><PriceText snapshot={price.snapshot} /></div>
+                    <div className="dashboard-region-card-trend">
+                      {price.snapshot && <Sparkline points={sparklinePoints(price.snapshot.series, 70, 22)} />}
+                      <span className={changeClass(price.change, "dashboard")}><ChangeText change={price.change} /></span>
+                      <small>{price.snapshot ? `표본 ${price.snapshot.samples}건` : ""}</small>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <button type="button" className="dashboard-detail dashboard-region-card-detail" onClick={() => onOpenRegionSearch(region.name)}>상세 보기</button>
+            </li>
+          ))}
+        </ul>
+        </>}
         <div className="dashboard-compare-bar">
           <span>
             {notice ||
@@ -573,12 +609,7 @@ function FavoriteRegions({ onNavigate }) {
     );
   if (!regions.length)
     return (
-      <section className="favorite-empty">
-        관심 목록이 비어 있어요 ·{" "}
-        <button type="button" onClick={() => onNavigate("property-map-search")}>
-          지역 둘러보기
-        </button>
-      </section>
+      <MyEmptyState card icon={FaHeart} title="관심 목록이 비어 있어요" description="마음에 드는 동네에 별을 눌러 두면 여기에 모여요. 모아 둔 동네끼리 시세를 비교할 수 있어요." actionLabel="지역 둘러보기" onAction={() => onNavigate("property-map-search")} />
     );
   return (
     <section className="favorite-page">
@@ -1176,7 +1207,7 @@ function CompareHistory({ onNavigate }) {
   };
 
   if (!items.length) {
-    return <section className="compare-empty">저장한 비교가 없어요 · <button type="button" onClick={() => onNavigate("property-map-search")}>지역 비교하러 가기</button></section>;
+    return <MyEmptyState card icon={FaChartBar} title="저장한 비교가 없어요" description="지역을 2~3곳 골라 비교하면 결과가 여기에 저장돼요." actionLabel="지역 비교하러 가기" onAction={() => onNavigate("property-map-search")} />;
   }
 
   return <section className="compare-history">
@@ -1235,24 +1266,7 @@ function ConditionCostSnapshot({ conditions, profile }) {
 function ConditionsDashboard({ conditions, userProfile, onEdit, onNavigate }) {
   if (!conditions) {
     return (
-      <section className="my-panel my-conditions-panel">
-        <div className="my-condition-head">
-          <div>
-            <h2>내 이사 조건</h2>
-            <p>
-              아직 입력한 이사 조건이 없어요. 기본 정보를 입력하면 여기에 보이고
-              매물 추천에도 반영돼요.
-            </p>
-          </div>
-          <button
-            className="my-primary"
-            type="button"
-            onClick={() => onNavigate("onboarding")}
-          >
-            기본 정보 입력하기
-          </button>
-        </div>
-      </section>
+      <MyEmptyState card icon={FaClipboardList} title="아직 입력한 이사 조건이 없어요" description="희망 지역, 예산, 방 구조 같은 기본 정보를 입력하면 여기에 보이고 매물 추천에도 반영돼요." actionLabel="기본 정보 입력하기" onAction={() => onNavigate("onboarding")} />
     );
   }
   const rows = buildConditionRows(conditions);
@@ -1271,7 +1285,6 @@ function ConditionsDashboard({ conditions, userProfile, onEdit, onNavigate }) {
     <section className="my-panel my-conditions-panel">
       <div className="my-condition-head">
         <div>
-          <h2>내 이사 조건</h2>
           <p>
             로그인 후 입력한 기본 정보예요. [수정]으로 고치면 매물 추천에도 함께
             반영돼요.
@@ -2011,7 +2024,6 @@ function AccountSettings({ profile, setProfile, onNotify }) {
 }
 
 function MaruAssistant({ plan, userName, onOpenTab, onOpenJourney, onNavigate, onUpdatePlan, compact = false }) {
-  const [question, setQuestion] = useState("");
   // null이면 닫힘, { initialEditor }가 있으면 그 일정의 입력 모달까지 함께 엽니다.
   const [calendar, setCalendar] = useState(null);
   const area = plan?.area;
@@ -2062,12 +2074,14 @@ function MaruAssistant({ plan, userName, onOpenTab, onOpenJourney, onNavigate, o
       </section>
     </div>
     {!compact && <>
-      <section><h3>마루에게 물어보기</h3><p>관리 에이전트 대화는 아직 연결되지 않았습니다. 질문은 전송되지 않습니다.</p>
-        <label htmlFor="maru-management-question">질문 미리 작성</label><textarea id="maru-management-question" maxLength={500} value={question} onChange={event => setQuestion(event.target.value)} placeholder="이사 전에 무엇을 준비해야 할까요?" />
-        <button type="button" disabled>대화 연결 준비 중</button>
-        <div className="journey-actions">{["이사 준비할 일을 알려줘", "정책 신청 자료는 어디서 확인해?", "계약 전에 무엇을 확인해야 해?"].map(text => <button key={text} type="button" onClick={() => setQuestion(text)}>{text}</button>)}</div>
+      {/* 마루 대화는 아직 연결 전이라 입력칸 대신 '준비 중' 안내만 작게 둡니다. 알림은 상단 종 아이콘과 알림 설정 탭에서 봅니다. */}
+      <section className="maru-ask-soon" aria-label="마루에게 물어보기">
+        <span className="maru-ask-soon-icon" aria-hidden="true"><FaCommentDots /></span>
+        <div>
+          <strong>마루에게 물어보기 <span className="maru-ask-soon-badge">준비 중</span></strong>
+          <p>이사 준비, 정책 신청, 계약 확인처럼 궁금한 점을 곧 마루에게 바로 물어볼 수 있어요.</p>
+        </div>
       </section>
-      <section><h3>알림</h3><NotificationInbox onNavigate={onNavigate} /><button type="button" onClick={() => onOpenTab("alerts")}>알림 수신 설정</button></section>
     </>}
     {compact && <button type="button" onClick={() => onOpenTab("maru")}>개인비서 마루 열기</button>}
     {calendar && <ScheduleCalendarModal schedules={schedules} initialEditor={calendar.initialEditor} onClose={() => setCalendar(null)}
@@ -2147,7 +2161,7 @@ function MyPage({
       );
     if (active === "favorites")
       return <FavoriteRegions onNavigate={onNavigate} />;
-    if (active === "policies") return <SupportPage initialSavedOnly />;
+    if (active === "policies") return <SupportPage initialSavedOnly showHeader={false} />;
     if (active === "history") return <CompareHistory onNavigate={onNavigate} />;
     if (active === "documents")
       return <ContractsPage embedded onNavigate={onNavigate} />;
