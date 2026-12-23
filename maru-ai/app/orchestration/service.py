@@ -39,6 +39,7 @@ QUESTIONS = {
     "max_commute_minutes": "편도 통근시간은 최대 몇 분을 원하시나요?",
     "workplace_coordinates": "근무지 검색에서 위치를 확정해 주세요. 주소만으로 좌표를 추측하지 않아요.",
     "selected_property": "먼저 1단계에서 분석할 주거지를 선택해 주세요.",
+    "selected_property_region": "선택한 주거지의 실제 지역을 확인할 수 없어 정책 분석을 보류했어요.",
     "property_ids": "비교할 주거지를 2~3개 선택해 주세요.", "document_id": "분석할 서류를 업로드하고 선택해 주세요.",
 }
 
@@ -88,6 +89,36 @@ class Orchestrator:
         return fingerprint({"snapshot": context.model_dump(mode="json"),
                             "adapters": {agent.value: self.agents.version(agent) for agent in Agent}})
 
+    def _property_cache_valid(self, region, data):
+        validator = getattr(self.agents, "validate_cached_property", None)
+        if validator is None:
+            return False
+        try:
+            validator(region, data)
+            return True
+        except Exception:
+            return False
+
+    def _cache_current(self, cached):
+        age = time.time() - cached.created_at
+        return 0 <= age < 300 and cached.adapter_versions == self._adapter_versions(cached.agent)
+
+    def _previous_receipt_valid(self, state, data, cache_keys):
+        results = data.get("results")
+        if not isinstance(results, list):
+            return False
+        if not results and cache_keys is None:
+            return True
+        if (not isinstance(cache_keys, list) or len(cache_keys) != len(results)
+                or any(not isinstance(key, str) for key in cache_keys) or len(set(cache_keys)) != len(cache_keys)):
+            return False
+        for key, result in zip(cache_keys, results):
+            item = state.result_cache.get(key)
+            if (item is None or key != item.agent.value or item.data != result or not self._cache_current(item)
+                    or (item.agent == Agent.PROPERTY and not self._property_cache_valid(state.conditions.region, item.data))):
+                return False
+        return True
+
     # 요청의 중복 여부와 처리권을 확인하고 결과를 저장한다.
     async def turn(self, principal: Principal, conversation: UUID, turn: Turn) -> Reply:
         # 같은 요청의 재응답도 인증해 만료된 JWT로 캐시를 조회하지 못하게 한다.
@@ -101,8 +132,19 @@ class Orchestrator:
             state = await asyncio.to_thread(self.store.read, principal.owner, conversation)
             context = await self._context(principal)
             self._sync(state, context)
+            reply = claimed.reply
+            property_replay = reply.intent == Intent.PROPERTY_SEARCH and reply.status == "ok"
+            cached_property = state.result_cache.get(Agent.PROPERTY.value) if property_replay else None
+            property_valid = (not property_replay or (cached_property is not None
+                and cached_property.agent == Agent.PROPERTY and cached_property.data == reply.data
+                and self._cache_current(cached_property)
+                and self._property_cache_valid(state.conditions.region, cached_property.data)))
+            previous_valid = (reply.intent != Intent.PREVIOUS or self._previous_receipt_valid(state, reply.data, claimed.cache_keys))
+            empty_replay = reply.status == "empty" and reply.intent in (Intent.PROPERTY_SEARCH, Intent.PREVIOUS)
+            valid_start = isinstance(claimed.started, (int, float)) and not isinstance(claimed.started, bool)
+            empty_valid = (not empty_replay or (valid_start and 0 <= time.time() - claimed.started < 300))
             if (claimed.context_fingerprint and claimed.context_fingerprint == self._receipt_context(context)
-                    and claimed.reply.revision == state.revision):
+                    and reply.revision == state.revision and previous_valid and property_valid and empty_valid):
                 return claimed.reply
             return self._reply(state, turn, Intent.UNCLEAR, "stale", "저장된 응답 이후 조건이나 동의 상태가 변경됐어요. 새 요청으로 다시 확인해 주세요.", error_code="CONTEXT_CHANGED", retryable=True)
         state, generation = claimed
@@ -137,8 +179,11 @@ class Orchestrator:
         result.condition_version = state.condition_version
         result.stage = state.stage
         state.summary = f"intent={result.intent}; status={result.status}; stage={state.stage}"
+        cache_keys = None
+        if result.intent == Intent.PREVIOUS and result.data.get("results") == [item.data for item in state.result_cache.values()]:
+            cache_keys = list(state.result_cache)
         try:
-            await asyncio.to_thread(self.store.finish, principal.owner, state, turn.request_id, generation, result, receipt_context)
+            await asyncio.to_thread(self.store.finish, principal.owner, state, turn.request_id, generation, result, receipt_context, cache_keys)
         except BaseException:
             await asyncio.to_thread(self.store.release, principal.owner, conversation, generation)
             raise
@@ -299,7 +344,8 @@ class Orchestrator:
         if intent == Intent.PREVIOUS:
             state.result_cache = {
                 key: value for key, value in state.result_cache.items()
-                if time.time()-value.created_at < 300 and value.adapter_versions == self._adapter_versions(value.agent)
+                if self._cache_current(value)
+                and (value.agent != Agent.PROPERTY or self._property_cache_valid(state.conditions.region, value.data))
             }
             return self._reply(state, turn, intent, "ok" if state.result_cache else "empty", "현재 입력 기준으로 유효한 이전 결과입니다." if state.result_cache else "현재 조건에 맞는 이전 결과가 없어요.", data={"results": [item.data for item in state.result_cache.values()]})
         agent = ROUTES.get(intent)
@@ -326,6 +372,8 @@ class Orchestrator:
         related_property = selected if agent == Agent.POLICY else None
         if agent == Agent.POLICY and selected is None:
             missing.append("selected_property")
+        elif agent == Agent.POLICY and selected.region is None:
+            missing.append("selected_property_region")
         property_ids = state.pending_property_ids if agent == Agent.COMPARE else []
         properties = [item for item in context.properties if item.id in property_ids]
         if agent == Agent.COMPARE and (len(properties) < 2 or len(properties) != len(property_ids)):
@@ -342,7 +390,7 @@ class Orchestrator:
         if missing:
             state.pending_intent = intent
             missing = list(dict.fromkeys(missing))
-            return self._reply(state, turn, intent, "waiting" if "selected_property" in missing or "document_id" in missing else "needs_input", " ".join(QUESTIONS.get(key, key) for key in missing[:3]), missing_fields=missing)
+            return self._reply(state, turn, intent, "waiting" if any(key in missing for key in ("selected_property", "selected_property_region", "document_id")) else "needs_input", " ".join(QUESTIONS.get(key, key) for key in missing[:3]), missing_fields=missing)
         minimal = Conditions.model_validate({key: getattr(state.conditions, key) for key in DEPENDENCIES[agent]})
         call = AgentCall(request_id=turn.request_id, conversation_id=state.id, condition_version=state.condition_version,
                          agent=agent, intent=intent, conditions=minimal,
@@ -355,7 +403,8 @@ class Orchestrator:
         cache_key = fingerprint(inputs)
         cached = state.result_cache.get(key)
         if (not state.pending_refresh and cached and cached.fingerprint == cache_key
-                and (agent != Agent.DOCUMENT or document.can_analyze()) and time.time()-cached.created_at < 300):
+                and (agent != Agent.PROPERTY or self._property_cache_valid(state.conditions.region, cached.data))
+                and (agent != Agent.DOCUMENT or document.can_analyze()) and self._cache_current(cached)):
             self._clear_task(state)
             return self._reply(state, turn, intent, "ok", "같은 입력으로 확인한 결과를 다시 보여드릴게요.", data=cached.data)
         if agent == Agent.DOCUMENT:

@@ -73,7 +73,8 @@ def map_snapshot(raw_conditions, journey, files) -> Context:
     homes = group.get("homes") or []
     if len(homes) > 20 or len(files) > 50:
         raise ValueError("Snapshot too large")
-    properties = [Property(id=item["id"], title=item["title"], region=region,
+    # The region group identifies the search area, not a verified property location.
+    properties = [Property(id=item["id"], title=item["title"], region=None,
                            deposit_won=won(item.get("deposit")), monthly_rent_won=won(item.get("rent")),
                            maintenance_won=won(item.get("maintenance")), area_square_meters=item.get("area")) for item in homes]
     documents = [Document.from_spring(item) for item in files]

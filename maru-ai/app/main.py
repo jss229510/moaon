@@ -7,7 +7,7 @@ from fastapi import Depends, FastAPI, Header, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from app.orchestration.agents import AgentRegistry
+from app.orchestration.property_integration import property_registry
 from app.orchestration.errors import CoordinationError
 from app.orchestration.gateway import Principal, SpringGateway
 from app.orchestration.interpreter import HybridInterpreter, OpenAIInterpreter, RuleInterpreter
@@ -88,7 +88,7 @@ def create_app(orchestrator=None, *, service_token=None, testing=False):
                 raise CoordinationError("SERVICE_NOT_CONFIGURED", 503)
             interpreter = HybridInterpreter(OpenAIInterpreter(os.environ["OPENAI_API_KEY"], os.environ.get("MOAON_OPENAI_MODEL", "gpt-4.1-mini"))) if os.environ.get("OPENAI_API_KEY") else RuleInterpreter()
             try:
-                application.state.coordinator = Orchestrator(StateStore(path), SpringGateway(spring), interpreter, AgentRegistry())
+                application.state.coordinator = Orchestrator(StateStore(path), SpringGateway(spring), interpreter, property_registry())
             except sqlite3.OperationalError as error:
                 if is_sqlite_locked(error):
                     raise

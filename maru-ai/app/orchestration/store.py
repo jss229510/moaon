@@ -15,6 +15,8 @@ from .models import Conversation, Reply
 class SavedReply:
     reply: Reply
     context_fingerprint: str = ""
+    cache_keys: list[str] | None = None
+    started: float | None = None
 
 
 # 대화 상태와 요청 처리 이력만 SQLite에 저장한다.
@@ -81,7 +83,7 @@ class StateStore:
                 if previous["response"]:
                     saved = json.loads(previous["response"])
                     if "reply" in saved:
-                        return SavedReply(Reply.model_validate(saved["reply"]), saved.get("context_fingerprint", ""))
+                        return SavedReply(Reply.model_validate(saved["reply"]), saved.get("context_fingerprint", ""), saved.get("cache_keys"), previous["started"])
                     # 출처 정보가 없는 과거 응답은 안전하게 재사용할 수 없다.
                     return SavedReply(Reply.model_validate(saved))
             state = Conversation.model_validate_json(row["state"])
@@ -102,7 +104,7 @@ class StateStore:
             return state, generation
 
     # 아직 유효한 처리권을 가진 요청만 결과와 응답을 저장한다.
-    def finish(self, owner: str, state: Conversation, request: UUID, generation: int, reply: Reply, context_fingerprint: str = ""):
+    def finish(self, owner: str, state: Conversation, request: UUID, generation: int, reply: Reply, context_fingerprint: str = "", cache_keys: list[str] | None = None):
         serialized = state.model_dump_json()
         # 외부 응답뿐 아니라 저장 직전에도 크기 제한을 확인한다.
         if len(serialized.encode()) > 128 * 1024:
@@ -112,7 +114,8 @@ class StateStore:
             changed = db.execute("UPDATE conversations SET state=?, lease=0 WHERE id=? AND owner=? AND generation=? AND lease>?", (serialized, str(state.id), owner, generation, time.time())).rowcount
             if not changed:
                 raise CoordinationError("STALE_EXECUTION", 409)
-            saved = json.dumps({"reply": reply.model_dump(mode="json"), "context_fingerprint": context_fingerprint}, ensure_ascii=False)
+            saved = json.dumps({"reply": reply.model_dump(mode="json"), "context_fingerprint": context_fingerprint,
+                                "cache_keys": cache_keys}, ensure_ascii=False)
             db.execute("UPDATE requests SET response=? WHERE conversation=? AND request=?", (saved, str(state.id), str(request)))
 
     # 실패한 요청이 보유한 처리권을 해제한다.

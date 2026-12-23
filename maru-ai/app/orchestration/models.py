@@ -64,7 +64,7 @@ class Interpretation(Schema):
 class Property(Schema):
     id: Text
     title: Annotated[str, Field(min_length=1, max_length=200)]
-    region: Text
+    region: Text | None
     deposit_won: Money | None = None
     monthly_rent_won: Money | None = None
     maintenance_won: Money | None = None
@@ -82,6 +82,13 @@ class Context(Schema):
     documents: Annotated[list[Document], Field(max_length=50)] = Field(default_factory=list)
     # 좌표 변환은 신뢰할 수 있는 서비스가 담당하며 LLM이 좌표를 만들어서는 안 된다.
     workplace_coordinates_verified: bool = False
+
+    @model_validator(mode="after")
+    def unique_property_ids(self):
+        ids = [home.id for home in self.properties]
+        if len(ids) != len(set(ids)):
+            raise ValueError("Snapshot property IDs must be unique")
+        return self
 
 
 # 정책의 출처와 기준일을 검증하기 위한 근거다.
@@ -106,6 +113,12 @@ class Candidate(Schema):
 
 class Recommendation(Schema):
     candidates: Annotated[list[Candidate], Field(max_length=10)]
+
+    @model_validator(mode="after")
+    def property_regions_required(self):
+        if any(home.region is None for candidate in self.candidates for home in candidate.properties):
+            raise ValueError("Recommended property region is required")
+        return self
 
 
 # Java COMMUTE DTO와 지역 후보 표시에 필요한 필드를 정의한다.
