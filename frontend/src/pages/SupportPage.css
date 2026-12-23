@@ -1,4 +1,7 @@
 /* 주거지원 화면 화면의 스타일을 정의합니다. */
+.pl-detail{scrollbar-width:none;-ms-overflow-style:none;overflow-y:auto;overscroll-behavior:contain}
+.pl-detail::-webkit-scrollbar{display:none}
+html:has(.pl-detail[open]),body:has(.pl-detail[open]){overflow:hidden}
 .policy-library{max-width:1460px;margin:0 auto;color:#292825;font-size:16px;line-height:1.5;--pl-green:var(--color-primary);--pl-muted:var(--color-text-muted);--pl-border:var(--color-background)}
 .policy-library button,.policy-library a,.pl-detail button,.pl-detail a{transition:background .18s,color .18s,border-color .18s}
 .policy-library button:focus-visible,.policy-library a:focus-visible,.policy-library input:focus-visible,.policy-library select:focus-visible,.pl-detail button:focus-visible,.pl-detail a:focus-visible{outline:3px solid var(--color-primary);outline-offset:4px}

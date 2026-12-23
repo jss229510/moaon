@@ -1,0 +1,97 @@
+"""Synthetic in-process smoke check; this is not a deployment readiness probe."""
+
+import asyncio
+import json
+import tempfile
+from pathlib import Path
+from uuid import uuid4
+
+import httpx
+
+from app.main import create_app
+from app.orchestration.agents import AgentRegistry
+from app.orchestration.errors import CoordinationError
+from app.orchestration.models import Conditions, Context, Intent, Interpretation
+from app.orchestration.service import Orchestrator
+from app.orchestration.store import StateStore
+
+
+class _Gateway:
+    async def authorize(self, principal):
+        if principal.owner not in {"alice", "bob"} or principal.user_authorization != "Bearer offline-user":
+            raise CoordinationError("USER_AUTH_REJECTED", 403)
+
+    async def snapshot(self, principal):
+        return Context(conditions=Conditions(region="test-region", deposit_won=1, lease_type="JEONSE"))
+
+
+class _Interpreter:
+    async def interpret(self, message, conditions, *, income_consent=False):
+        return Interpretation(intent=Intent.PROPERTY_SEARCH if message == "property" else Intent.CHAT)
+
+
+class _FailedCheck(Exception):
+    pass
+
+
+async def run_smoke(*, scratch_root=None):
+    """Exercise the app against a fresh temporary database and synthetic dependencies."""
+    checks = {}
+
+    def require(name, condition):
+        checks[name] = "ok" if condition else "failed"
+        if not condition:
+            raise _FailedCheck(name)
+
+    token = "offline-token-" + "x" * 32
+    headers = {"Authorization": "Bearer " + token, "X-Authenticated-User": "alice",
+               "X-User-Authorization": "Bearer offline-user"}
+    try:
+        with tempfile.TemporaryDirectory(prefix="maru-offline-", dir=scratch_root) as directory:
+            db = Path(directory) / "state.sqlite"
+
+            def application():
+                service = Orchestrator(StateStore(db), _Gateway(), _Interpreter(), AgentRegistry())
+                return create_app(service, service_token=token)
+
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=application()),
+                                         base_url="http://offline.invalid", trust_env=False) as client:
+                health = await client.get("/health")
+                require("health", health.status_code == 200 and health.json() == {"status": "ok"})
+                denied = await client.post("/internal/ai/v1/conversations")
+                require("service_auth", denied.status_code == 401)
+                created = await client.post("/internal/ai/v1/conversations", headers=headers)
+                require("create", created.status_code == 200 and created.json().get("revision") == 0)
+                conversation = created.json()["conversation_id"]
+                path = f"/internal/ai/v1/conversations/{conversation}"
+                other = await client.get(path, headers=headers | {"X-Authenticated-User": "bob"})
+                require("owner_isolation", other.status_code == 404)
+                turn = await client.post(path + "/turns", headers=headers,
+                                         json={"request_id": str(uuid4()), "expected_revision": 0, "message": "hello"})
+                require("turn", turn.status_code == 200 and turn.json().get("status") == "ok"
+                        and turn.json().get("revision") == 1)
+
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=application()),
+                                         base_url="http://offline.invalid", trust_env=False) as client:
+                restored = await client.get(path, headers=headers)
+                require("restart_restore", restored.status_code == 200 and restored.json().get("revision") == 1)
+                missing = await client.post(path + "/turns", headers=headers,
+                                            json={"request_id": str(uuid4()), "expected_revision": 1, "message": "property"})
+                require("unregistered_agent", missing.status_code == 200 and missing.json().get("status") == "error"
+                        and missing.json().get("error_code") == "AGENT_UNAVAILABLE")
+    except _FailedCheck:
+        return {"status": "failed", "scope": "synthetic_local_only", "checks": checks}
+    return {"status": "ok", "scope": "synthetic_local_only", "checks": checks}
+
+
+def main() -> int:
+    try:
+        result = asyncio.run(run_smoke())
+    except Exception:
+        result = {"status": "failed", "scope": "synthetic_local_only", "checks": {"execution": "failed"}}
+    print(json.dumps(result, ensure_ascii=True, sort_keys=True))
+    return 0 if result["status"] == "ok" else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
