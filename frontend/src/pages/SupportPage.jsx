@@ -4,7 +4,8 @@ import { FiSearch, FiBookOpen, FiMapPin, FiFileText, FiBookmark, FiX, FiRefreshC
 import PageHeader from "../components/PageHeader";
 import { policyExamples, policyPortals, policyRegions } from "../data/policyLibrary";
 import { filterPolicies, safeExternalUrl } from "../data/policyLibraryUtils";
-import { loadUserState, saveUserState } from "../utils/userStateSync";
+import { loadUserState } from "../utils/userStateSync";
+import { readSavedPolicyIds, writeSavedPolicies } from "../features/policies/savedPolicies";
 import "./SupportPage.css";
 
 const categories = ["전체", "월세·주거비", "전세·금융", "공공임대", "이사·중개비", "기타 주거지원"];
@@ -12,12 +13,7 @@ const categoryIcons = [FiGrid, FiHome, FiCreditCard, FiHome, FiTruck, FiFileText
 const pageSize = 8;
 const emptyFilters = { keyword: "", region: "전체 지역", source: "전체 기관", status: "전체 상태" };
 
-function readSaved() {
-  try {
-    const value = JSON.parse(localStorage.getItem("housingSavedPolicies") || "[]");
-    return Array.isArray(value) ? value.filter((id) => typeof id === "string") : [];
-  } catch { return []; }
-}
+const readSaved = readSavedPolicyIds;
 
 function PolicyDetail({ policy, saved, onSave, onClose }) {
   const dialogRef = useRef(null);
@@ -100,12 +96,10 @@ export default function SupportPage({ initialRegion = "", initialSavedOnly = fal
   function toggleSave(id) {
     const next = saved.includes(id) ? saved.filter((value) => value !== id) : [...saved, id];
     setSaved(next);
-    try {
-      localStorage.setItem("housingSavedPolicies", JSON.stringify(next));
-      saveUserState("savedPolicies", next).catch(() => undefined);
-      setStorageMessage("");
-    }
-    catch { setStorageMessage("이 브라우저에서는 자료 저장이 현재 화면에서만 유지됩니다."); }
+    // 관심 정책 화면이 API 응답 없이도 바로 보여 줄 수 있게 정책 요약을 함께 남깁니다.
+    const policy = items.find((item) => item.id === id) ?? (selected?.id === id ? selected : null);
+    if (writeSavedPolicies(next, policy)) setStorageMessage("");
+    else setStorageMessage("이 브라우저에서는 자료 저장이 현재 화면에서만 유지됩니다.");
   }
   function reset() { setDraft(emptyFilters); setFilters(emptyFilters); setCategory("전체"); setSavedOnly(false); setPage(1); }
   function changeCategory(value) { setCategory(value); setPage(1); }

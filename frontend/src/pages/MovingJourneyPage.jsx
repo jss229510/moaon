@@ -1,5 +1,6 @@
 // 이사 이사 여정 화면을 표시합니다.
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { FiArrowLeft, FiArrowRight, FiCalendar, FiChevronRight, FiEdit2, FiExternalLink, FiFlag, FiHome, FiImage, FiMapPin, FiTruck } from "react-icons/fi";
 import maruImage from "../assets/maru-beaver.png";
 import maruMotion from "../assets/maru-motion.mp4";
 import { loadMoveConditions } from "../utils/conditionsStore";
@@ -7,7 +8,7 @@ import PropertyPinMap from "../components/PropertyPinMap";
 import DocumentsPage from "./DocumentsPage";
 import JourneyPolicyAnalysis from "../features/journey/JourneyPolicyAnalysis";
 import PageHeader from "../components/PageHeader";
-import { ScheduleCalendar } from "../features/mypage/ScheduleCalendarModal";
+import ScheduleCalendarModal, { ScheduleCalendar, findMoveSchedule, withMoveDate, withSchedules } from "../features/mypage/ScheduleCalendarModal";
 import { compareHomes } from "../features/journey/compareHomes";
 import CompareHomeCard, { CompareFooter } from "../features/journey/CompareHomeCard";
 import JourneyWelcome from "../features/journey/JourneyWelcome";
@@ -249,10 +250,19 @@ export default function MovingJourneyPage({
   const homes = group?.homes ?? [];
   const selected = homes.find(home => home.id === group?.selectedId);
   const checked = (selected && group?.progress?.[selected.id]) || [];
+  // 이사 일정·현황의 '내가 고른 동네·집' 카드: 매물 사진(있으면)과 가격 요약.
+  const homePhoto = [selected?.image, selected?.imageUrl, selected?.photo, Array.isArray(selected?.photos) ? selected.photos[0] : null, Array.isArray(selected?.images) ? selected.images[0] : null]
+    .find(value => typeof value === "string" && /^(https?:|data:image\/|\/)/.test(value)) ?? "";
+  const homePrice = selected ? [
+    `보증금 ${Number.isFinite(selected.deposit) ? selected.deposit.toLocaleString("ko-KR") : "미확인"} / 월세 ${Number.isFinite(selected.rent) ? selected.rent.toLocaleString("ko-KR") : "미확인"}만 원`,
+    selected.maintenance != null ? `관리비 ${selected.maintenance}만 원` : "관리비 미확인",
+  ].join(" · ") : "";
   // 마루에서 고른 생활선호가 있으면 매물별 가까운 시설도 함께 비교한다.
   const comparison = compareHomes(homes, demo ? [] : area?.preferences);
   // 집 비교하기에서 카드로 고른 매물. 이동 버튼을 누르기 전까지는 계약 대상(selectedId)을 바꾸지 않는다.
   const [pickId, setPickId] = useState(null);
+  // 입주 예정일 카드의 "날짜 등록/일정 수정"으로 여는 캘린더(입주 예정일 체크가 켜진 입력 창까지 함께 엽니다).
+  const [moveCalendar, setMoveCalendar] = useState(null);
   const picked = homes.find(home => home.id === (pickId ?? group?.selectedId));
   const editingHome = homes.find(home => home.id === adding);
   const canAddHome = !adding && homes.length < MAX_COMPARE_HOMES;
@@ -271,11 +281,28 @@ export default function MovingJourneyPage({
   const journeyStages = [[1, "맞춤 주거 탐색"], [6, "주거지원 맞춤 분석"], [3, "안전한 계약"]];
   const nextTask = firstOpen < 3 ? ["이사 준비 완료", "마루의 맞춤 추천 받기", "계약을 검토할 집 고르기"][firstOpen]
     : stageTasks[firstOpen].find(task => !checked.includes(task));
+  // 외부 견적 사이트로 나가는 링크라 버튼 대신 설명과 ↗ 표시가 있는 링크 카드로 보여줍니다.
   const movingQuoteLink = view === 4 && (
-    <div className="journey-actions">
-      <a href={movingQuoteUrl} target="_blank" rel="noopener noreferrer">미소에서 이사 견적 비교하기</a>
-    </div>
+    <a className="journey-quote-link" href={movingQuoteUrl} target="_blank" rel="noopener noreferrer">
+      <span className="journey-quote-icon" aria-hidden="true"><FiTruck /></span>
+      <span className="journey-quote-text"><strong>미소에서 이사 견적 비교하기</strong><small>여러 이사 업체 견적을 한 번에 받아볼 수 있어요.</small></span>
+      <FiExternalLink className="journey-quote-out" aria-label="새 창에서 열림" />
+    </a>
   );
+  const mergedChecklist = embedded && typeof stageExtra === "function";
+  const emptyGuide = <div className="journey-empty-guide">
+    <span className="journey-empty-guide-icon" aria-hidden="true">{area ? <FiHome /> : <FiMapPin />}</span>
+    <div className="journey-empty-guide-text">
+      <strong>{area ? "아직 고른 집이 없어요" : "아직 고른 동네가 없어요"}</strong>
+      <p>집을 고르면 그 집 기준의 이사 준비·입주 후 할 일이 함께 표시돼요.</p>
+    </div>
+    <button type="button" className="journey-primary journey-empty-guide-cta" onClick={() => goTo(area ? 2 : 1)}>{area ? "집 비교로 이동" : "동네 찾기로 이동"}<FiArrowRight aria-hidden="true" /></button>
+  </div>;
+  const moveDday = (() => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dates?.move || "")) return "";
+    const days = Math.round((new Date(`${dates.move}T00:00:00`) - new Date(`${new Date().toLocaleDateString("sv-SE")}T00:00:00`)) / 86400000);
+    return days > 0 ? `D-${days}` : days === 0 ? "D-day" : `D+${-days}`;
+  })();
   const openItems = [
     selected?.question && !checked.includes(demo ? demoStageTasks[3][1] : tasks[3][3]) ? [selected.question, 3] : null,
     homes.some(home => home.maintenance == null) ? ["관심 매물 관리비 미확인", 2] : null,
@@ -289,6 +316,11 @@ export default function MovingJourneyPage({
 
   function goTo(next) {
     onViewChange(next);
+  }
+  function openMoveCalendar() {
+    const item = findMoveSchedule(plan.schedules);
+    const date = item?.date ?? (/^\d{4}-\d{2}-\d{2}$/.test(dates?.move || "") ? dates.move : new Date().toLocaleDateString("sv-SE"));
+    setMoveCalendar({ date, id: item?.id ?? null, move: true });
   }
   const refindDialog = useRef(null);
   function requestRefind() {
@@ -370,7 +402,14 @@ export default function MovingJourneyPage({
         </nav>}
         {view === 0 ? <>
           {/* 마이페이지(이사 일정·현황)에서는 페이지 제목이 이미 있으므로 제목·설명 없이 다음 할 일 버튼만 둡니다. */}
-          {embedded ? firstOpen > 0 && <div className="journey-next-action"><button className="journey-primary" type="button" onClick={() => goTo(firstOpen)}>다음 할 일 · {nextTask}</button></div>
+          {embedded ? firstOpen > 0 && <div className="journey-next-action">
+            {/* 다음 할 일은 버튼 한 줄 대신 '라벨 + 할 일 + 화살표'가 있는 안내 카드로 보여 줍니다. */}
+            <button className="journey-next-card my-btn-own" type="button" onClick={() => goTo(firstOpen)}>
+              <span className="journey-next-icon" aria-hidden="true"><FiFlag /></span>
+              <span className="journey-next-text"><small>다음 할 일</small><strong>{nextTask}</strong></span>
+              <span className="journey-next-go" aria-hidden="true"><FiArrowRight /></span>
+            </button>
+          </div>
           : <PageHeader title="이사 여정" description={region ? `${demo ? demoScenario.destination : region} 이사계획을 확인하고 다음 할 일을 진행할 수 있어요.` : "이사계획을 확인하고 다음 할 일을 진행할 수 있어요."}>
             {firstOpen > 0 && <button className="journey-primary" type="button" onClick={() => goTo(firstOpen)}>다음 할 일 · {nextTask}</button>}
           </PageHeader>}
@@ -378,17 +417,33 @@ export default function MovingJourneyPage({
             <section className="journey-card journey-home-card">
               <div className="journey-card-head">
                 <h2>내가 고른 동네·집</h2>
-                <button type="button" onClick={() => goTo(area ? 2 : 1)}>{area ? "관심 매물 보기" : "동네 찾기"}</button>
+                <button type="button" className="journey-link-btn my-btn-own" onClick={() => goTo(area ? 2 : 1)}>{area ? "관심 매물 보기" : "동네 찾기"}<FiChevronRight aria-hidden="true" /></button>
               </div>
-              <p>{region || "아직 선택한 동네가 없어요."}</p>
-              {area?.conditions && <p>{area.conditions}</p>}
-              {area && <p>{selected?.title ?? "비교 중인 집 " + homes.length + "곳"}</p>}
+              {embedded ? <>
+                {/* 마이페이지(이사 일정·현황): 고른 집의 사진 자리 + 동네·집·가격 요약. 사진 필드가 생기면 그대로 채워집니다. */}
+                <div className={`journey-home-photo${homePhoto ? " has-photo" : ""}`}>
+                  {homePhoto ? <img src={homePhoto} alt={`${selected.title} 사진`} loading="lazy" /> : <div className="journey-home-photo-empty">
+                    <span aria-hidden="true"><FiImage /></span>
+                    <strong>{selected ? "아직 등록된 집 사진이 없어요" : "집을 고르면 사진이 여기에 보여요"}</strong>
+                    <small>{selected ? "매물 사진이 연결되면 이 자리에 표시돼요." : area ? "관심 매물에서 계약할 집을 골라 주세요." : "동네를 정하고 관심 매물을 비교해 보세요."}</small>
+                  </div>}
+                </div>
+                <div className="journey-home-info">
+                  <span className="journey-home-region"><FiMapPin aria-hidden="true" />{region || "아직 선택한 동네가 없어요"}</span>
+                  {area && <strong className="journey-home-title">{selected?.title ?? `비교 중인 집 ${homes.length}곳`}</strong>}
+                  {selected && <span className="journey-home-price">{homePrice}</span>}
+                </div>
+              </> : <>
+                <p>{region || "아직 선택한 동네가 없어요."}</p>
+                {area?.conditions && <p>{area.conditions}</p>}
+                {area && <p>{selected?.title ?? "비교 중인 집 " + homes.length + "곳"}</p>}
+              </>}
             </section>
             {embedded ? <section className="journey-card journey-schedule-card">
               {/* 마이페이지 "이사 일정·현황"에서는 마루 홈의 일정 관리 캘린더를 그대로 둡니다. 같은 plan.schedules를 쓰므로 양쪽이 연동됩니다. */}
               <h2>주요 일정</h2>
               <ScheduleCalendar schedules={Array.isArray(plan.schedules) ? plan.schedules : []}
-                onChange={update => onUpdate(current => ({ ...current, schedules: update(Array.isArray(current.schedules) ? current.schedules : []) }))} />
+                onChange={update => onUpdate(current => withSchedules(current, update))} />
             </section> : <section className="journey-card">
               <h2>주요 일정</h2>
               <div className="journey-fields">
@@ -404,23 +459,25 @@ export default function MovingJourneyPage({
                       </span>
                       <input type="date" value={dates[key] ?? ""} onChange={event => {
                         const value = event.target.value;
-                        onUpdate(current => ({ ...current, dates: { ...current.dates, [key]: value } }));
+                        // 입주 예정일은 캘린더의 입주 예정일 일정과 함께 바꿉니다.
+                        onUpdate(current => key === "move" ? withMoveDate(current, value) : ({ ...current, dates: { ...current.dates, [key]: value } }));
                       }} />
                     </label>
                   );
                 })}
               </div>
             </section>}
-            <section className="journey-card">
-              <h2>아직 확인할 것</h2>
+            {/* 마이페이지(이사 일정·현황)에서는 개인비서 마루 홈의 '오늘 확인할 준비 항목'과 겹치므로 숨깁니다. */}
+            {!embedded && <section className="journey-card">
+              <h2>확인이 덜 된 항목</h2>
               {openItems.length ? openItems.map(([name, index]) => (
-                <button className="journey-open-item" key={name} type="button" onClick={() => goTo(index)}>{name}</button>
-              )) : <p>확인이 필요한 항목이 생기면 여기서 확인할 수 있어요.</p>}
-            </section>
+                <button className="journey-open-item my-btn-own" key={name} type="button" onClick={() => goTo(index)}><span className="journey-open-dot" aria-hidden="true" />{name}<FiChevronRight aria-hidden="true" /></button>
+              )) : <p>관리비, 집주인에게 물어볼 점, 잔금·열쇠 받는 시간 중 아직 확인하지 않은 게 있으면 여기에 모아 보여 드려요.</p>}
+            </section>}
             <section className="journey-card">
               <h2>지역 주거지원</h2>
               <p>청년 월세·이사비 지원과 공공임대 공고를 살펴보세요.</p>
-              <button type="button" onClick={onSupport}>주거지원 정책 모아 보기</button>
+              <button type="button" className="journey-link-btn my-btn-own" onClick={onSupport}>주거지원 정책 모아 보기<FiChevronRight aria-hidden="true" /></button>
             </section>
           </div>
         </> : <section className="journey-card journey-stage" data-stage={view}>
@@ -432,7 +489,8 @@ export default function MovingJourneyPage({
               <button type="button" onClick={selected ? () => goTo(2) : requestRefind}>{selected ? "주거지 변경" : "마루와 조건 정하기"}</button>
             </aside>
           </>}
-          {view === 3 ? <PageHeader title="안전한 계약" description={selected ? `${selected.title}의 계약 전 확인 사항과 서류를 검토하세요.` : "계약 전 확인 사항과 서류를 검토하세요."} /> : <PageHeader title={view === 6 ? "주거지원 맞춤 분석" : view <= 2 ? "맞춤 주거 탐색" : stageNames[view]} description={`${view === 6 ? "선택한 주거지의 정책과 신청 조건" : stageNames[view]} 내용을 확인하세요.`} />}
+          {/* 마이페이지(embedded)의 이사 준비·입주 후 관리는 마이페이지 제목이 같은 이름이라 단계 제목을 숨깁니다. */}
+          {embedded && view >= 4 ? null : view === 3 ? <PageHeader title="안전한 계약" description={selected ? `${selected.title}의 계약 전 확인 사항과 서류를 검토하세요.` : "계약 전 확인 사항과 서류를 검토하세요."} /> : <PageHeader title={view === 6 ? "주거지원 맞춤 분석" : view <= 2 ? "맞춤 주거 탐색" : stageNames[view]} description={`${view === 6 ? "선택한 주거지의 정책과 신청 조건" : stageNames[view]} 내용을 확인하세요.`} />}
           <div className="journey-stage-content">
           {view === 1 && <>
             {area ? <>
@@ -489,7 +547,28 @@ export default function MovingJourneyPage({
           </>}
           {view === 6 && <JourneyPolicyAnalysis key={`${region}:${selected?.id || "none"}`} home={selected} area={area} conditions={conditions} onChooseHome={() => goTo(2)} onConditions={onMaru} />}
           {view >= 3 && view <= 5 && <>
-            {view >= 4 && <section className="journey-tasks"><h2>입주 예정일</h2><p>{dates.move || "등록한 입주 예정일이 없습니다."}</p><button type="button" onClick={() => goTo(0)}>일정 수정</button></section>}
+            {/* 입주 예정일 카드는 이사 준비 단계에만 둡니다(입주 후 마무리에서는 겹쳐서 뺐습니다). */}
+            {view === 4 && <section className="journey-tasks journey-date-card">
+              <span className="journey-date-icon" aria-hidden="true"><FiCalendar /></span>
+              <div className="journey-date-body">
+                <h2>입주 예정일</h2>
+                <p className={dates.move ? "set" : ""}>{dates.move || "아직 등록한 입주 예정일이 없어요."}{moveDday && <span className="journey-date-dday">{moveDday}</span>}</p>
+              </div>
+              <button type="button" className="journey-date-edit" aria-haspopup="dialog" onClick={openMoveCalendar}><FiEdit2 aria-hidden="true" />{dates.move ? "일정 수정" : "날짜 등록"}</button>
+            </section>}
+            {/* 마이페이지 '이사 체크리스트'는 stageExtra 함수로 화면을 그립니다. 이사 준비·입주 후 할 일과 안내를 넘겨 한 목록에 합칩니다. */}
+            {mergedChecklist ? stageExtra({
+              home: selected,
+              stages: { "이사 준비": stageTasks[4], "입주 전후": stageTasks[5] },
+              checked,
+              onToggle: toggleTask,
+              quoteLink: <a className="journey-quote-link" href={movingQuoteUrl} target="_blank" rel="noopener noreferrer">
+                <span className="journey-quote-icon" aria-hidden="true"><FiTruck /></span>
+                <span className="journey-quote-text"><strong>미소에서 이사 견적 비교하기</strong><small>여러 이사 업체 견적을 한 번에 받아볼 수 있어요.</small></span>
+                <FiExternalLink className="journey-quote-out" aria-label="새 창에서 열림" />
+              </a>,
+              emptyGuide,
+            }) : <>
             {view === 3 && (demo ? <DemoContract key={selected?.id ?? "empty"} home={selected} /> : <DocumentsPage embedded onPolicies={onSupport}>{contractReview}</DocumentsPage>)}
             {selected ? <>
               {view !== 3 && <p className="journey-meta">선택한 집 · {selected.title}</p>}
@@ -506,9 +585,10 @@ export default function MovingJourneyPage({
                   {stageTasks[view].map(task => <label key={task}><input type="checkbox" checked={checked.includes(task)} onChange={() => toggleTask(task)} />{task}</label>)}
                 </div>
               </section>}
-            </> : view === 3 && !demo ? null : <><p>집을 선택하면 해당 집의 할 일과 확인 상태를 기록할 수 있어요.</p><button type="button" onClick={() => goTo(area ? 2 : 1)}>{area ? "집 비교로 이동" : "동네 찾기로 이동"}</button></>}
+            </> : view === 3 && !demo ? null : emptyGuide}
             {(!demo || !selected) && movingQuoteLink}
-            {stageExtra}
+            {typeof stageExtra === "function" ? null : stageExtra}
+            </>}
             {/* 마이페이지(embedded)의 이사 준비·입주 후 관리에서는 하단 안내 카드를 숨깁니다. */}
             {!embedded && <>
               {(view !== 3 || demo) && <PolicyCard policy={protectionByStage[view]} />}
@@ -521,14 +601,16 @@ export default function MovingJourneyPage({
                 addHint={homes.length >= MAX_COMPARE_HOMES ? `최대 ${MAX_COMPARE_HOMES}곳까지 비교할 수 있어요` : ""}
                 onAdd={() => setAdding("new")} onConfirm={() => picked && selectHome(picked)} />}
           {/* 집 비교하기는 하단 버튼 두 개(CompareFooter)만 두고, 단계 이동은 왼쪽 단계 목록으로 한다. */}
-          {view !== 2 && <footer className="journey-actions journey-workspace-footer">
-            <button className="journey-back" type="button" onClick={() => view === 6 ? goTo(2) : view === 3 ? goTo(6) : onBack()}>이전 화면</button>
+          {view !== 2 && !mergedChecklist && <footer className="journey-actions journey-workspace-footer">
+            <button className="journey-back" type="button" onClick={() => view === 6 ? goTo(2) : view === 3 ? goTo(6) : onBack()}><FiArrowLeft aria-hidden="true" />이전 화면</button>
             {view === 1 && <button type="button" onClick={() => goTo(2)}>주거지 비교하기</button>}
             {view === 6 && <button className="journey-primary" type="button" onClick={() => goTo(3)}>안전한 계약으로 이동</button>}
             {view === 3 && <><p>분석 및 체크리스트 확인은 실제 계약 체결 완료를 뜻하지 않습니다.</p><button className="journey-primary" type="button" onClick={onMyPage}>이사여정 마치고 마이페이지로</button></>}
           </footer>}
         </section>}
       </div>
+      {moveCalendar && <ScheduleCalendarModal schedules={Array.isArray(plan.schedules) ? plan.schedules : []} initialEditor={moveCalendar}
+        onClose={() => setMoveCalendar(null)} onChange={update => onUpdate(current => withSchedules(current, update))} />}
       <dialog ref={refindDialog} className="journey-confirm" aria-labelledby="journey-refind-title"
         onClick={event => { if (event.target === event.currentTarget) closeRefind(); }}>
         <h2 id="journey-refind-title">지역을 다시 찾겠습니까?</h2>

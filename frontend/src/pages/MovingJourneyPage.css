@@ -829,3 +829,193 @@
 .journey-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .journey-card-head h2 { margin: 0; min-width: 0; }
 .journey-card-head button { flex: none; margin: 0 !important; }
+
+/* 이사 준비·입주 후 단계: 입주 예정일 카드 (아이콘 · 날짜 · 수정 버튼을 한 줄에) */
+.journey .journey-date-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px;
+  border-radius: 16px;
+}
+.journey .journey-date-icon,
+.journey .journey-empty-guide-icon,
+.journey .journey-quote-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--color-accent, #c2a670) 20%, #fff);
+  color: var(--color-accent-hover, #a88b52);
+  font-size: 19px;
+}
+.journey .journey-date-body { flex: 1; min-width: 0; }
+.journey .journey-date-body h2 { margin: 0 0 3px; color: var(--journey-muted); font-size: 13px; font-weight: 700; letter-spacing: 0; }
+.journey .journey-date-body p { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; font-size: 15px; word-break: keep-all; }
+.journey .journey-date-body p.set { color: var(--journey-ink, #232220); font-size: 18px; font-weight: 800; }
+.journey .journey-date-dday { padding: 2px 9px; border-radius: 999px; background: var(--journey-green); color: #fff; font-size: 12px; font-weight: 800; }
+.journey button.journey-date-edit {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  margin: 0;
+  padding: 0 16px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.journey button.journey-date-edit svg { font-size: 14px; }
+
+/* 집을 아직 고르지 않았을 때: 안내 문구와 다음 단계 버튼을 한 카드에 */
+.journey .journey-empty-guide {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+  border: 1px dashed #d9d6d1;
+  border-radius: 16px;
+  background: var(--color-surface-soft, #f7f6f4);
+}
+.journey .journey-empty-guide-icon { background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / 0.05); }
+.journey .journey-empty-guide-text { flex: 1; min-width: 0; }
+.journey .journey-empty-guide-text strong { display: block; color: var(--journey-ink, #232220); font-size: 15px; }
+.journey .journey-empty-guide-text p { margin: 3px 0 0; font-size: 13px; line-height: 1.55; word-break: keep-all; }
+.journey button.journey-empty-guide-cta {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  margin: 0;
+  padding: 0 20px;
+  border-radius: 13px;
+  font-size: 15px;
+}
+.journey button.journey-empty-guide-cta svg { transition: transform .15s ease; }
+.journey button.journey-empty-guide-cta:hover svg { transform: translateX(3px); }
+
+/* 미소 이사 견적: 외부 링크 카드 */
+.journey a.journey-quote-link {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px 14px 14px;
+  border: 1px solid var(--journey-border);
+  border-radius: 16px;
+  background: var(--color-surface, #fff);
+  color: var(--journey-ink, #232220);
+  text-decoration: none;
+  transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease, transform .15s ease;
+}
+.journey a.journey-quote-link:hover {
+  border-color: #cfccc7;
+  background: var(--color-surface-soft, #f7f6f4);
+  box-shadow: 0 8px 18px -12px rgb(56 54 51 / 0.35);
+  transform: translateY(-1px);
+}
+.journey .journey-quote-text { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.journey .journey-quote-text strong { font-size: 15px; word-break: keep-all; }
+.journey .journey-quote-text small { color: var(--journey-muted); font-size: 13px; font-weight: 500; word-break: keep-all; }
+.journey .journey-quote-out { flex: none; color: var(--journey-muted); font-size: 16px; transition: color .15s ease, transform .15s ease; }
+.journey a.journey-quote-link:hover .journey-quote-out { color: var(--journey-ink, #232220); transform: translate(2px, -2px); }
+
+/* 이전 화면: ← 아이콘과 함께 */
+.journey button.journey-back { display: inline-flex; align-items: center; gap: 8px; }
+.journey button.journey-back svg { flex: none; font-size: 16px; transition: transform .15s ease; }
+.journey button.journey-back:hover svg { transform: translateX(-3px); }
+
+@media (max-width: 560px) {
+  .journey .journey-date-card { flex-wrap: wrap; }
+  .journey .journey-empty-guide { flex-wrap: wrap; }
+  .journey button.journey-empty-guide-cta { justify-content: center; width: 100%; }
+}
+
+/* 이사 일정·현황: 다음 할 일 안내 카드 */
+.journey .journey-next-action { margin-bottom: 4px; }
+.journey button.journey-next-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 0;
+  padding: 14px 16px 14px 14px;
+  border: 1px solid var(--color-primary, #383633);
+  border-radius: 16px;
+  background: var(--color-primary, #383633);
+  color: #fff;
+  text-align: left;
+  box-shadow: 0 10px 22px -14px rgb(35 34 32 / 0.7);
+  transition: background-color .15s ease, transform .15s ease, box-shadow .15s ease;
+}
+.journey button.journey-next-card:hover { background: #1f1e1c; transform: translateY(-1px); box-shadow: 0 14px 26px -14px rgb(35 34 32 / 0.75); }
+.journey .journey-next-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--color-accent, #c2a670) 85%, #fff);
+  color: #2a2826;
+  font-size: 17px;
+}
+.journey .journey-next-text { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.journey .journey-next-text small { color: rgb(255 255 255 / 0.65); font-size: 12px; font-weight: 700; }
+.journey .journey-next-text strong { overflow: hidden; color: #fff; font-size: 16px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.journey .journey-next-go {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.12);
+  font-size: 15px;
+  transition: transform .15s ease, background-color .15s ease;
+}
+.journey button.journey-next-card:hover .journey-next-go { background: rgb(255 255 255 / 0.2); transform: translateX(2px); }
+
+/* 카드 안의 이동 버튼: 회색 상자 대신 가벼운 텍스트 버튼(›) */
+.journey button.journey-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 0 10px 0 12px;
+  border: 1px solid var(--journey-border, #e4e3e0);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--journey-ink, #232220);
+  font-size: 14px;
+  font-weight: 700;
+  transition: background-color .15s ease, border-color .15s ease;
+}
+.journey button.journey-link-btn svg { font-size: 15px; color: var(--journey-muted, #6a6762); transition: transform .15s ease; }
+.journey button.journey-link-btn:hover { border-color: #cfccc7; background: var(--color-surface-soft, #f7f6f4); }
+.journey button.journey-link-btn:hover svg { transform: translateX(2px); color: var(--journey-ink, #232220); }
+
+/* 확인이 덜 된 항목: 점 + 항목 + › 한 줄 */
+.journey button.journey-open-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  margin: 0 0 8px;
+  padding: 0 12px 0 14px;
+  border: 1px solid var(--journey-border, #e4e3e0);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--journey-ink, #232220);
+  font-size: 14px;
+  font-weight: 700;
+  text-align: left;
+  transition: background-color .15s ease, border-color .15s ease;
+}
+.journey button.journey-open-item:last-child { margin-bottom: 0; }
+.journey button.journey-open-item svg { margin-left: auto; flex: none; color: var(--journey-muted, #6a6762); }
+.journey button.journey-open-item:hover { border-color: #cfccc7; background: var(--color-surface-soft, #f7f6f4); }
+.journey .journey-open-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #d08a2e; }

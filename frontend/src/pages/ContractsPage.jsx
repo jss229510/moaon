@@ -2,6 +2,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { FaExclamationTriangle, FaFileAlt, FaPlus, FaTimes } from "react-icons/fa";
 import ContractRow from "../features/contracts/ContractRow";
+import "../features/contracts/contract-row.css";
 import { useContracts } from "../hooks/useContracts";
 import { ContractArchive } from "../features/contracts/ArchiveTools";
 import DocumentReviewModal from "../features/contracts/DocumentReviewModal";

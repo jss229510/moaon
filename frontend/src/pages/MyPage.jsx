@@ -1,7 +1,18 @@
 // 내 정보 화면을 표시합니다.
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
+  FaArrowRight,
   FaBell,
+  FaCheck,
+  FaExternalLinkAlt,
+  FaLandmark,
+  FaPen,
+  FaPlus,
+  FaSlidersH,
+  FaTrashAlt,
+  FaBookmark,
+  FaCalendarCheck,
+  FaChevronRight,
   FaCheckCircle,
   FaCalendarAlt,
   FaChartBar,
@@ -18,7 +29,7 @@ import {
 } from "react-icons/fa";
 import { journeyTasks } from "./MovingJourneyPage";
 import maruImage from "../assets/maru-beaver.png";
-import SupportPage from "./SupportPage";
+import SavedPolicies from "../features/mypage/SavedPolicies";
 import ContractsPage from "./ContractsPage";
 import PageHeader from "../components/PageHeader";
 import NotificationsPage from "./NotificationsPage";
@@ -26,7 +37,7 @@ import "../styles/my-condition-insights.css";
 import FilterBar, { dealTypes, roomTypes } from "../features/mypage/FilterBar";
 import DashboardOverview from "../features/mypage/DashboardOverview";
 import MyEmptyState from "../features/mypage/MyEmptyState";
-import ScheduleCalendarModal, { ScheduleGroups, scheduleEnd, sortSchedules } from "../features/mypage/ScheduleCalendarModal";
+import ScheduleCalendarModal, { ScheduleGroups, scheduleEnd, sortSchedules, withSchedules } from "../features/mypage/ScheduleCalendarModal";
 import { links } from "../links";
 import { formatRegionShort, loadMoveConditions } from "../utils/conditionsStore";
 import {
@@ -52,6 +63,7 @@ import "../styles/condition-cost-snapshot.css";
 import "../styles/move-checklist.css";
 import "../styles/account-settings.css";
 import "../styles/mypage-shell.css";
+import "../styles/mypage-buttons.css";
 
 const menus = [
   ["dashboard", "내 대시보드", FaHome],
@@ -62,14 +74,16 @@ const menus = [
   ["history", "비교 기록", FaChartBar],
   ["policies", "관심 정책", FaHeart],
   ["documents", "계약서 분석 내역", FaFileAlt],
+  ["checklist", "이사 체크리스트", FaCheckCircle],
   ["account", "계정 정보", FaUserCircle],
 ];
 // 사이드바는 단일 메뉴와 접히는 그룹으로 나눠 보여줍니다.
 const menuGroups = [
   { id: "dashboard" },
   { id: "maru" },
-  { id: "move", label: "이사 관리", icon: FaTruckMoving, items: ["journey-dashboard", "conditions"] },
-  { id: "saved", label: "관심·기록", icon: FaFolderOpen, items: ["favorites", "history", "policies", "documents"] },
+  // 이사 관련 화면은 모두 '이사 관리'에 모으고, 실제 이사 순서(현황 → 조건 → 계약 → 체크리스트)대로 둡니다.
+  { id: "move", label: "이사 관리", icon: FaTruckMoving, items: ["journey-dashboard", "conditions", "documents", "checklist"] },
+  { id: "saved", label: "관심·기록", icon: FaFolderOpen, items: ["favorites", "history", "policies"] },
   { id: "account" },
 ];
 const menuById = Object.fromEntries(menus.map((menu) => [menu[0], menu]));
@@ -77,6 +91,16 @@ const groupOf = (section) => menuGroups.find((group) => group.items?.includes(se
 
 function MySidebar({ active, onSelect, userName }) {
   const [open, setOpen] = useState(() => new Set([groupOf(active) ?? "move"]));
+  const navRef = useRef(null);
+  // 모바일에서는 메뉴가 가로 탭으로 바뀌어 화면 밖으로 밀릴 수 있으므로, 지금 메뉴 탭을 가로 가운데로 옮깁니다(세로 스크롤은 건드리지 않습니다).
+  useEffect(() => {
+    const nav = navRef.current;
+    const current = nav?.querySelector(".my-side-item.active");
+    if (!nav || !current || nav.scrollWidth <= nav.clientWidth) return;
+    const navBox = nav.getBoundingClientRect();
+    const itemBox = current.getBoundingClientRect();
+    nav.scrollLeft += itemBox.left - navBox.left - (navBox.width - itemBox.width) / 2;
+  }, [active]);
   useEffect(() => {
     const group = groupOf(active);
     if (group) setOpen((current) => (current.has(group) ? current : new Set([...current, group])));
@@ -112,7 +136,7 @@ function MySidebar({ active, onSelect, userName }) {
           <p>{userName || "회원"}님</p>
         </div>
       </div>
-      <nav className="my-side-nav">
+      <nav ref={navRef} className="my-side-nav">
         {menuGroups.map((group) => {
           if (!group.items) return item(group.id);
           const Icon = group.icon;
@@ -141,16 +165,16 @@ function MySidebar({ active, onSelect, userName }) {
     </aside>
   );
 }
-// 개인비서 마루 페이지 안의 하위 탭입니다. 섹션 ID는 기존 바로가기(App·대시보드·알림)와 호환되도록 유지합니다.
+// 개인비서 마루 페이지 안의 하위 탭입니다. 이사 준비·입주 후 관리는 사이드바 '이사 관리'로 옮겼습니다.
+// 섹션 ID는 기존 바로가기(App·대시보드·알림)와 호환되도록 그대로 씁니다.
 const maruSections = [
   ["maru", "마루 홈", FaUserCircle],
-  ["moving", "이사 준비", FaCheckCircle],
-  ["move-in", "입주 후 관리", FaCheckCircle],
   ["alerts", "알림 설정", FaBell],
 ];
 const maruSectionIds = new Set(maruSections.map(([id]) => id));
-// 이사 체크리스트는 입주 후 관리 화면 안으로 합쳐졌습니다. 예전 "checklist" 링크·저장 상태는 입주 후 관리로 엽니다.
-const sectionAliases = { checklist: "move-in" };
+// 이사 준비·입주 후 관리는 '이사 체크리스트' 한 화면으로 합쳤습니다. 예전 링크(App·대시보드·알림)는 체크리스트의 해당 탭으로 엽니다.
+const sectionAliases = { moving: "checklist", "move-in": "checklist" };
+const checklistStageBySection = { moving: "이사 준비", "move-in": "입주 전후" };
 
 function MaruHub({ active, onSelect, children }) {
   return (
@@ -1313,8 +1337,9 @@ function ConditionsDashboard({ conditions, userProfile, onEdit, onNavigate }) {
                 type="button"
                 aria-label={`${row.label} 수정`}
                 onClick={() => onEdit(row.stepId)}
-                className="cursor-pointer rounded border-0 bg-transparent px-1 py-0.5 text-xs font-bold text-brand-600 hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-brand-600"
+                className="condition-edit-btn my-btn-own"
               >
+                <FaPen aria-hidden="true" />
                 수정
               </button>
             </dd>
@@ -1353,17 +1378,21 @@ function ConditionsDashboard({ conditions, userProfile, onEdit, onNavigate }) {
         </div>
         <button
           type="button"
+          className="condition-recommend-btn my-btn-own"
           onClick={() => onNavigate("property-recommendations")}
         >
           추천 매물 보기
+          <FaArrowRight aria-hidden="true" />
         </button>
       </article>
       <button
-        className="my-condition-link"
+        className="condition-more-link my-btn-own"
         type="button"
         onClick={() => onNavigate("property-map-search")}
       >
+        <FaSlidersH aria-hidden="true" />
         상세 매물 조건에서 이어서 설정하기
+        <FaChevronRight aria-hidden="true" />
       </button>
     </section>
   );
@@ -1417,8 +1446,20 @@ const checklistSeed = [
   },
 ];
 
-function MoveChecklist({ conditionDraft, onOpenTab }) {
-  const [stage, setStage] = useState("계약 전");
+// 이사 체크리스트 탭: 저장값은 예전 그대로("입주 전후") 두고 화면에는 "입주 후"로 보여 줍니다.
+const checklistStages = [
+  ["계약 전", "계약 전"],
+  ["계약 시", "계약 시"],
+  ["이사 준비", "이사 준비"],
+  ["입주 전후", "입주 후"],
+];
+// 고른 집이 있으면 이사여정의 입주 후 할 일('전입신고와 확정일자 확인')이 같은 일을 다루므로 기본 '전입신고' 항목은 숨깁니다.
+const journeyDuplicateIds = new Set(["movein"]);
+
+// journey를 주면(마이페이지 '이사 체크리스트') 고른 집의 이사 준비·입주 후 할 일을 같은 목록에 함께 보여 줍니다.
+// 그 할 일은 집마다 이사 계획(plan)에 저장되므로 체크도 journey.onToggle로 이사 계획에 기록합니다.
+function MoveChecklist({ conditionDraft, onOpenTab, journey = null, initialStage = "계약 전" }) {
+  const [stage, setStage] = useState(initialStage);
   const [items, setItems] = useState(() => {
     try {
       return (
@@ -1430,9 +1471,34 @@ function MoveChecklist({ conditionDraft, onOpenTab }) {
     }
   });
   const [memoTarget, setMemoTarget] = useState(null);
-  const visible = items.filter((item) => item.stage === stage);
-  const completeCount = items.filter((item) => item.done).length;
-  const toggle = (id) =>
+  const home = journey?.home;
+  const ownItems = home ? items.filter((item) => !journeyDuplicateIds.has(item.id)) : items;
+  const journeyItems = home
+    ? checklistStages.flatMap(([key]) => (journey.stages[key] ?? []).map((task) => ({
+      id: `journey:${task}`,
+      stage: key,
+      title: task,
+      description: `선택한 집 · ${home.title}`,
+      done: journey.checked.includes(task),
+      fromJourney: true,
+    })))
+    : [];
+  const allItems = [...journeyItems, ...ownItems];
+  const visible = allItems.filter((item) => item.stage === stage);
+  const completeCount = allItems.filter((item) => item.done).length;
+  const totalCount = allItems.length;
+  const stageCount = (key) => {
+    const list = allItems.filter((item) => item.stage === key);
+    return `${list.filter((item) => item.done).length}/${list.length}`;
+  };
+  // 고른 집이 없을 때는 이사 준비·입주 후 탭에 '집 고르기' 안내를 함께 둡니다.
+  const showGuide = journey && !home && (stage === "이사 준비" || stage === "입주 전후");
+  const toggle = (id) => {
+    const journeyItem = journeyItems.find((item) => item.id === id);
+    if (journeyItem) {
+      journey.onToggle(journeyItem.title);
+      return;
+    }
     setItems((current) => {
       const next = current.map((item) =>
         item.id === id ? { ...item, done: !item.done } : item,
@@ -1441,6 +1507,7 @@ function MoveChecklist({ conditionDraft, onOpenTab }) {
       saveUserState("moveChecklist", next).catch(() => undefined);
       return next;
     });
+  };
   const saveMemo = (memo) => {
     const text = memo.trim();
     if (memoTarget.id === "add") {
@@ -1490,43 +1557,48 @@ function MoveChecklist({ conditionDraft, onOpenTab }) {
       <main className="move-checklist-main">
         <header className="checklist-head">
           <div>
-            <h2>이사 체크리스트</h2>
-            <p>계약과 입주 준비를 순서대로 확인하세요.</p>
+            {/* 마이페이지 '이사 체크리스트' 화면은 페이지 제목이 같으므로 안쪽 제목을 숨깁니다. */}
+            {!journey && <h2>이사 체크리스트</h2>}
+            <p>계약부터 입주 후까지 할 일을 순서대로 확인하세요.</p>
           </div>
           <button type="button" className="checklist-add" onClick={addItem}>
+            <FaPlus aria-hidden="true" />
             항목 추가
           </button>
         </header>
         <div className="checklist-progress">
           <div>
             <span>
-              {completeCount} / {items.length} 완료
+              {completeCount} / {totalCount} 완료
             </span>
-            <span>{Math.round((completeCount / items.length) * 100)}%</span>
+            <span>{totalCount ? Math.round((completeCount / totalCount) * 100) : 0}%</span>
           </div>
           <i>
-            <em style={{ width: `${(completeCount / items.length) * 100}%` }} />
+            <em style={{ width: `${totalCount ? (completeCount / totalCount) * 100 : 0}%` }} />
           </i>
         </div>
         <div className="checklist-tabs">
-          {["계약 전", "계약 시", "입주 전후"].map((item) => (
+          {checklistStages.map(([key, label]) => (
             <button
               type="button"
-              key={item}
-              className={stage === item ? "active" : ""}
-              onClick={() => setStage(item)}
+              key={key}
+              className={stage === key ? "active" : ""}
+              aria-pressed={stage === key}
+              onClick={() => setStage(key)}
             >
-              {item}
+              {label}
+              <span className="checklist-tab-count">{stageCount(key)}</span>
             </button>
           ))}
         </div>
-        {completeCount === items.length ? (
+        {showGuide && journey.emptyGuide}
+        {totalCount > 0 && completeCount === totalCount ? (
           <div className="checklist-complete">모두 완료했어요</div>
         ) : visible.length ? (
           <div className="checklist-list">
             {visible.map((item) => (
               <article
-                className={`checklist-item ${item.done ? "done" : ""}`}
+                className={`checklist-item ${item.done ? "done" : ""}${item.fromJourney ? " from-journey" : ""}`}
                 key={item.id}
               >
                 <input
@@ -1542,14 +1614,19 @@ function MoveChecklist({ conditionDraft, onOpenTab }) {
                     {item.link === "계약서 분석 내역" && (
                       <button
                         type="button"
+                        className="checklist-link-chip my-btn-own"
                         onClick={() => onOpenTab("documents")}
                       >
+                        <FaFileAlt aria-hidden="true" />
                         계약서 분석 내역
+                        <FaChevronRight aria-hidden="true" />
                       </button>
                     )}
                     {item.link === "주거지원 정책" && (
-                      <a href={links.policy} target="_blank" rel="noreferrer">
+                      <a className="checklist-link-chip my-btn-own" href={links.policy} target="_blank" rel="noreferrer">
+                        <FaLandmark aria-hidden="true" />
                         주거지원 정책
+                        <FaExternalLinkAlt aria-hidden="true" />
                       </a>
                     )}
                     {item.region && (
@@ -1567,9 +1644,10 @@ function MoveChecklist({ conditionDraft, onOpenTab }) {
                     D-{item.due}
                   </span>
                 )}
-                <button
+                {/* 고른 집의 할 일은 이사 계획에 저장되는 고정 항목이라 메모·삭제 버튼을 두지 않습니다. */}
+                {!item.fromJourney && <button
                   type="button"
-                  className={`checklist-memo ${item.id.startsWith("custom-") ? "delete" : ""}`}
+                  className={`checklist-memo my-btn-own ${item.id.startsWith("custom-") ? "delete" : ""}`}
                   onClick={() =>
                     item.id.startsWith("custom-")
                       ? removeCustomItem(item.id)
@@ -1581,14 +1659,15 @@ function MoveChecklist({ conditionDraft, onOpenTab }) {
                       : `${item.title} 메모`
                   }
                 >
-                  {item.id.startsWith("custom-") ? "×" : "📝"}
-                </button>
+                  {item.id.startsWith("custom-") ? <FaTrashAlt aria-hidden="true" /> : <FaPen aria-hidden="true" />}
+                </button>}
               </article>
             ))}
           </div>
         ) : (
-          <div className="checklist-empty">이 단계에 등록된 항목이 없어요.</div>
+          <div className="checklist-empty">이 단계에 등록된 항목이 없어요. '항목 추가'로 직접 할 일을 넣을 수 있어요.</div>
         )}
+        {journey && stage === "이사 준비" && journey.quoteLink}
       </main>
       <aside className="checklist-aside">
         <section className="checklist-aside-card">
@@ -2030,7 +2109,20 @@ function MaruAssistant({ plan, userName, onOpenTab, onOpenJourney, onNavigate, o
   const region = area ? `${area.city} ${area.name}` : "";
   const group = plan?.regions?.[region];
   const home = group?.homes?.find(item => item.id === group.selectedId);
-  const pending = home ? [...journeyTasks[4], ...journeyTasks[5]].filter(task => !(group.progress?.[home.id] ?? []).includes(task)) : [];
+  // 고른 집의 이사 준비·입주 후 할 일입니다. 이사 체크리스트와 같은 데이터(plan.regions[지역].progress[집])를 씁니다.
+  const prepTasks = home ? [[4, "이사 준비", "moving"], [5, "입주 후", "move-in"]].flatMap(([stage, label, section]) =>
+    journeyTasks[stage].map(task => ({ task, label, section }))) : [];
+  const doneTasks = (home && group?.progress?.[home.id]) || [];
+  const pending = prepTasks.filter(item => !doneTasks.includes(item.task));
+  const doneCount = prepTasks.length - pending.length;
+  // 동그라미를 누르면 마루 홈에서 바로 완료로 표시합니다.
+  const completeTask = task => onUpdatePlan?.(current => {
+    const saved = current.regions?.[region];
+    if (!saved || !home) return current;
+    const list = saved.progress?.[home.id] ?? [];
+    if (list.includes(task)) return current;
+    return { ...current, regions: { ...current.regions, [region]: { ...saved, progress: { ...(saved.progress ?? {}), [home.id]: [...list, task] } } } };
+  });
   const today = new Date().toLocaleDateString("sv-SE");
   // 다가오는 일정은 사용자가 일정 관리 캘린더에서 직접 입력한 일정(plan.schedules)으로 보여줍니다.
   const schedules = Array.isArray(plan?.schedules) ? plan.schedules : [];
@@ -2041,12 +2133,52 @@ function MaruAssistant({ plan, userName, onOpenTab, onOpenJourney, onNavigate, o
     <div className="maru-management-columns">
       {/* 왼쪽 칼럼: 오른쪽 일정 보드가 길어도 빈 공간이 생기지 않게 바로가기와 준비 항목을 함께 쌓습니다. */}
       <div className="maru-main-column">
-        <section><h3>현재 이사여정</h3><p>{home ? "희망 주거지 선택됨 · 정책과 계약을 확인하세요." : area ? "추천 지역 저장됨 · 주거지를 비교해 보세요." : "주거 조건에 맞는 동네부터 찾아보세요."}</p>
-          <button type="button" onClick={() => onOpenJourney(home ? 6 : area ? 2 : 1)}>이사여정 이어가기</button>
-          <button type="button" onClick={() => onOpenTab("journey-dashboard")}>일정·미완료 항목 확인</button>
+        <section className="maru-journey"><h3>현재 이사여정</h3><p>{home ? "희망 주거지 선택됨 · 정책과 계약을 확인하세요." : area ? "추천 지역 저장됨 · 주거지를 비교해 보세요." : "주거 조건에 맞는 동네부터 찾아보세요."}</p>
+          {/* 주 동작(이어가기)은 진하게, 보조 동작(일정 확인)은 연하게 나눠 무엇을 먼저 누를지 보이게 합니다. */}
+          <div className="maru-cta-row">
+            <button type="button" className="maru-cta primary" onClick={() => onOpenJourney(home ? 6 : area ? 2 : 1)}>이사여정 이어가기<FaArrowRight aria-hidden="true" /></button>
+            <button type="button" className="maru-cta" onClick={() => onOpenTab("journey-dashboard")}><FaCalendarCheck aria-hidden="true" />일정·미완료 항목 확인</button>
+          </div>
         </section>
-        <nav className="journey-actions maru-shortcuts" aria-label="주거 관리 바로가기"><button type="button" onClick={() => onOpenTab("favorites")}>관심 주거지</button><button type="button" onClick={() => onOpenTab("policies")}>관심 정책</button><button type="button" onClick={() => onOpenTab("documents")}>계약 분석 내역</button></nav>
-        <section className="maru-pending"><h3>오늘 확인할 준비 항목</h3>{pending.length ? <><p>미완료 {pending.length}개</p><ul>{pending.slice(0, 3).map(task => <li key={task}>{task}</li>)}</ul></> : <p>{home ? "저장된 준비 체크리스트를 모두 확인했습니다." : "주거지를 선택하면 해당 주거지의 준비 항목을 확인할 수 있어요."}</p>}</section>
+        <nav className="maru-shortcuts" aria-label="주거 관리 바로가기">
+          {[
+            ["favorites", "관심 주거지", FaHeart],
+            ["policies", "관심 정책", FaBookmark],
+            ["documents", "계약 분석 내역", FaFileAlt],
+          ].map(([tab, label, Icon]) => (
+            <button key={tab} type="button" className="maru-shortcut" onClick={() => onOpenTab(tab)}>
+              <span className="maru-shortcut-icon" aria-hidden="true"><Icon /></span>
+              <span className="maru-shortcut-label">{label}</span>
+              <FaChevronRight className="maru-shortcut-arrow" aria-hidden="true" />
+            </button>
+          ))}
+        </nav>
+        <section className="maru-pending">
+          <div className="maru-pending-head">
+            <h3>오늘 확인할 준비 항목</h3>
+            {home && <span className={`maru-pending-count${pending.length ? "" : " done"}`}>{pending.length ? `미완료 ${pending.length}개` : "모두 완료"}</span>}
+          </div>
+          {home ? <>
+            <div className="maru-pending-progress" role="progressbar" aria-label="준비 항목 진행률" aria-valuemin={0} aria-valuemax={prepTasks.length} aria-valuenow={doneCount}>
+              <i style={{ width: `${prepTasks.length ? (doneCount / prepTasks.length) * 100 : 0}%` }} />
+            </div>
+            <p className="maru-pending-meta">{doneCount}/{prepTasks.length} 완료 · {home.title}</p>
+            {pending.length ? <ul className="maru-pending-list">
+              {pending.slice(0, 3).map(item => <li key={item.task}>
+                <button type="button" className="maru-pending-check my-btn-own" aria-label={`${item.task} 완료로 표시`} onClick={() => completeTask(item.task)}><FaCheck aria-hidden="true" /></button>
+                <button type="button" className="maru-pending-item my-btn-own" onClick={() => onOpenTab(item.section)}>
+                  <span className="maru-pending-tag">{item.label}</span>
+                  <span className="maru-pending-text">{item.task}</span>
+                  <FaChevronRight aria-hidden="true" />
+                </button>
+              </li>)}
+            </ul> : <div className="maru-pending-empty done"><span aria-hidden="true"><FaCheckCircle /></span><p>저장된 준비 항목을 모두 확인했어요.</p></div>}
+            <button type="button" className="maru-pending-more my-btn-own" onClick={() => onOpenTab(pending[0]?.section ?? "checklist")}>
+              {pending.length > 3 ? `나머지 ${pending.length - 3}개는 체크리스트에서 보기` : "이사 체크리스트 열기"}
+              <FaChevronRight aria-hidden="true" />
+            </button>
+          </> : <div className="maru-pending-empty"><span aria-hidden="true"><FaClipboardList /></span><p>주거지를 선택하면 그 집의 이사 준비·입주 후 할 일이 여기에 모여요.</p></div>}
+        </section>
       </div>
       <section className="maru-upcoming">
         {/* 제목·안내 문구 옆에 캘린더 버튼을 두고, 그 아래로 일정 보드를 붙입니다. */}
@@ -2085,7 +2217,7 @@ function MaruAssistant({ plan, userName, onOpenTab, onOpenJourney, onNavigate, o
     </>}
     {compact && <button type="button" onClick={() => onOpenTab("maru")}>개인비서 마루 열기</button>}
     {calendar && <ScheduleCalendarModal schedules={schedules} initialEditor={calendar.initialEditor} onClose={() => setCalendar(null)}
-      onChange={update => onUpdatePlan?.(current => ({ ...current, schedules: update(Array.isArray(current.schedules) ? current.schedules : []) }))} />}
+      onChange={update => onUpdatePlan?.(current => withSchedules(current, update))} />}
   </section>;
 }
 
@@ -2124,13 +2256,10 @@ function MyPage({
   }, []);
   const section = sectionAliases[active] ?? active;
   const inMaru = maruSectionIds.has(section);
-  const sideActive = inMaru ? "maru" : active;
+  const sideActive = inMaru ? "maru" : section;
   const current = menus.find(([id]) => id === sideActive) ?? menus[0];
   const go = onSectionChange;
   const maruPanel = () => {
-    if (section === "moving") return journeyPanel(4);
-    if (section === "move-in")
-      return journeyPanel(5, <MoveChecklist conditionDraft={checklistPlaces} onOpenTab={go} />);
     if (section === "alerts") return <NotificationsPage embedded />;
     return <MaruAssistant plan={journeyPlan} userName={authUser?.nickname} onOpenTab={go} onOpenJourney={onOpenJourney} onNavigate={onNavigate} onUpdatePlan={onUpdateJourney} />;
   };
@@ -2161,11 +2290,17 @@ function MyPage({
       );
     if (active === "favorites")
       return <FavoriteRegions onNavigate={onNavigate} />;
-    if (active === "policies") return <SupportPage initialSavedOnly showHeader={false} />;
+    if (active === "policies") return <SavedPolicies onNavigate={onNavigate} />;
     if (active === "history") return <CompareHistory onNavigate={onNavigate} />;
     if (active === "documents")
       return <ContractsPage embedded onNavigate={onNavigate} />;
-    if (active === "journey-dashboard") return journeyPanel(0);
+    if (section === "journey-dashboard") return journeyPanel(0);
+    if (section === "checklist") {
+      const initialStage = checklistStageBySection[active] ?? "계약 전";
+      return journeyPanel(4, (journey) => (
+        <MoveChecklist key={initialStage} conditionDraft={checklistPlaces} onOpenTab={go} journey={journey} initialStage={initialStage} />
+      ));
+    }
     if (active === "account")
       return (
         <>

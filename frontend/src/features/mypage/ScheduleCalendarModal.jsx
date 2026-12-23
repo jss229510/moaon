@@ -56,6 +56,29 @@ const spanDates = (start, end) => {
 const formatRange = (start, end) => `${formatShort(start)} ~ ${formatShort(end)} · ${daysBetween(start, end) + 1}일`;
 const newId = () => globalThis.crypto?.randomUUID?.() ?? `s-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
+// 입주 예정일 일정: kind가 "move"인 일정은 하나만 두고, 그 시작 날짜를 이사 계획의 입주 예정일(plan.dates.move)로 씁니다.
+export const MOVE_KIND = "move";
+export const findMoveSchedule = (list) => (Array.isArray(list) ? list : []).find((item) => item.kind === MOVE_KIND) ?? null;
+// 캘린더에서 일정 목록을 바꿀 때 씁니다. 입주 예정일 일정이 생기거나 옮겨지거나 지워지면 plan.dates.move도 함께 맞춥니다.
+export function withSchedules(plan, update) {
+  const prev = Array.isArray(plan?.schedules) ? plan.schedules : [];
+  const next = update(prev);
+  const before = findMoveSchedule(prev)?.date ?? null;
+  const after = findMoveSchedule(next)?.date ?? null;
+  if (before === after) return { ...plan, schedules: next };
+  return { ...plan, schedules: next, dates: { ...(plan?.dates ?? {}), move: after ?? "" } };
+}
+// 날짜 입력칸에서 입주 예정일을 바꿀 때 씁니다. 캘린더의 입주 예정일 일정도 같은 날짜로 옮깁니다.
+export function withMoveDate(plan, value) {
+  const list = Array.isArray(plan?.schedules) ? plan.schedules : [];
+  const current = findMoveSchedule(list);
+  const rest = list.filter((item) => item.kind !== MOVE_KIND);
+  const schedules = isIso(value)
+    ? sortSchedules([...rest, { id: newId(), time: "", endTime: "", title: "입주 예정일", memo: "", color: "gold", ...current, kind: MOVE_KIND, date: value, endDate: "" }])
+    : rest;
+  return { ...plan, schedules, dates: { ...(plan?.dates ?? {}), move: value } };
+}
+
 // 달력 한 화면(일요일 시작, 앞뒤 달 날짜 포함)의 날짜 목록을 만듭니다.
 function monthCells(year, month) {
   const start = new Date(year, month, 1);
@@ -125,7 +148,7 @@ export function ScheduleGroups({ items, onSelect, onSelectDate, className = "" }
                 <button type="button" className="schedule-entry" style={{ "--tag": colorOf(item.color) }} onClick={() => onSelect(item)}
                   aria-label={`${scheduleEnd(item) > date ? formatRange(date, scheduleEnd(item)) : formatShort(date)} ${formatScheduleTime(item)} ${item.title}${item.memo ? `, ${item.memo}` : ""}. 일정 수정`}>
                   <span className="schedule-entry-time">{formatScheduleTime(item)}</span>
-                  <span className="schedule-entry-title">{item.title}</span>
+                  <span className="schedule-entry-title">{item.kind === MOVE_KIND && <span className="schedule-move-badge">입주</span>}{item.title}</span>
                   {scheduleEnd(item) > date && <span className="schedule-entry-range">{formatRange(date, scheduleEnd(item))}</span>}
                   {item.memo && <span className="schedule-entry-memo">{item.memo}</span>}
                 </button>
@@ -138,16 +161,22 @@ export function ScheduleGroups({ items, onSelect, onSelectDate, className = "" }
   );
 }
 
-const emptyDraft = (date, endDate = date) => ({ id: null, date, endDate, title: "", allDay: false, time: "09:00", endTime: "", memo: "", color: "charcoal" });
+const emptyDraft = (date, endDate = date) => ({ id: null, date, endDate, title: "", allDay: false, time: "09:00", endTime: "", memo: "", color: "charcoal", isMove: false });
+// 입주 예정일로 새로 등록할 때의 기본값: 하루 종일, 골드 태그, 제목 "입주 예정일"
+const moveDraft = (date) => ({ ...emptyDraft(date), title: "입주 예정일", allDay: true, color: "gold", isMove: true });
 
 // endDate를 주면(달력에서 드래그로 여러 날을 고른 경우) 그 기간으로 새 일정을 시작합니다.
-function ScheduleEditor({ date, endDate = null, schedules, initialId, onSave, onDelete, onClose }) {
+// initialMove를 주면(입주 예정일 카드의 "날짜 등록") 입주 예정일 체크가 켜진 채로 엽니다.
+function ScheduleEditor({ date, endDate = null, schedules, initialId, initialMove = false, onSave, onDelete, onClose }) {
   const dayItems = sortSchedules(schedules.filter((item) => item.date <= date && scheduleEnd(item) >= date));
-  const fromItem = (item) => ({ ...item, endDate: scheduleEnd(item), allDay: !item.time, time: item.time || "09:00", endTime: item.endTime || "" });
+  const fromItem = (item) => ({ ...item, endDate: scheduleEnd(item), allDay: !item.time, time: item.time || "09:00", endTime: item.endTime || "", isMove: item.kind === MOVE_KIND });
   const [draft, setDraft] = useState(() => {
     const item = schedules.find((entry) => entry.id === initialId);
-    return item ? fromItem(item) : emptyDraft(date, endDate ?? date);
+    return item ? fromItem(item) : initialMove ? moveDraft(date) : emptyDraft(date, endDate ?? date);
   });
+  // 다른 날짜에 이미 입주 예정일이 있으면, 이번에 저장할 때 그 일정이 새 날짜로 바뀐다고 알려 줍니다.
+  const existingMove = findMoveSchedule(schedules);
+  const replacingMove = draft.isMove && existingMove && existingMove.id !== draft.id ? existingMove : null;
   const [error, setError] = useState("");
   const dialogRef = useRef(null);
   const titleRef = useRef(null);
@@ -197,6 +226,7 @@ function ScheduleEditor({ date, endDate = null, schedules, initialId, onSave, on
       title,
       memo: draft.memo.trim(),
       color: draft.color,
+      ...(draft.isMove ? { kind: MOVE_KIND } : {}),
     });
     onClose();
   };
@@ -237,7 +267,7 @@ function ScheduleEditor({ date, endDate = null, schedules, initialId, onSave, on
                     <button type="button" className={`schedule-entry${draft.id === item.id ? " editing" : ""}`} style={{ "--tag": colorOf(item.color) }}
                       aria-current={draft.id === item.id ? "true" : undefined} onClick={() => edit(item)}>
                       <span className="schedule-entry-time">{formatScheduleTime(item)}</span>
-                      <span className="schedule-entry-title">{item.title}</span>
+                      <span className="schedule-entry-title">{item.kind === MOVE_KIND && <span className="schedule-move-badge">입주</span>}{item.title}</span>
                       {scheduleEnd(item) > item.date && <span className="schedule-entry-range">{formatRange(item.date, scheduleEnd(item))}</span>}
                     </button>
                   </li>
@@ -253,6 +283,20 @@ function ScheduleEditor({ date, endDate = null, schedules, initialId, onSave, on
             <span>일정 제목</span>
             <input ref={titleRef} type="text" value={draft.title} maxLength={40} placeholder="예: 이삿짐 견적 상담"
               onChange={(event) => set({ title: event.target.value })} aria-invalid={error === "일정 제목을 입력해 주세요."} />
+          </label>
+
+          {/* 입주 예정일로 등록하면 이사 준비·입주 후 관리 화면의 '입주 예정일'에 이 일정의 시작 날짜가 표시됩니다. */}
+          <label className={`schedule-move-toggle${draft.isMove ? " on" : ""}`}>
+            <input type="checkbox" checked={draft.isMove} onChange={(event) => {
+              const isMove = event.target.checked;
+              set({ isMove, ...(isMove && !draft.title.trim() ? { title: "입주 예정일", allDay: true, color: "gold" } : {}) });
+            }} />
+            <span className="schedule-move-toggle-text">
+              <strong>입주 예정일로 등록</strong>
+              <small>{replacingMove
+                ? `이미 등록한 입주 예정일(${formatShort(replacingMove.date)})은 이 날짜로 바뀌어요.`
+                : "이사 준비·입주 후 관리 화면의 입주 예정일에 시작 날짜가 표시돼요."}</small>
+            </span>
           </label>
 
           <div className="schedule-field-row">
@@ -410,7 +454,8 @@ export function ScheduleCalendar({ schedules = [], onChange, initialEditor = nul
   const dragRange = drag ? [drag.anchor, drag.current].sort() : null;
   const dragDays = dragRange ? daysBetween(dragRange[0], dragRange[1]) + 1 : 0;
   const save = (item) => {
-    onChange((list) => sortSchedules([...list.filter((entry) => entry.id !== item.id), item]));
+    // 입주 예정일은 하나만 둡니다. 새로 입주 예정일을 저장하면 예전 입주 예정일 일정은 지웁니다.
+    onChange((list) => sortSchedules([...list.filter((entry) => entry.id !== item.id && !(item.kind === MOVE_KIND && entry.kind === MOVE_KIND)), item]));
     focusDate(item.date);
   };
   const remove = (id) => onChange((list) => list.filter((entry) => entry.id !== id));
@@ -468,7 +513,6 @@ export function ScheduleCalendar({ schedules = [], onChange, initialEditor = nul
         <button type="button" className="schedule-icon-button" onClick={() => moveMonth(-1)} aria-label="이전 달"><FaChevronLeft aria-hidden="true" /></button>
         <h3 aria-live="polite">{cursor.year}년 {cursor.month + 1}월</h3>
         <button type="button" className="schedule-icon-button" onClick={() => moveMonth(1)} aria-label="다음 달"><FaChevronRight aria-hidden="true" /></button>
-        <button type="button" className="schedule-today" onClick={() => focusDate(today, true)}>오늘</button>
       </div>
       <div className="schedule-weekdays" aria-hidden="true">
         {weekdays.map((day, index) => <span key={day} className={index === 0 ? "sun" : index === 6 ? "sat" : ""}>{day}</span>)}
@@ -517,9 +561,10 @@ export function ScheduleCalendar({ schedules = [], onChange, initialEditor = nul
                     // 제목은 막대 조각의 첫 칸에만 쓰고, 그 조각이 이어지는 날 수(--span)만큼 넓혀 이어진 막대 위에 펼칩니다.
                     const weekEnd = shiftDays(cell.iso, 6 - cell.weekday);
                     const span = daysBetween(cell.iso, end < weekEnd ? end : weekEnd) + 1;
+                    const label = item.kind === MOVE_KIND ? `🏠 ${item.title}` : item.title;
                     return <span key={item.id} className={classes} style={{ "--tag": colorOf(item.color) }}>
                       {segStart
-                        ? (multi && span > 1 ? <span className="schedule-chip-title" style={{ "--span": span }}>{item.title}</span> : item.title)
+                        ? (multi && span > 1 ? <span className="schedule-chip-title" style={{ "--span": span }}>{label}</span> : label)
                         : "\u00a0"}
                     </span>;
                   })}
@@ -533,7 +578,7 @@ export function ScheduleCalendar({ schedules = [], onChange, initialEditor = nul
       <p className={`schedule-drag-hint${dragDays > 1 ? " active" : ""}`} aria-live="polite">
         {dragDays > 1 ? `${formatRange(dragRange[0], dragRange[1])} 선택 중` : "여러 날을 드래그하면 기간 일정을 한 번에 입력할 수 있어요."}
       </p>
-      {editor && <ScheduleEditor date={editor.date} endDate={editor.endDate} schedules={schedules} initialId={editor.id}
+      {editor && <ScheduleEditor date={editor.date} endDate={editor.endDate} schedules={schedules} initialId={editor.id} initialMove={Boolean(editor.move)}
         onSave={save} onDelete={remove} onClose={() => setEditor(null)} />}
     </div>
   );

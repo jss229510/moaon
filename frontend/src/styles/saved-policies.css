@@ -1,0 +1,280 @@
+/* 마이페이지 '관심 정책' — 버튼은 mypage-buttons.css의 규칙(큰 44/12, 중간 38/11, 작은 32/10)을 따릅니다. */
+.saved-policies {
+  --sp-line: #ebe9e5;
+  --sp-muted: #6a6762;
+  --sp-ink: #232220;
+  --sp-open: #2f7d4f;
+  --sp-upcoming: #9a6215;
+  --sp-closed: #8c8883;
+  display: grid;
+  gap: 16px;
+  color: var(--sp-ink);
+}
+
+/* 머리말 */
+.saved-policies .sp-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+}
+.saved-policies .sp-head h2 { margin: 0; font-size: 20px; letter-spacing: -0.02em; }
+.saved-policies .sp-head h2 span { margin-left: 4px; color: var(--color-accent-hover, #a88b52); }
+.saved-policies .sp-head p { margin: 6px 0 0; color: var(--sp-muted); font-size: 13px; line-height: 1.55; }
+.my-page .my-content .saved-policies button.sp-find {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--btn-soft-border, #dfddd9);
+  border-radius: 12px;
+  background: var(--btn-soft-bg, #efeeeb);
+  color: var(--color-primary-strong, #2a2826);
+  font-size: 14px;
+  font-weight: 700;
+  transition: background-color .15s ease, border-color .15s ease;
+}
+.my-page .my-content .saved-policies button.sp-find svg { font-size: 12px; transition: transform .15s ease; }
+.my-page .my-content .saved-policies button.sp-find:hover { border-color: var(--btn-soft-hover-border, #cfccc7); background: var(--btn-soft-hover-bg, #e2e0dc); }
+.my-page .my-content .saved-policies button.sp-find:hover svg { transform: translateX(2px); }
+
+/* 상태별 개수 = 필터 */
+.saved-policies .sp-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.my-page .my-content .saved-policies button.sp-stat {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  min-height: 0;
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--color-border, #e4e3e0);
+  border-radius: 14px;
+  background: #fff;
+  color: var(--sp-ink);
+  text-align: left;
+  transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease;
+}
+.my-page .my-content .saved-policies button.sp-stat:hover { border-color: #cfccc7; background: var(--color-surface-soft, #f7f6f4); }
+.my-page .my-content .saved-policies button.sp-stat.active {
+  border-color: var(--color-primary-strong, #2a2826);
+  box-shadow: inset 0 0 0 1px var(--color-primary-strong, #2a2826);
+  background: #fff;
+}
+.saved-policies .sp-stat-label { display: inline-flex; align-items: center; gap: 6px; color: var(--sp-muted); font-size: 12px; font-weight: 700; }
+.saved-policies .sp-stat-label i { width: 7px; height: 7px; border-radius: 50%; background: var(--sp-closed); }
+.saved-policies .sp-stat-open .sp-stat-label i { background: var(--sp-open); }
+.saved-policies .sp-stat-upcoming .sp-stat-label i { background: #d08a2e; }
+.saved-policies .sp-stat strong { font-size: 24px; line-height: 1; letter-spacing: -0.02em; }
+.saved-policies .sp-stat strong small { margin-left: 2px; color: var(--sp-muted); font-size: 12px; font-weight: 700; }
+
+/* 동기화 안내 + 정렬 */
+.saved-policies .sp-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+}
+.saved-policies .sp-sync { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--sp-muted); font-size: 12px; }
+.saved-policies .sp-sync.ok::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--sp-open); }
+.saved-policies .sp-sync.warn { color: #8a5a14; }
+.my-page .my-content .saved-policies .sp-sync button {
+  min-height: 28px;
+  margin-left: 4px;
+  padding: 0 10px;
+  border: 1px solid #efd7aa;
+  border-radius: 8px;
+  background: #fff7e8;
+  color: #8a5a14;
+  font-size: 12px;
+  font-weight: 700;
+}
+.saved-policies .sp-spin { animation: sp-spin 1s linear infinite; }
+@keyframes sp-spin { to { transform: rotate(360deg); } }
+.saved-policies .sp-toolbar select {
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border, #e4e3e0);
+  border-radius: 11px;
+  background: #fff;
+  color: #4a4845;
+  font-size: 13px;
+}
+.saved-policies .sp-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* 정책 카드 */
+.saved-policies .sp-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.saved-policies .sp-card {
+  padding: 20px 22px;
+  border: 1px solid var(--color-border, #e4e3e0);
+  border-radius: 16px;
+  background: #fff;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.saved-policies .sp-card:hover { border-color: #d6d3ce; box-shadow: 0 10px 24px -18px rgb(35 34 32 / .45); }
+.saved-policies .sp-card.missing { border-style: dashed; background: var(--color-surface-soft, #f7f6f4); }
+.saved-policies .sp-card.missing .sp-summary { display: block; -webkit-line-clamp: unset; }
+.saved-policies .sp-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.saved-policies .sp-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.saved-policies .sp-tags span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.saved-policies .sp-category { background: color-mix(in srgb, var(--color-accent, #c2a670) 18%, #fff); color: #7a6130; }
+.saved-policies .sp-status { background: #f1f0ee; color: var(--sp-closed); }
+.saved-policies .sp-status i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.saved-policies .sp-status.open { background: #e9f4ec; color: var(--sp-open); }
+.saved-policies .sp-status.upcoming { background: #fff4df; color: var(--sp-upcoming); }
+.saved-policies .sp-status.check { background: #f1f0ee; color: #6a6762; }
+.saved-policies .sp-example { background: #eef2f8; color: #3c5a8a; }
+.my-page .my-content .saved-policies button.sp-unsave {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  min-height: 0;
+  margin: -6px -8px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--color-accent, #c2a670);
+  font-size: 16px;
+  transition: background-color .15s ease, color .15s ease;
+}
+.my-page .my-content .saved-policies button.sp-unsave:hover { background: #fdf1ee; color: #b0473b; }
+.saved-policies .sp-card h3 { margin: 10px 0 0; font-size: 17px; line-height: 1.4; letter-spacing: -0.02em; word-break: keep-all; }
+.saved-policies .sp-summary {
+  display: -webkit-box;
+  margin: 6px 0 0;
+  overflow: hidden;
+  color: #4a4845;
+  font-size: 14px;
+  line-height: 1.6;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.saved-policies .sp-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--sp-muted);
+  font-size: 13px;
+}
+.saved-policies .sp-meta li { display: inline-flex; align-items: center; gap: 6px; }
+.saved-policies .sp-meta svg { flex: none; font-size: 12px; color: #a8a49e; }
+
+.saved-policies .sp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--sp-line);
+}
+.my-page .my-content .saved-policies :is(button.sp-more, a.sp-origin) {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  margin: 0;
+  padding: 0 14px;
+  border-radius: 11px;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color .15s ease, border-color .15s ease;
+}
+.my-page .my-content .saved-policies button.sp-more {
+  border: 1px solid var(--btn-soft-border, #dfddd9);
+  background: var(--btn-soft-bg, #efeeeb);
+  color: var(--color-primary-strong, #2a2826);
+}
+.my-page .my-content .saved-policies button.sp-more:hover { border-color: var(--btn-soft-hover-border, #cfccc7); background: var(--btn-soft-hover-bg, #e2e0dc); }
+.my-page .my-content .saved-policies button.sp-more svg { font-size: 11px; transition: transform .15s ease; }
+.my-page .my-content .saved-policies button.sp-more.open svg { transform: rotate(180deg); }
+.my-page .my-content .saved-policies a.sp-origin {
+  border: 1px solid var(--color-primary-strong, #2a2826);
+  background: var(--color-primary-strong, #2a2826);
+  color: #fff;
+}
+.my-page .my-content .saved-policies a.sp-origin:hover { border-color: #1f1e1c; background: #1f1e1c; }
+.my-page .my-content .saved-policies a.sp-origin svg { font-size: 11px; }
+.saved-policies .sp-origin-note { margin-left: auto; color: #a8a49e; font-size: 12px; }
+
+.saved-policies .sp-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 20px;
+  margin: 14px 0 0;
+  padding: 16px 18px;
+  border-radius: 12px;
+  background: var(--color-surface-soft, #f7f6f4);
+}
+.saved-policies .sp-details dt { color: var(--sp-muted); font-size: 12px; font-weight: 700; }
+.saved-policies .sp-details dd { margin: 4px 0 0; color: #3a3835; font-size: 13px; line-height: 1.6; white-space: pre-line; }
+
+.saved-policies .sp-footnote { display: flex; gap: 7px; align-items: flex-start; margin: 4px 0 0; color: #8c8883; font-size: 12px; line-height: 1.55; }
+.saved-policies .sp-footnote svg { flex: none; margin-top: 2px; }
+
+/* 되돌리기 알림 */
+.sp-toast {
+  position: fixed;
+  z-index: 40;
+  right: 24px;
+  bottom: 24px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: min(440px, calc(100vw - 32px));
+  padding: 12px 12px 12px 16px;
+  border-radius: 12px;
+  background: #232220;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 12px 28px rgb(35 34 32 / .3);
+}
+.sp-toast span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-toast button {
+  flex: none;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  background: rgb(255 255 255 / .14);
+  color: #f3e7cf;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sp-toast button:hover { background: rgb(255 255 255 / .24); }
+
+@media (max-width: 760px) {
+  .saved-policies .sp-head { flex-direction: column; align-items: stretch; }
+  .my-page .my-content .saved-policies button.sp-find { justify-content: center; }
+  .saved-policies .sp-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .saved-policies .sp-toolbar { flex-direction: column; align-items: stretch; }
+  .saved-policies .sp-toolbar select { width: 100%; }
+  .saved-policies .sp-card { padding: 16px; }
+  .saved-policies .sp-details { grid-template-columns: 1fr; }
+  .saved-policies .sp-origin-note { width: 100%; margin-left: 0; }
+  .sp-toast { right: 16px; bottom: 16px; left: 16px; max-width: none; }
+}

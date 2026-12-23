@@ -1,0 +1,60 @@
+/* 계약서 줄의 버튼: 같은 크기의 연한 버튼, 확인 필요·실패만 색으로 구분 */
+.contracts-page .contract-row-main { grid-template-columns: minmax(0, 1fr) 96px 112px 36px; }
+.contracts-page .contract-row-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 0 10px 0 14px;
+  border: 1px solid #dfddd9;
+  border-radius: 11px;
+  background: #fff;
+  color: #2a2826;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  transition: background-color .15s ease, border-color .15s ease;
+}
+.contracts-page .contract-row-action svg { font-size: 10px; opacity: .55; transition: transform .15s ease; }
+.contracts-page .contract-row-action:hover { border-color: #cfccc7; background: #efeeeb; }
+.contracts-page .contract-row-action:hover svg { transform: translateX(2px); }
+.contracts-page .contract-row-action.warn { border-color: #efd7aa; background: #fff7e8; color: #9a6215; }
+.contracts-page .contract-row-action.warn:hover { background: #fcecc9; }
+.contracts-page .contract-row-action.danger { border-color: #efcfc9; background: #fdf1ee; color: #b0473b; }
+.contracts-page .contract-row-action.danger:hover { background: #f9e1dc; }
+.contracts-page .contract-row-progress {
+  justify-content: center;
+  min-height: 36px;
+  border-radius: 11px;
+  background: #f4f3f1;
+  font-size: 12px;
+}
+.contracts-page .contract-row-more {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 14px;
+  transition: background-color .15s ease;
+}
+.contracts-page .contract-row-more:hover,
+.contracts-page .contract-row-more[aria-expanded="true"] { background: #efeeeb; }
+.contracts-page .contract-row-menu-popover { top: 38px; width: 120px; border-radius: 12px; }
+.contracts-page .contract-row-menu-popover button { padding: 9px 10px; border-radius: 8px; font-size: 13px; }
+.contracts-page .contract-row-menu-popover button:hover { background: #f4f3f1; }
+.contracts-page .contracts-add { display: inline-flex; align-items: center; gap: 7px; min-height: 42px; padding: 0 16px; border-radius: 12px; }
+@media (max-width: 760px) {
+  .contracts-page .contract-row-main { grid-template-columns: minmax(0, 1fr) 36px; }
+  .contracts-page .contract-row-progress { width: max-content; padding: 0 12px; }
+}
+
+/* 전역 index.css의 !important 회색 규칙보다 우선해서, 확인 필요·실패 색이 마이페이지 안에서도 보이게 합니다. */
+.contracts-page .contract-row-main .contract-row-action { border-color: #dfddd9 !important; background: #fff !important; color: #2a2826 !important; }
+.contracts-page .contract-row-main .contract-row-action:hover { border-color: #cfccc7 !important; background: #efeeeb !important; }
+.contracts-page .contract-row-main .contract-row-action.warn { border-color: #efd7aa !important; background: #fff7e8 !important; color: #9a6215 !important; }
+.contracts-page .contract-row-main .contract-row-action.warn:hover { background: #fcecc9 !important; }
+.contracts-page .contract-row-main .contract-row-action.danger { border-color: #efcfc9 !important; background: #fdf1ee !important; color: #b0473b !important; }
+.contracts-page .contract-row-main .contract-row-action.danger:hover { background: #f9e1dc !important; }

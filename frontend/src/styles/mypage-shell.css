@@ -244,16 +244,16 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 30px !important;
+  min-height: 32px !important;
   padding: 0 12px !important;
-  border-radius: 7px;
+  border-radius: 10px;
   text-decoration: none !important;
 }
 
 /* 주 버튼·입력칸 모양 통일 */
 .my-page :is(.dashboard-compare-bar button, .favorite-compare, .checklist-add, .account-save, .my-primary) {
-  min-height: 40px;
-  border-radius: 9px !important;
+  min-height: 44px;
+  border-radius: 12px !important;
 }
 .my-page :is(.favorite-toolbar, .compare-history-toolbar) :is(input, select) {
   height: 40px;
@@ -288,7 +288,7 @@
     .favorite-empty button,
     .compare-empty button,
     .contracts-error button,
-    .maru-management button:not(.schedule-entry, .maru-schedule-add),
+    .maru-management button:not(.schedule-entry, .maru-schedule-add, .maru-cta, .maru-shortcut),
     .journey-embedded .journey-actions button:not(.journey-primary),
     .journey-embedded .journey-actions a,
     .journey-embedded .journey-tasks button:not(.journey-primary):not(.move-checklist button):not(.schedule-calendar button),
@@ -303,7 +303,7 @@
     .compare-modal button:not(.danger):not([type="submit"]),
     .checklist-memo-form button[type="button"],
     .account-modal-actions button:not(.danger)
-  ) {
+  ):not(.my-btn-own) {
   border: 1px solid var(--btn-soft-border) !important;
   background: var(--btn-soft-bg) !important;
   color: var(--color-primary-strong) !important;
@@ -323,7 +323,7 @@
     .favorite-empty button,
     .compare-empty button,
     .contracts-error button,
-    .maru-management button:not(.schedule-entry, .maru-schedule-add),
+    .maru-management button:not(.schedule-entry, .maru-schedule-add, .maru-cta, .maru-shortcut),
     .journey-embedded .journey-actions button:not(.journey-primary),
     .journey-embedded .journey-actions a,
     .journey-embedded .journey-tasks button:not(.journey-primary):not(.move-checklist button):not(.schedule-calendar button),
@@ -338,7 +338,7 @@
     .compare-modal button:not(.danger):not([type="submit"]),
     .checklist-memo-form button[type="button"],
     .account-modal-actions button:not(.danger)
-  ):not(:disabled):hover {
+  ):not(.my-btn-own):not(:disabled):hover {
   border-color: var(--btn-soft-hover-border) !important;
   background: var(--btn-soft-hover-bg) !important;
 }
@@ -356,14 +356,14 @@
     .favorite-empty button,
     .compare-empty button,
     .contracts-error button,
-    .maru-management button:not(.schedule-entry, .maru-schedule-add),
+    .maru-management button:not(.schedule-entry, .maru-schedule-add, .maru-cta, .maru-shortcut),
     .journey-embedded .journey-actions :is(button, a),
     .journey-embedded :is(.journey-tasks, .journey-stage-content, .journey-card) button:not(.move-checklist button):not(.schedule-calendar button),
     .checklist-meta :is(a, button),
     .notification-preview-btn,
     .notification-sticky button,
     .pl-empty button
-  ):not(.dashboard-overview-primary):not(.journey-primary):not(.save):not(.primary):not(:disabled):active {
+  ):not(.dashboard-overview-primary):not(.journey-primary):not(.save):not(.primary):not(.my-btn-own):not(:disabled):active {
   background: var(--btn-soft-press-bg) !important;
 }
 .my-page .my-content :is(.favorite-empty, .compare-empty, .contracts-error) button {
@@ -482,7 +482,7 @@
 .my-page .my-content .dashboard-shortcuts button:hover { background: var(--color-surface-soft) !important; }
 
 /* 개인비서 마루 홈의 주요 이동 버튼: 더 둥글고 조금 더 크게 */
-.my-page .my-content .maru-management-columns button:not(.schedule-entry, .maru-schedule-add),
+.my-page .my-content .maru-management-columns button:not(.schedule-entry, .maru-schedule-add, .maru-cta, .maru-shortcut, .my-btn-own),
 .my-page .my-content .maru-management > nav.journey-actions button {
   min-height: 52px;
   margin: 6px 10px 6px 0;
@@ -499,8 +499,115 @@
 
 /* 마루 홈 왼쪽 칼럼: 이사여정 버튼 아래로 바로가기와 준비 항목을 붙여 빈 공간을 없앱니다. */
 .my-page .my-content .maru-main-column { display: grid; align-content: start; }
-.my-page .my-content .maru-main-column > .maru-shortcuts { margin: 6px 0 0; }
 .my-page .my-content .maru-main-column > .maru-pending { margin-top: 26px; }
+
+/* 현재 이사여정: 주 버튼(차콜)과 보조 버튼(연회색)을 한 줄에 */
+.my-page .my-content .maru-journey p { margin: 0; }
+.my-page .my-content .maru-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+.my-page .my-content .maru-management .maru-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 50px;
+  margin: 0;
+  padding: 0 22px;
+  border: 1px solid var(--btn-soft-border);
+  border-radius: 14px;
+  background: var(--btn-soft-bg);
+  color: var(--color-primary-strong);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+.my-page .my-content .maru-management .maru-cta svg { flex: none; font-size: 14px; }
+.my-page .my-content .maru-management .maru-cta:hover {
+  border-color: var(--btn-soft-hover-border);
+  background: var(--btn-soft-hover-bg);
+}
+.my-page .my-content .maru-management .maru-cta:active { background: var(--btn-soft-press-bg); }
+.my-page .my-content .maru-management .maru-cta.primary {
+  border-color: var(--color-primary-strong);
+  background: var(--color-primary-strong);
+  color: #fff;
+  box-shadow: 0 6px 16px -8px rgb(var(--color-primary-rgb) / 0.6);
+}
+.my-page .my-content .maru-management .maru-cta.primary svg { transition: transform 0.15s ease; }
+.my-page .my-content .maru-management .maru-cta.primary:hover {
+  border-color: var(--btn-strong-hover-bg);
+  background: var(--btn-strong-hover-bg);
+}
+.my-page .my-content .maru-management .maru-cta.primary:hover svg { transform: translateX(3px); }
+.my-page .my-content .maru-management .maru-cta.primary:active { background: #111; }
+
+/* 바로가기: 같은 너비의 타일 3칸 (아이콘 + 이름 + ›) */
+.my-page .my-content .maru-main-column > .maru-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 22px 0 0;
+  padding-top: 22px;
+  border-top: 1px solid #f0efec;
+}
+.my-page .my-content .maru-management .maru-shortcut {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 0;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: #fff;
+  color: var(--color-primary-strong);
+  text-align: left;
+  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+.my-page .my-content .maru-management .maru-shortcut:hover {
+  border-color: var(--btn-soft-hover-border);
+  background: var(--color-surface-soft);
+  box-shadow: 0 8px 18px -12px rgb(var(--color-primary-rgb) / 0.35);
+  transform: translateY(-1px);
+}
+.my-page .my-content .maru-management .maru-shortcut:active { transform: none; background: var(--btn-soft-hover-bg); }
+.my-page .my-content .maru-shortcut-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--color-accent) 20%, #fff);
+  color: var(--color-accent-hover);
+  font-size: 15px;
+}
+.my-page .my-content .maru-shortcut-label { font-size: 15px; font-weight: 700; line-height: 1.35; word-break: keep-all; }
+.my-page .my-content .maru-shortcut-arrow {
+  position: absolute;
+  top: 18px;
+  right: 16px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  transition: transform 0.15s ease, color 0.15s ease;
+}
+.my-page .my-content .maru-shortcut:hover .maru-shortcut-arrow { color: var(--color-primary-strong); transform: translateX(2px); }
+
+@media (max-width: 760px) {
+  .my-page .my-content .maru-cta-row { display: grid; grid-template-columns: 1fr; }
+  .my-page .my-content .maru-management .maru-cta { width: 100%; }
+  .my-page .my-content .maru-main-column > .maru-shortcuts { gap: 8px; }
+  .my-page .my-content .maru-management .maru-shortcut { gap: 10px; padding: 14px 12px; border-radius: 14px; }
+  .my-page .my-content .maru-shortcut-icon { width: 32px; height: 32px; font-size: 14px; }
+  .my-page .my-content .maru-shortcut-label { font-size: 14px; }
+  .my-page .my-content .maru-shortcut-arrow { top: 16px; right: 12px; }
+}
 .my-page .my-content .maru-main-column > .maru-pending p { margin: 0; }
 
 /* 마루 홈 "📅 캘린더" 버튼: 다른 마루 버튼보다 낮게 */
@@ -682,15 +789,20 @@
 .my-page .account-settings .account-settings-card + .account-settings-card { margin-top: 16px; }
 .my-page .account-settings .account-settings-card { padding: 28px 30px; }
 
-/* 이사 준비 · 입주 후 관리 (마루 탭 안에 넣은 이사여정 화면)
-   흰 카드 안에 카드가 겹치지 않게 바깥 테두리를 빼고, 항목 사이에 일정한 간격을 둡니다. */
-.my-page .maru-hub-body .journey-embedded .journey-stage[data-stage="4"],
-.my-page .maru-hub-body .journey-embedded .journey-stage[data-stage="5"] {
+/* 이사 준비 · 입주 후 관리 ('이사 관리' 메뉴의 이사여정 화면)
+   마루 탭에서 옮겨 오면서, 탭 카드와 같은 흰 카드 한 장으로 감싸고 항목 사이에 일정한 간격을 둡니다. */
+.my-page .journey-embedded .journey-stage[data-stage="4"],
+.my-page .journey-embedded .journey-stage[data-stage="5"] {
   gap: 20px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
+  padding: 30px 32px 34px;
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
+  background: var(--color-surface);
+  box-shadow: var(--shell-card-shadow);
+}
+.my-page .journey-embedded :is(.journey-stage[data-stage="4"], .journey-stage[data-stage="5"]) :is(.checklist-list, .checklist-aside-card) { box-shadow: none; }
+@media (max-width: 760px) {
+  .my-page .journey-embedded :is(.journey-stage[data-stage="4"], .journey-stage[data-stage="5"]) { padding: 20px 16px 24px; }
 }
 .my-page .journey-embedded .journey-stage[data-stage] > .page-header { padding: 0; }
 .my-page .journey-embedded .journey-stage[data-stage] > .page-header h1 { font-size: clamp(22px, 2vw, 26px); }
@@ -737,7 +849,7 @@
    이사 체크리스트 탭과 같은 모양으로 되돌립니다. */
 .my-page .journey-embedded .move-checklist button { min-height: 0; font-weight: 900; }
 .my-page .journey-embedded .move-checklist .checklist-add { min-height: 40px; padding: 9px 14px; }
-.my-page .journey-embedded .move-checklist .checklist-tabs button { padding: 9px 13px; border-radius: 999px; font-size: 12px; }
+.my-page .journey-embedded .move-checklist .checklist-tabs button { padding: 0 14px; border-radius: 999px; font-size: 13px; }
 .my-page .journey-embedded .move-checklist .checklist-meta :is(a, button) { padding: 4px 8px; border-radius: 6px; font-size: 10px; }
 .my-page .journey-embedded .move-checklist .checklist-memo {
   padding: 0;
@@ -826,11 +938,63 @@
 .my-page .dashboard-table .dashboard-combo-row td[rowspan] { vertical-align: top; padding-top: 16px !important; }
 .my-page .dashboard-table .dashboard-combo-type { color: var(--color-text-muted); font-size: 12px !important; font-weight: 600; white-space: nowrap; }
 
-/* 이사 일정·현황: 캘린더는 오른쪽 한 열 전체, 나머지 카드는 왼쪽에 쌓아 각자 내용 높이만 씁니다. */
+/* 이사 일정·현황: 캘린더는 오른쪽 한 열 전체, 왼쪽 두 카드는 캘린더와 같은 높이를 7:3으로 나눠 씁니다. */
 @media (min-width: 511px) {
-  .my-page .journey-embedded .journey-cards { grid-template-rows: auto auto 1fr; align-items: start; }
-  .my-page .journey-embedded .journey-cards > .journey-schedule-card { grid-column: 2; grid-row: 1 / span 3; align-self: stretch; }
+  .my-page .journey-embedded .journey-cards { grid-template-rows: 7fr 3fr; align-items: stretch; }
+  .my-page .journey-embedded .journey-cards > .journey-schedule-card { grid-column: 2; grid-row: 1 / span 2; }
   .my-page .journey-embedded .journey-cards > .journey-card:not(.journey-schedule-card) { grid-column: 1; }
+}
+
+/* 내가 고른 동네·집: 제목 → 사진(남는 높이를 모두 사용) → 동네·집·가격 */
+.my-page .journey-embedded .journey-home-card { display: flex; flex-direction: column; gap: 14px; }
+.my-page .journey-embedded .journey-home-card > .journey-card-head { margin: 0; }
+.my-page .journey-embedded .journey-home-photo {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 180px;
+  overflow: hidden;
+  border-radius: 14px;
+  background:
+    radial-gradient(circle at 20% 15%, rgb(255 255 255 / .7), transparent 55%),
+    linear-gradient(135deg, #f3eee4 0%, #ebe4d6 100%);
+}
+.my-page .journey-embedded .journey-home-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.my-page .journey-embedded .journey-home-photo-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 16px;
+  border: 1px dashed #d8cfbd;
+  border-radius: inherit;
+  text-align: center;
+}
+.my-page .journey-embedded .journey-home-photo-empty span {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 4px;
+  border-radius: 14px;
+  background: rgb(255 255 255 / .75);
+  color: #a88b52;
+  font-size: 22px;
+}
+.my-page .journey-embedded .journey-home-photo-empty strong { color: #4a4237; font-size: 14px; }
+.my-page .journey-embedded .journey-home-photo-empty small { color: #8c8170; font-size: 12px; line-height: 1.5; }
+.my-page .journey-embedded .journey-home-info { display: grid; gap: 5px; }
+.my-page .journey-embedded .journey-home-region { display: inline-flex; align-items: center; gap: 6px; color: var(--color-text-muted, #6a6762); font-size: 13px; }
+.my-page .journey-embedded .journey-home-region svg { flex: none; color: #a8a49e; }
+.my-page .journey-embedded .journey-home-title { color: var(--color-primary-strong, #2a2826); font-size: 18px; line-height: 1.35; letter-spacing: -0.02em; word-break: keep-all; }
+.my-page .journey-embedded .journey-home-price { color: #4a4845; font-size: 13px; font-weight: 600; }
+/* 지역 주거지원(아래 3): 안내 문구 아래로 버튼을 카드 바닥에 붙입니다. */
+.my-page .journey-embedded .journey-cards > .journey-card:not(.journey-schedule-card, .journey-home-card) { display: flex; flex-direction: column; align-items: flex-start; }
+.my-page .journey-embedded .journey-cards > .journey-card:not(.journey-schedule-card, .journey-home-card) > .journey-link-btn { margin-top: auto; }
+@media (max-width: 510px) {
+  .my-page .journey-embedded .journey-home-photo { flex: none; aspect-ratio: 16 / 10; min-height: 0; }
 }
 
 /* 마이페이지 이사 준비·입주 후 관리 하단의 "이전 화면" 버튼은 차콜로 둡니다.
@@ -929,3 +1093,270 @@
   }
   .my-page .my-content .dashboard-region-card .dashboard-region-card-detail:hover { border-color: var(--btn-soft-hover-border, #cfccc7); background: var(--btn-soft-hover-bg, #e2e0dc); }
 }
+
+/* 이사 준비·입주 후 관리(마이페이지): 입주 예정일 카드는 그리드 대신 한 줄 배치, 버튼 모양 맞춤 */
+.my-page .journey-embedded .journey-stage-content > .journey-tasks.journey-date-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px;
+  border-radius: 16px;
+}
+.my-page .journey-embedded .journey-stage-content > .journey-tasks.journey-date-card > button { margin: 0; }
+.my-page .journey-embedded .journey-stage-content > .journey-tasks.journey-date-card .journey-date-body p { color: var(--color-text-muted); }
+.my-page .journey-embedded .journey-stage-content > .journey-tasks.journey-date-card .journey-date-body p.set { color: var(--color-primary-strong); }
+.my-page .my-content .journey-embedded .journey-workspace-footer button.journey-back {
+  min-height: 46px;
+  padding: 0 20px 0 16px;
+  border-radius: 13px;
+}
+.my-page .my-content .journey-embedded button.journey-empty-guide-cta { border-radius: 13px; }
+@media (max-width: 560px) {
+  .my-page .journey-embedded .journey-stage-content > .journey-tasks.journey-date-card { flex-wrap: wrap; }
+  .my-page .journey-embedded .journey-stage-content > .journey-tasks.journey-date-card > button { width: 100%; justify-content: center; }
+}
+
+/* 이사 체크리스트(이사 준비 + 입주 후 관리 통합) */
+.my-page .journey-embedded .move-checklist .checklist-tabs { flex-wrap: wrap; }
+.my-page .journey-embedded .move-checklist .checklist-tabs button { display: inline-flex; align-items: center; gap: 7px; }
+.my-page .checklist-tab-count {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.06);
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.my-page .checklist-tabs button.active .checklist-tab-count { background: rgb(255 255 255 / 0.2); }
+/* 고른 집 기준 할 일: 왼쪽에 골드 띠를 둬서 직접 관리하는 항목과 구분 */
+.my-page .checklist-item.from-journey { box-shadow: inset 3px 0 0 var(--color-accent); }
+.my-page .checklist-item.from-journey p { color: var(--color-accent-hover, #a88b52); font-weight: 700; }
+.my-page .move-checklist-main > .journey-empty-guide { margin: 0 0 12px; }
+.my-page .move-checklist-main > .journey-quote-link { margin-top: 12px; }
+.my-page .journey-embedded .move-checklist button.journey-empty-guide-cta { min-height: 46px; padding: 0 20px; font-weight: 700; }
+.my-page .journey-embedded .move-checklist .checklist-empty { padding: 26px 20px; font-size: 14px; line-height: 1.6; word-break: keep-all; }
+
+/* 내 이사 조건: 행마다 작은 '수정' 버튼, 추천 매물 보기는 주 버튼, 상세 조건은 화살표 링크 */
+.my-page .my-conditions-panel .condition-edit-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+.my-page .my-conditions-panel .condition-edit-btn svg { font-size: 10px; }
+.my-page .my-conditions-panel .condition-edit-btn:hover { border-color: var(--btn-soft-border); background: var(--btn-soft-bg); color: var(--color-primary-strong); }
+.my-page .my-conditions-panel .condition-edit-btn:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.my-page .my-conditions-panel dl div:has(> dd > span.text-danger-600) .condition-edit-btn { border-color: var(--btn-soft-border); background: var(--btn-soft-bg); color: var(--color-primary-strong); }
+.my-page .my-condition-recommend .condition-recommend-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--color-primary);
+  border-radius: 13px;
+  background: var(--color-primary);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  transition: background-color .15s ease;
+}
+.my-page .my-condition-recommend .condition-recommend-btn svg { font-size: 12px; transition: transform .15s ease; }
+.my-page .my-condition-recommend .condition-recommend-btn:hover { background: var(--btn-strong-hover-bg); }
+.my-page .my-condition-recommend .condition-recommend-btn:hover svg { transform: translateX(3px); }
+.my-page .my-conditions-panel .condition-more-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 50px;
+  margin-top: 12px;
+  padding: 0 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 13px;
+  background: #fff;
+  color: var(--color-primary-strong);
+  font-size: 14px;
+  font-weight: 700;
+  text-align: left;
+  transition: background-color .15s ease, border-color .15s ease;
+}
+.my-page .my-conditions-panel .condition-more-link svg:first-child { color: var(--color-accent-hover, #a88b52); }
+.my-page .my-conditions-panel .condition-more-link svg:last-child { margin-left: auto; font-size: 11px; color: var(--color-text-muted); transition: transform .15s ease; }
+.my-page .my-conditions-panel .condition-more-link:hover { border-color: var(--btn-soft-hover-border); background: var(--color-surface-soft); }
+.my-page .my-conditions-panel .condition-more-link:hover svg:last-child { transform: translateX(2px); }
+
+/* 이사 체크리스트: + 항목 추가, 아이콘 메모·삭제 버튼, 바로가기 칩 */
+.my-page .move-checklist .checklist-add { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 15px; border-radius: 12px; }
+.my-page .move-checklist .checklist-add svg { font-size: 11px; }
+.my-page .journey-embedded .move-checklist button.checklist-memo,
+.my-page .move-checklist button.checklist-memo {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  min-height: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  transition: background-color .15s ease, color .15s ease;
+}
+.my-page .move-checklist button.checklist-memo:hover { background: var(--btn-soft-bg); color: var(--color-primary-strong); }
+.my-page .move-checklist button.checklist-memo.delete:hover { background: #fdf1ee; color: #b0473b; }
+.my-page .move-checklist .checklist-meta .checklist-link-chip,
+.my-page .journey-embedded .move-checklist .checklist-meta button.checklist-link-chip,
+.my-page .journey-embedded .move-checklist .checklist-meta a.checklist-link-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--btn-soft-border);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--color-primary-strong);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color .15s ease, border-color .15s ease;
+}
+.my-page .move-checklist .checklist-link-chip svg { font-size: 10px; color: var(--color-text-muted); }
+.my-page .move-checklist .checklist-link-chip svg:first-child { color: var(--color-accent-hover, #a88b52); }
+.my-page .move-checklist .checklist-link-chip:hover { border-color: var(--btn-soft-hover-border); background: var(--btn-soft-bg); }
+.my-page .move-checklist .checklist-meta span.checklist-region { display: inline-flex; align-items: center; min-height: 28px; padding: 0 10px; border: 0; border-radius: 999px; color: var(--color-text-muted) !important; font-size: 12px; font-weight: 600; }
+
+/* 마루 홈 '오늘 확인할 준비 항목': 개수 배지 + 진행 막대 + 단계 태그가 붙은 할 일 카드 */
+.my-page .my-content .maru-pending-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.my-page .my-content .maru-pending-head h3 { margin: 0; }
+.my-page .my-content .maru-pending-count {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #fff3e2;
+  color: #a3621a;
+  font-size: 12px;
+  font-weight: 800;
+}
+.my-page .my-content .maru-pending-count.done { background: #edf3ea; color: #4f7346; }
+.my-page .my-content .maru-pending-progress { height: 6px; margin-top: 14px; overflow: hidden; border-radius: 999px; background: #ecebe8; }
+.my-page .my-content .maru-pending-progress i { display: block; height: 100%; border-radius: inherit; background: var(--color-primary); transition: width .25s ease; }
+.my-page .my-content .maru-main-column > .maru-pending p.maru-pending-meta { margin: 8px 0 0; color: var(--color-text-muted); font-size: 13px; line-height: 1.5; }
+.my-page .my-content .maru-pending-list { display: grid; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
+.my-page .my-content .maru-pending-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px 6px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: #fff;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.my-page .my-content .maru-pending-list li:hover { border-color: var(--btn-soft-hover-border); box-shadow: 0 6px 14px -10px rgb(var(--color-primary-rgb) / 0.35); }
+.my-page .my-content .maru-management button.maru-pending-check {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 2px solid #c9c6c1;
+  border-radius: 50%;
+  background: #fff;
+  color: transparent;
+  font-size: 11px;
+  transition: border-color .15s ease, background-color .15s ease, color .15s ease;
+}
+.my-page .my-content .maru-management button.maru-pending-check:hover { border-color: var(--color-primary); background: var(--color-primary); color: #fff; }
+.my-page .my-content .maru-management button.maru-pending-item {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 40px;
+  margin: 0;
+  padding: 0 8px 0 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-primary-strong);
+  font-size: 14px;
+  font-weight: 700;
+  text-align: left;
+}
+.my-page .my-content .maru-pending-tag {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-accent) 18%, #fff);
+  color: var(--color-accent-hover, #a88b52);
+  font-size: 11px;
+  font-weight: 800;
+}
+.my-page .my-content .maru-pending-text {
+  display: -webkit-box;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  line-height: 1.4;
+  word-break: keep-all;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+/* 긴 할 일 문구가 칼럼 폭을 밀어내지 않게 칼럼 최소 폭을 0으로 둡니다. */
+.my-page .my-content .maru-management-columns > * { min-width: 0; }
+.my-page .my-content .maru-main-column { grid-template-columns: minmax(0, 1fr); }
+.my-page .my-content .maru-pending-item svg { flex: none; color: var(--color-text-muted); font-size: 11px; transition: transform .15s ease; }
+.my-page .my-content .maru-pending-item:hover svg { transform: translateX(2px); color: var(--color-primary-strong); }
+.my-page .my-content .maru-management button.maru-pending-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  margin: 10px 0 0;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+.my-page .my-content .maru-management button.maru-pending-more svg { font-size: 10px; transition: transform .15s ease; }
+.my-page .my-content .maru-management button.maru-pending-more:hover { color: var(--color-primary-strong); }
+.my-page .my-content .maru-management button.maru-pending-more:hover svg { transform: translateX(2px); }
+.my-page .my-content .maru-pending-empty {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 14px 16px;
+  border: 1px dashed #d9d6d1;
+  border-radius: 14px;
+  background: var(--color-surface-soft);
+}
+.my-page .my-content .maru-pending-empty span {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--color-accent) 20%, #fff);
+  color: var(--color-accent-hover, #a88b52);
+}
+.my-page .my-content .maru-pending-empty.done span { background: #edf3ea; color: #4f7346; }
+.my-page .my-content .maru-main-column > .maru-pending .maru-pending-empty p { margin: 0; color: var(--color-text-muted); font-size: 13px; line-height: 1.55; word-break: keep-all; }

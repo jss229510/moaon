@@ -10,6 +10,7 @@ const LOCAL_KEYS = [
   "housingMarketRegionPrefs",
   "housingMoveChecklist",
   "housingSavedPolicies",
+  "housingSavedPolicySnapshots",
   "housingRecentRegions",
   "housingFavoriteRegions",
   "housingRegionCompareHistory",

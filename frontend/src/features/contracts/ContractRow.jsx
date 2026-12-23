@@ -1,6 +1,8 @@
 // 계약서 행 컴포넌트를 표시합니다.
 import React, { useState } from "react";
 import {
+  FaChevronRight,
+  FaEllipsisH,
   FaCheckCircle,
   FaExclamationTriangle,
   FaFileAlt,
@@ -10,11 +12,12 @@ import {
 } from "react-icons/fa";
 
 const statusOptions = {
-  "분석 전": { icon: FaRegClock, className: "is-pending", action: "분석하기", actionType: "primary" },
+  // 줄마다 같은 크기의 연한 버튼을 두고, 확인이 필요하거나 실패한 경우만 색으로 구분합니다.
+  "분석 전": { icon: FaRegClock, className: "is-pending", action: "분석하기", actionType: "neutral" },
   "분석 중": { icon: FaHourglassHalf, className: "is-analyzing", action: "분석 중", actionType: "progress" },
-  "확인 필요": { icon: FaExclamationTriangle, className: "is-warning", action: "확인하기", actionType: "primary" },
-  "점검 완료": { icon: FaCheckCircle, className: "is-complete", action: "결과 보기", actionType: "secondary" },
-  실패: { icon: FaTimesCircle, className: "is-failed", action: "다시 시도", actionType: "primary" },
+  "확인 필요": { icon: FaExclamationTriangle, className: "is-warning", action: "확인하기", actionType: "warn" },
+  "점검 완료": { icon: FaCheckCircle, className: "is-complete", action: "결과 보기", actionType: "neutral" },
+  실패: { icon: FaTimesCircle, className: "is-failed", action: "다시 시도", actionType: "danger" },
 };
 
 function ContractRow({ contract, onAction, onRequestRename, onRequestDelete, onRequestOpenFile }) {
@@ -44,13 +47,13 @@ function ContractRow({ contract, onAction, onRequestRename, onRequestDelete, onR
         <span className={`contract-row-status ${status.className}`}><StatusIcon aria-hidden="true" />{contract.status}</span>
 
         {isAnalyzing ? (
-          <span className="contract-row-progress" aria-label="분석 진행 중"><i />분석 중</span>
+          <span className="contract-row-progress" aria-label="분석 진행 중"><i />처리 중</span>
         ) : (
-          <button type="button" className={`contract-row-action ${status.actionType}`} onClick={() => onAction?.(contract)}>{status.action}</button>
+          <button type="button" className={`contract-row-action ${status.actionType}`} onClick={() => onAction?.(contract)}>{status.action}<FaChevronRight aria-hidden="true" /></button>
         )}
 
         <div className="contract-row-menu">
-          <button type="button" className="contract-row-more" onClick={() => setMenuOpen((value) => !value)} aria-label={`${contract.fileName} 더보기`} aria-expanded={menuOpen}>⋯</button>
+          <button type="button" className="contract-row-more" onClick={() => setMenuOpen((value) => !value)} aria-label={`${contract.fileName} 더보기`} aria-expanded={menuOpen}><FaEllipsisH aria-hidden="true" /></button>
           {menuOpen && (
             <div className="contract-row-menu-popover" role="menu">
               {contract.fileId && <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onRequestOpenFile?.(contract); }}>원본 보기</button>}
