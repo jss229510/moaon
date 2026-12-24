@@ -340,7 +340,7 @@
         "plcyNm": "청년월세 지원",
         "original_file": "housing.json",
         "duplicate_file": "monthly_rent.json",
-        "same_content": false
+        "same_content": true
     },
     {
         "plcyNo": "20261030005400214638",
@@ -1698,7 +1698,7 @@
         "plcyNm": "청년 부동산 중개보수 및 이사비 지원사업",
         "original_file": "housing.json",
         "duplicate_file": "youth.json",
-        "same_content": true
+        "same_content": false
     },
     {
         "plcyNo": "20260521005400213209",
