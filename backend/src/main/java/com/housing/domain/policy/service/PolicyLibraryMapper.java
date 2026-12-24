@@ -11,6 +11,13 @@ import java.util.List;
 import java.util.regex.Pattern;
 import tools.jackson.databind.JsonNode;
 
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Set;
+
+import com.housing.domain.policy.dto.PolicyLibraryResponse.ApplicantSummary;
+
 /**
  * Keeps provider-specific field names out of the UI. Missing dates never imply
  * an open application.
@@ -70,7 +77,7 @@ public final class PolicyLibraryMapper {
         return new Item("youth-" + text(node, "plcyNo"), title, organization, "youth", category(title + " " + middle),
                 region, text(node, "plcyExplnCn"), eligibility, text(node, "plcySprtCn"),
                 text(node, "plcyAplyMthdCn"), text(node, "sbmsnDcmntCn"), period, status,
-                text(node, "frstRegDt"), text(node, "lastMdfcnDt"), url);
+                text(node, "frstRegDt"), text(node, "lastMdfcnDt"), url, "");
     }
 
     public static Item lh(JsonNode node) {
@@ -129,7 +136,7 @@ public final class PolicyLibraryMapper {
         }
 
         // 첨부파일 목록 및 대표 URL 결정
-        List<String> documents = new ArrayList<>();
+        List<String> attachments = new ArrayList<>();
 
         String url = safeUrl(text(node, "DTL_URL"));
 
@@ -139,13 +146,19 @@ public final class PolicyLibraryMapper {
             String fileUrl = safeUrl(text(row, "AHFL_URL"));
 
             if (!filename.isBlank()) {
-                documents.add(filename);
+                attachments.add(filename);
             }
 
             if (fileType.equals("공고문(PDF)") && !fileUrl.isBlank()) {
                 url = fileUrl;
             }
         }
+
+        JsonNode extraction = node.path("extracted_requirements");
+        String extractedEligibility = formatLhRequirements(
+                extraction, "eligibility", "category");
+        String extractedDocuments = formatLhRequirements(
+                extraction, "documents", "name");
 
         return new Item(
                 "lh-" + text(node, "PAN_ID")
@@ -157,15 +170,100 @@ public final class PolicyLibraryMapper {
                 "공공임대",
                 text(node, "CNP_CD_NM"),
                 text(node, "AIS_TP_CD_NM", "UPP_AIS_TP_NM"),
-                "입주 자격은 모집공고 원문에서 확인해 주세요.",
+                extractedEligibility.isBlank()
+                        ? "입주 자격은 모집공고 원문에서 확인해 주세요."
+                        : extractedEligibility,
+
                 String.join("\n\n", complexes),
                 String.join("\n\n", instructions),
-                String.join("\n", documents),
+                extractedDocuments,
                 String.join("\n\n", schedules),
                 status,
                 text(node, "PAN_NT_ST_DT"),
                 text(node, "PAN_NT_ST_DT"),
-                url.isBlank() ? "https://apply.lh.or.kr/" : url);
+                url.isBlank() ? "https://apply.lh.or.kr/" : url,
+                String.join("\n", attachments),
+                readApplicantSummaries(extraction));
+    }
+
+    private static List<ApplicantSummary> readApplicantSummaries(JsonNode extraction) {
+        JsonNode summaries = extraction.path("applicant_summaries");
+        if (!summaries.isArray()) {
+            return List.of();
+        }
+
+        List<ApplicantSummary> result = new ArrayList<>();
+        for (JsonNode summary : summaries) {
+            String group = text(summary, "applicant_group");
+            String eligibility = text(summary, "eligibility_summary");
+            String documents = text(summary, "documents_summary");
+
+            if (!group.isBlank() && !eligibility.isBlank() && !documents.isBlank()) {
+                result.add(new ApplicantSummary(group, eligibility, documents));
+            }
+        }
+        return result;
+    }
+
+    private static String formatLhRequirements(
+            JsonNode extraction, String arrayField, String labelField) {
+        JsonNode items = extraction.path(arrayField);
+        if (!items.isArray()) {
+            return "";
+        }
+
+        Map<String, Map<String, Set<String>>> groups = new LinkedHashMap<>();
+        for (JsonNode item : items) {
+            String label = text(item, labelField);
+            if (label.isBlank()) {
+                continue;
+            }
+
+            String group = text(item, "applicant_group");
+            if (group.isBlank()) {
+                group = "대상 미기재";
+            } else if ("청년 계층".equals(group)) {
+                group = "청년계층";
+            }
+
+            String condition = text(item, "condition");
+            Set<String> pages = new LinkedHashSet<>();
+            for (JsonNode evidence : item.path("evidence")) {
+                String page = text(evidence, "page");
+                if (!page.isBlank()) {
+                    pages.add(page);
+                }
+            }
+
+            String reference = pages.isEmpty() ? ""
+                    : " [공고문 " + String.join(", ", pages) + "쪽]";
+
+            groups.computeIfAbsent(group, key -> new LinkedHashMap<>())
+                    .computeIfAbsent(label, key -> new LinkedHashSet<>())
+                    .add((condition + reference).strip());
+        }
+
+        List<String> sections = new ArrayList<>();
+        groups.forEach((group, labels) -> {
+            List<String> lines = new ArrayList<>();
+            lines.add("[" + group + "]");
+            labels.forEach((label, conditions) -> {
+                lines.add("- " + label);
+                for (String condition : conditions) {
+                    if (!condition.isBlank()) {
+                        lines.add("  · " + condition);
+                    }
+                }
+            });
+            sections.add(String.join("\n", lines));
+        });
+
+        String result = String.join("\n\n", sections);
+        if (!result.isBlank() && "NEEDS_REVIEW".equals(text(extraction, "status"))) {
+            return "자동 추출 결과 · 검토 필요. 정확한 내용은 공고 원문을 확인해 주세요.\n\n"
+                    + result;
+        }
+        return result;
     }
 
     public static String category(String value) {

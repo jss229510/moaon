@@ -5,10 +5,36 @@ import java.time.Instant;
 import java.util.List;
 
 public record PolicyLibraryResponse(List<Item> items, List<Source> sources) {
-    public record Item(String id, String title, String organization, String source, String category,
-                       String region, String description, String eligibility, String benefit,
-                       String applicationMethod, String documents, String period, String status,
-                       String publishedAt, String updatedAt, String originalUrl) {}
+    public record Item(
+            String id, String title, String organization, String source, String category,
+            String region, String description, String eligibility, String benefit,
+            String applicationMethod, String documents, String period, String status,
+            String publishedAt, String updatedAt, String originalUrl, String attachments,
+            List<ApplicantSummary> applicantSummaries) {
+        public Item {
+            applicantSummaries = applicantSummaries == null
+                    ? List.of()
+                    : List.copyOf(applicantSummaries);
+        }
+
+        public Item(
+                String id, String title, String organization, String source, String category,
+                String region, String description, String eligibility, String benefit,
+                String applicationMethod, String documents, String period, String status,
+                String publishedAt, String updatedAt, String originalUrl, String attachments) {
+            this(id, title, organization, source, category, region, description,
+                    eligibility, benefit, applicationMethod, documents, period, status,
+                    publishedAt, updatedAt, originalUrl, attachments, List.of());
+        }
+    }
+
+    public record ApplicantSummary(
+            String applicantGroup,
+            String eligibilitySummary,
+            String documentsSummary) {
+    }
+
     public record Source(String id, String name, String status, String message, Instant fetchedAt,
-                         int count, boolean truncated) {}
+            int count, boolean truncated) {
+    }
 }

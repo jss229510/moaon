@@ -15,6 +15,16 @@ const emptyFilters = { keyword: "", region: "전체 지역", source: "전체 기
 
 const readSaved = readSavedPolicyIds;
 
+function getDocumentSections(policy) {
+  const sections = [["제출 서류", policy.documents]];
+
+  if (policy.source === "lh" && policy.attachments?.trim()) {
+    sections.push(["공고문 및 첨부파일", policy.attachments]);
+  }
+
+  return sections;
+}
+
 function PolicyDetail({ policy, saved, onSave, onClose }) {
   const dialogRef = useRef(null);
   useEffect(() => {
@@ -26,7 +36,8 @@ function PolicyDetail({ policy, saved, onSave, onClose }) {
   const sections = [
     ["정책 소개", policy.description], ["지원 내용", policy.benefit],
     ["지원 대상", policy.eligibility], ["신청 기간", policy.period],
-    ["신청 방법", policy.applicationMethod], ["제출 서류", policy.documents],
+    ["신청 방법", policy.applicationMethod], 
+    ...getDocumentSections(policy),
   ];
   const url = safeExternalUrl(policy.originalUrl);
   return <dialog ref={dialogRef} className="pl-detail" aria-labelledby="policy-detail-title" onCancel={onClose} onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
