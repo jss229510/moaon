@@ -1,4 +1,6 @@
+/* 역할: 공통 페이지 제목 영역과 우측 추가 요소의 배치를 담당합니다. */
 /* 화면 헤더 화면의 스타일을 정의합니다. */
+/* 페이지 제목 영역 */
 .page-header {
   box-sizing: border-box;
   width: 100%;
@@ -22,6 +24,7 @@
   line-height: 1.5;
 }
 
+/* 제목 옆 추가 콘텐츠 */
 .page-header-extra {
   margin-top: 20px;
 }

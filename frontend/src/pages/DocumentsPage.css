@@ -1,7 +1,9 @@
+/* 역할: 서류 단계, 파일 업로드·종류 아이콘, 분석 결과와 진행 상태를 표시합니다. */
 /* 서류 화면 화면의 스타일을 정의합니다. */
 .doc-page { width: min(100%, 1540px); margin: 0 auto; color: #21201e; }
 .doc-page button { font: inherit; cursor: pointer; }
 .doc-page button:disabled { cursor: wait; opacity: .65; }
+/* 서류 단계와 진행 상태 */
 .doc-stage-overview { container-type: inline-size; }
 .doc-total { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; flex-wrap: wrap; font-size: 14px; }
 .doc-total small, .doc-total span { color: var(--color-text-muted); font-weight: 400; }
@@ -25,9 +27,11 @@
   .doc-page .doc-steps button { display: flex; flex-direction: column; gap: 5px; }
 }
 .doc-error { margin: 0 0 14px; padding: 12px 16px; border-radius: 10px; background: #fff1ed; color: #a34220; }
+/* 서류 화면 주요 영역 */
 .doc-main-grid { display: grid; grid-template-columns: 1.08fr .92fr; gap: 20px; }
 .doc-card { min-width: 0; padding: 25px; border: 1px solid #e0dedb; border-radius: 18px; background: var(--surface-card); box-shadow: 0 8px 22px #32312e0a; }
 .doc-card h2 { margin: 0 0 19px; font-size: 22px; }
+/* 서류 업로드 영역 */
 .doc-upload-zone { display: grid; justify-items: center; gap: 9px; min-height: 250px; padding: 26px 16px; border: 1px dashed #c7c5c2; border-radius: 16px; background: #fcfcfb; text-align: center; }
 .doc-upload-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: #f3f1ee; color: #363532; font-size: 28px; }
 .doc-upload-zone h3 { margin: 2px 0 0; font-size: 19px; }
@@ -35,6 +39,7 @@
 .doc-upload-zone button { padding: 10px 20px; border: 0; border-radius: 9px; background: #373633; color: #fff; font-weight: 800; }
 .doc-upload-zone button:hover { background: #32302e; }
 .doc-security-note { margin: 14px 0; text-align: center; }
+/* 업로드한 파일 목록 */
 .doc-file-list { border-top: 1px solid #f1f0ec; padding-top: 15px; }
 .doc-file-list h3 { margin: 0 0 12px; font-size: 16px; }
 .doc-file-list > p { color: #6a6762; font-size: 13px; }
@@ -42,6 +47,7 @@
 .doc-file-list li { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 10px 0; border-top: 1px solid #f1f0ec; }
 .doc-file-list li > span { color: #363532; font-size: 22px; }
 .doc-file-list li > .doc-file-type-icon { display: inline-flex; justify-content: center; align-items: center; flex: 0 0 36px; width: 36px; height: 42px; font-size: 32px; }
+/* 파일 형식별 아이콘 */
 .doc-file-type-icon svg { display: block; width: 32px; height: 32px; }
 .doc-file-list li > .doc-file-type-pdf { color: #c93830; }
 .doc-file-list li > .doc-file-type-word { color: #185abd; }
@@ -126,6 +132,7 @@
 .doc-dialog header p, .doc-disclaimer { color: #6a6762; font-size: 13px; }
 .doc-dialog button { padding: 8px 12px; border: 1px solid #e3e1de; border-radius: 8px; background: var(--color-surface); }
 .doc-analysis-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 16px 0; }
+/* 서류 분석 결과 */
 .doc-analysis-box { padding: 18px; border: 1px solid #e3e1de; border-radius: 14px; }
 .doc-analysis-box h3 { margin: 0 0 14px; }
 .doc-analysis-box p { color: #6a6762; font-size: 13px; }

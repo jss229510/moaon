@@ -1,10 +1,13 @@
+/* 역할: 마이페이지와 계약 목록에서 데이터가 없거나 오류가 난 상태를 표시합니다. */
 /* 마이페이지 공통 빈 화면 (마루 홈 캘린더의 빈 상자와 같은 모양) */
+/* 빈 상태를 담는 카드 */
 .my-empty-card {
   padding: 24px;
   border: 1px solid var(--color-border, #e4e3e0);
   border-radius: 16px;
   background: var(--surface-card, #fff);
 }
+/* 빈 화면의 안내 내용 */
 .my-empty-state {
   box-sizing: border-box;
   display: grid;
@@ -24,6 +27,7 @@
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
+/* 빈 화면과 오류 아이콘 */
 .my-empty-icon {
   display: grid;
   place-items: center;
@@ -45,6 +49,7 @@
   line-height: 1.6;
 }
 /* 다른 버튼 규칙(연한 회색 버튼 등)에 덮이지 않도록 상자 클래스와 함께 씁니다. */
+/* 빈 화면 작업 버튼 */
 .my-empty-state button.my-empty-action {
   min-height: 40px;
   margin: 10px 0 0;
@@ -66,6 +71,7 @@
 }
 
 /* 계약서 카드 안에서의 여백 */
+/* 계약 목록의 빈 화면 */
 .contracts-list > .contracts-empty-state { margin: 20px 0 24px; }
 .contracts-card > .contracts-empty-state { margin: 20px 24px 24px; }
 @media (max-width: 760px) {

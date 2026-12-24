@@ -1,3 +1,4 @@
+/* 역할: 마이페이지 대시보드의 현황, 표, 필터와 바로가기 영역을 표시합니다. */
 /* 내 정보 대시보드 화면의 스타일을 정의합니다. */
 .my-dashboard {
   display: grid;
@@ -5,6 +6,7 @@
 }
 .my-page .my-dashboard { gap: 28px; }
 .my-page > .my-content, .my-page > .my-side, .my-page .my-dashboard, .my-page .dashboard-table-card { min-width: 0; }
+/* 대시보드 바로가기 */
 .dashboard-shortcuts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-block: 1px solid #dedad3; }
 .dashboard-shortcuts button { display: grid; gap: 8px; padding: 20px; min-width: 0; background: transparent; border: 0; border-right: 1px solid #dedad3; text-align: left; color: #282622; cursor: pointer; }
 .dashboard-shortcuts button:last-child { border-right: 0; }
@@ -38,6 +40,7 @@
  .dashboard-shortcuts button:nth-child(-n+2) { border-bottom: 1px solid #dedad3; }
  .my-page .my-dashboard .dashboard-table-card { padding: 16px; }
 }
+/* 대시보드 제목과 작업 버튼 */
 .dashboard-page-header {
   display: flex;
   justify-content: space-between;
@@ -69,6 +72,7 @@
   font-size: 12px;
   font-weight: 900;
 }
+/* 주거 현황 인사이트 */
 .dashboard-insight {
   display: flex;
   justify-content: space-between;
@@ -90,6 +94,7 @@
   font-size: 12px;
   font-weight: 900;
 }
+/* 대시보드 검색과 필터 */
 .dashboard-filter-bar {
   display: flex;
   gap: 22px;
@@ -127,6 +132,7 @@
   background: #f1f1ef;
   color: #2a2826;
 }
+/* 주요 지표 카드 */
 .dashboard-kpis {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -208,6 +214,7 @@
   font-size: 12px;
   font-weight: 900;
 }
+/* 관심 지역과 매물 표 */
 .dashboard-table-card {
   padding: 20px;
   border: 1px solid #e4e3e0;
@@ -361,6 +368,7 @@
   color: #6a6762;
   font-size: 10px;
 }
+/* 준비 현황과 최근 활동 */
 .dashboard-bottom {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -816,6 +824,7 @@
   font-size: 12px;
 }
 
+/* 마루 홈 관리 영역 */
 .maru-management { margin-bottom: 28px; padding: 24px 0; border-bottom: 1px solid var(--color-border); color: var(--color-text-primary, #2a2826); overflow-wrap: anywhere; }
 .maru-management header { display: flex; align-items: center; gap: 20px; margin-bottom: 24px; }
 .maru-management header img { width: 72px; height: 72px; object-fit: contain; }

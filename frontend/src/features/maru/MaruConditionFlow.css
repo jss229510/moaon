@@ -1,3 +1,4 @@
+/* 역할: 마루의 주거 조건 확인, 추천 생활권과 매물 목록 흐름을 표시합니다. */
 /* 마루 맞춤 분석(조건 확인 → 추천 생활권 → 생활권 매물). .maru-flow의 색 변수와 툴바를 함께 쓴다. */
 .mcf { --mcf-blue: var(--color-primary-strong); --mcf-tint: var(--color-background); --mcf-warn: var(--color-accent-soft); --mcf-warn-ink: var(--color-accent-ink); }
 .maru-flow.mcf button { font-size: 13px; }
@@ -7,12 +8,14 @@
 .maru-flow.mcf .mcf-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 16px; border: 1.5px solid var(--mcf-blue); border-radius: 9px; color: var(--mcf-blue); font-weight: 700; background: var(--color-surface); }
 .maru-flow.mcf .mcf-link { border: 0; background: none; padding: 4px 0; text-decoration: underline; color: var(--color-text-secondary); }
 
+/* 사용자 조건 요약 */
 .mcf-summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 14px 0; padding: 9px 14px; border-radius: 10px; background: var(--mcf-tint); }
 .mcf-summary p { display: flex; flex-wrap: wrap; gap: 4px 8px; color: var(--color-text); font-weight: 700; font-size: 14px; }
 .mcf-summary p span:first-child { color: var(--mcf-blue); }
 .mcf-summary i { font-style: normal; color: var(--color-text-muted); margin-right: 8px; }
 .maru-flow.mcf .mcf-summary button { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; }
 
+/* 조건 분석 화면 배치 */
 .mcf-layout { display: grid; grid-template-columns: minmax(320px, 1fr) minmax(0, 1.75fr); height: clamp(580px, 78dvh, 880px); margin-top: 10px; border-top: 1px solid var(--maru-line); }
 /* 생활권 매물 단계: 카드 30% · 지도 70% */
 .mcf-layout.listings-view { grid-template-columns: minmax(340px, 3fr) minmax(0, 7fr); }
@@ -20,12 +23,14 @@
 .mcf-layout.listings-view .mcf-thumb { height: 64px; font-size: 20px; }
 .mcf-panel { min-width: 0; min-height: 0; overflow: auto; padding: 16px; border-right: 1px solid var(--maru-line); display: flex; flex-direction: column; gap: 12px; }
 
+/* 사용자 프로필과 조건 */
 .mcf-profile { display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-radius: 16px; background: var(--mcf-tint); }
 .mcf-profile img { width: 76px; height: 80px; object-fit: contain; }
 .mcf-profile strong { font-size: 17px; }
 .mcf-kicker { display: inline-block; align-self: flex-start; padding: 6px 10px; border-radius: 8px; background: var(--mcf-tint); color: var(--color-text) !important; font-weight: 700; }
 .maru-flow .mcf-title { font-size: clamp(20px, 2vw, 26px); line-height: 1.3; word-break: keep-all; }
 
+/* 조건 확인 표 */
 .mcf-table { margin: 0; border: 1px solid var(--maru-line); border-radius: 12px; padding: 6px 12px; }
 .mcf-table div { display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: center; gap: 12px; padding: 6px 0; }
 .mcf-table div + div { border-top: 1px solid var(--maru-line); }
@@ -49,6 +54,7 @@
 @keyframes mcf-spin { to { transform: rotate(360deg); } }
 
 /* 조건 수정 */
+/* 조건 수정 입력 */
 .mcf-editor { display: grid; gap: 14px; }
 .mcf-editor fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 7px; min-width: 0; }
 .mcf-editor legend, .mcf-editor label { font-weight: 700; font-size: 14px; color: var(--color-text); }
@@ -69,6 +75,7 @@
 .mcf-check { display: flex; align-items: center; gap: 8px; font-weight: 500 !important; }
 
 /* 추천 생활권 */
+/* 추천 생활권 목록 */
 .mcf-areas { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .mcf-area { border: 1px solid var(--maru-line); border-radius: 14px; padding: 14px; display: grid; gap: 10px; background: var(--surface-card); transition: border-color 0.15s, box-shadow 0.15s; }
 .mcf-area.first, .mcf-area.active { border: 2px solid var(--mcf-blue); }
@@ -88,6 +95,7 @@
 .mcf .mcf-area-foot button { flex-shrink: 0; }
 
 /* 생활권 매물 */
+/* 생활권 매물 목록 */
 .mcf-listing-panel { display: flex; flex-direction: column; gap: 12px; min-height: 100%; }
 .mcf-maru-says { display: flex; align-items: center; gap: 12px; padding: 6px 14px; border-radius: 14px; background: var(--mcf-tint); }
 .mcf-maru-says img { width: 58px; height: 62px; object-fit: contain; }
@@ -130,6 +138,7 @@
 .mcf .mcf-compare-actions button { min-height: 44px; font-size: 15px; }
 
 /* 지도 */
+/* 추천 지역 지도 */
 .mcf-map-wrap { position: relative; isolation: isolate; min-width: 0; min-height: 0; }
 /* 카카오 지도 내부 z-index가 상태 문구·범례 위로 올라오지 않도록 쌓임 맥락을 만든다 */
 .mcf-map { position: relative; z-index: 0; width: 100%; height: 100%; background: var(--mcf-tint); }

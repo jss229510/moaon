@@ -1,3 +1,4 @@
+/* 역할: 헤더 알림 버튼, 알림 목록·상세 패널과 읽지 않은 상태를 표시합니다. */
 /* 알림 메뉴 화면의 스타일을 정의합니다. */
 .notification-menu {
   position: relative;
@@ -8,6 +9,7 @@
   font-size: 19px;
 }
 
+/* 읽지 않은 알림 개수 */
 .notification-count {
   position: absolute;
   top: -6px;
@@ -26,6 +28,7 @@
   line-height: 1;
 }
 
+/* 알림 패널 */
 .notification-panel {
   position: absolute;
   z-index: 60;
@@ -111,6 +114,7 @@
   background: #2a2826;
 }
 
+/* 알림 유형별 아이콘 */
 .notification-icon {
   display: grid;
   place-items: center;
@@ -126,6 +130,7 @@
 .notification-icon.support { background: #fff4e0; color: #d98a00; }
 .notification-icon.document { background: #e8effc; color: #3a6fdc; }
 
+/* 알림 내용 */
 .notification-body {
   display: grid;
   gap: 3px;
@@ -159,6 +164,7 @@
   .notification-panel { position: fixed; top: 64px; right: 16px; left: 16px; width: auto; max-width: none; }
 }
 
+/* 알림 목록과 상세 화면 */
 .notification-inbox { min-width: 0; overflow-wrap: anywhere; }
 .notification-inbox ul { margin: 0; padding: 0; list-style: none; }
 .notification-inbox li > button { display: flex; width: 100%; gap: 12px; text-align: left; white-space: normal; }

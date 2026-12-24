@@ -1,6 +1,8 @@
+/* 역할: 앱의 색상·표면 등 공통 디자인 토큰과 테마별 스타일을 정의합니다. */
 /* Black & white theme: white surfaces, soft charcoal (never pure #000) for structure
    and CTAs, and a little champagne for notices and saved states.
    These are composition guidelines, not fixed layout widths. */
+/* 공통 색상과 디자인 토큰 */
 :root {
   --color-primary: #383633;
   --color-primary-rgb: 42 40 38;
@@ -27,6 +29,7 @@
 }
 
 body { background: var(--color-background); }
+/* 앱 전체 테마 보정 */
 .housing-app { background: var(--color-surface); }
 .housing-app > .container:not(.landing-container):not(.auth-container) {
   background: var(--surface-page);
@@ -76,11 +79,13 @@ body { background: var(--color-background); }
 }
 .living-cost-page .cost-remaining { background: var(--color-background); }
 .living-cost-page .cost-remaining b { color: var(--color-text); }
+/* 정책 자료실 색상 보정 */
 .policy-library .pl-bookmark.is-saved {
   color: var(--color-accent-ink);
   border-color: var(--color-accent);
   background: var(--color-accent-soft);
 }
+/* 마이페이지 색상 보정 */
 .my-page .next-action { background: var(--color-background); border-color: var(--color-border); }
 
 /* Shared CTA treatment covers buttons and telephone links, including hover. */

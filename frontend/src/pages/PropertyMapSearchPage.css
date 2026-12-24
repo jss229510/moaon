@@ -1,3 +1,4 @@
+/* 역할: 지도 기반 매물 검색의 검색 조건, 지도, 매물 목록과 비교 영역을 표시합니다. */
 /* 매물 지도 검색 화면 화면의 스타일을 정의합니다. */
 .map-search-page {
   --ms-green: #2a2826;
@@ -18,6 +19,7 @@
 }
 
 /* Search */
+/* 매물 검색 조건 */
 .map-search-form {
   display: flex;
   align-items: center;
@@ -111,6 +113,7 @@
 .map-search-chips button.active svg { color: #fff; }
 
 /* ───────── 본문: 좌측 패널 + 지도 ───────── */
+/* 지도와 검색 결과 배치 */
 .map-search-layout {
   display: grid;
   grid-template-columns: 380px minmax(0, 1fr);
@@ -118,6 +121,7 @@
   height: clamp(580px, calc(100vh - 300px), 780px);
 }
 
+/* 검색 결과 패널 */
 .map-search-panel {
   display: flex;
   flex-direction: column;
@@ -220,6 +224,7 @@
 }
 
 /* 선택한 매물 카드 (아코디언) */
+/* 선택한 주변 시설 */
 .selected-facility-cards {
   display: grid;
   gap: 10px;
@@ -332,6 +337,7 @@
 }
 
 /* 주요시설 목록 */
+/* 주변 시설 목록 */
 .facility-list {
   display: grid;
   gap: 2px;
@@ -538,6 +544,7 @@
 .facility-pin:hover { box-shadow: 0 0 0 2px #2a282655, 0 3px 10px #23222033; }
 
 /* ───────── 지도 ───────── */
+/* 지도 표시 영역 */
 .map-search-map {
   position: relative;
   min-height: 0;

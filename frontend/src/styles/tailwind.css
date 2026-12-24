@@ -1,3 +1,4 @@
+/* 역할: Tailwind 유틸리티를 불러오는 진입점이며 기존 화면의 기본 스타일과 충돌하지 않게 설정합니다. */
 /*
  * Tailwind v4 진입점. main.jsx에서 다른 CSS보다 마지막에 불러온다.
  *
@@ -8,6 +9,7 @@
  *   레이어 없는 규칙이 우선순위에서 이겨서 text-*, font-* 클래스가 버튼에 먹지 않는다.
  * - 색 토큰은 theme.css의 기존 변수를 가리키므로 테마를 바꾸면 함께 바뀐다.
  */
+/* Tailwind 테마와 유틸리티 불러오기 */
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" source("..");
 
@@ -18,8 +20,10 @@
  * - filter:    index.css의 필터 바
  * focus:outline-2 처럼 접두어·값이 붙은 형태는 영향 없다.
  */
+/* 기존 클래스와 충돌하는 유틸리티 제외 */
 @source not inline("container outline filter");
 
+/* 프로젝트 테마 변수를 Tailwind 토큰에 연결 */
 @theme inline {
   --font-sans: Arial, "Noto Sans KR", sans-serif;
 
@@ -48,6 +52,7 @@
 }
 
 /* 온보딩 질문 전환: 나갈 때 250ms, 들어올 때 300ms. 사용처에서 motion-reduce:animate-none을 함께 쓴다. */
+/* 온보딩 화면 전환 애니메이션 */
 @theme {
   --animate-ob-enter-up: ob-enter-up 300ms cubic-bezier(0.2, 0, 0, 1) both;
   --animate-ob-enter-down: ob-enter-down 300ms cubic-bezier(0.2, 0, 0, 1) both;

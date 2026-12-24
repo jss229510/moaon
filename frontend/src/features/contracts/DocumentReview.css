@@ -1,4 +1,6 @@
+/* 역할: 계약서 검토 팝업, 문서 내용, 확인 항목과 검토 기록을 표시합니다. */
 .mo-review,.mo-history,.mo-archive { color:#232a28; font:inherit; line-height:1.55; }
+/* 서류 검토 팝업 */
 .mo-review { width:min(1040px,95vw); max-height:94dvh; padding:0; border:0; border-radius:18px; margin:auto; background:#fff; box-shadow:0 20px 90px #1115; }
 .mo-review::backdrop { background:#101817a6; }
 .mo-review header,.mo-review footer,.mo-paper>div,.mo-history-head { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
@@ -10,9 +12,11 @@
 .mo-review button,.mo-history button { background:white; color:#203a34; border:1px solid #ccd5d2; border-radius:8px; padding:8px 13px; font:inherit; font-size:13px; cursor:pointer; }
 .mo-review button[aria-pressed=true],.mo-review .mo-primary { background:#126750; color:white; border-color:#126750; }
 .mo-review button:disabled,.mo-history button:disabled { opacity:.48; cursor:default; }
+/* 문서 미리보기와 확인 항목 */
 .mo-review-body { display:grid; grid-template-columns:1.25fr 1fr; height:min(67dvh,740px); border-top:1px solid #e4e7e5; }
 .mo-paper { display:flex; flex-direction:column; gap:10px; padding:14px; background:#edf1ef; min-width:0; min-height:0; }
 .mo-paper img,.mo-paper iframe { flex:1; min-height:0; object-fit:contain; width:100%; border:0; }
+/* 검토 결과와 입력 필드 */
 .mo-fields { overflow:auto; padding:16px 24px; }
 .mo-fields h3 { margin:0; }
 .mo-fields p,.mo-history p,.mo-archive>p { font-size:13px; color:#526360; word-break:keep-all; }
@@ -21,6 +25,7 @@
 .mo-fields input:not([type=checkbox]),.mo-fields textarea,.mo-fields select,.mo-history textarea { display:block; color:#202927; width:100%; box-sizing:border-box; padding:9px; margin-top:4px; border:1px solid #9aaba7; background:white; border-radius:8px; font:inherit; }
 .mo-fields input[readonly],.mo-fields textarea[readonly],.mo-fields select:disabled { background:#f6f8f7; border-color:#e2e5e4; }
 .mo-fields .mo-confirm { display:flex; gap:8px; padding:12px; background:#e9f7ef; border-radius:8px; align-items:flex-start; }
+/* 검토 이력 */
 .mo-history { flex-basis:100%; min-width:0; font-size:13px; overflow-wrap:anywhere; }
 .mo-history summary { cursor:pointer; padding:7px 0; }
 .mo-history details[open] { background:#f5f7f6; padding:10px; border-radius:9px; }
@@ -29,6 +34,7 @@
 .mo-history dt { font-weight:bold; }
 .mo-history dd { margin:0 0 8px; white-space:pre-wrap; }
 .mo-history input[type=file] { display:block; max-width:100%; }
+/* 보관된 서류 목록 */
 .mo-archive { border:1px solid #dee4e2; border-radius:16px; padding:20px; margin-bottom:18px; background:white; }
 .mo-archive h2 { margin:0; font-size:20px; }
 .mo-archive article { padding:14px 0 6px; border-top:1px solid #e3e7e6; }

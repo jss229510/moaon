@@ -7,11 +7,12 @@ from fastapi import Depends, FastAPI, Header, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from app.orchestration.property_integration import property_registry
+from app.orchestration.property_integration import PropertyRegistry, property_registry
+from app.orchestration.agents import AgentRegistry
 from app.orchestration.errors import CoordinationError
 from app.orchestration.gateway import Principal, SpringGateway
 from app.orchestration.interpreter import HybridInterpreter, OpenAIInterpreter, RuleInterpreter
-from app.orchestration.models import Reply, Turn
+from app.orchestration.models import Agent, Reply, Turn
 from app.orchestration.service import Orchestrator
 from app.orchestration.store import StateStore
 from app.graph.workflow import graph
@@ -24,12 +25,22 @@ def is_sqlite_locked(error: sqlite3.OperationalError) -> bool:
     return isinstance(code, int) and (code & 0xFF) in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
 
 
-def create_app(orchestrator=None, *, service_token=None, testing=False):
+def create_app(orchestrator=None, *, service_token=None, testing=False, property_agents=None):
     # 테스트에서 전달한 총괄 객체와 운영 환경의 설정을 구분한다.
     application = FastAPI(title="MOAON Maru Coordinator", version="1.0.0")
     token = service_token if service_token is not None else os.environ.get("MARU_SERVICE_TOKEN", "")
     if orchestrator is not None and orchestrator.agents.testing and not testing:
         raise ValueError("Test registry cannot be mounted in production")
+    if (orchestrator is not None and not testing and Agent.PROPERTY in orchestrator.agents.adapters
+            and not isinstance(orchestrator.agents, PropertyRegistry)):
+        raise ValueError("Property agents require region validation")
+    if property_agents is not None:
+        if orchestrator is not None or not isinstance(property_agents, AgentRegistry):
+            raise ValueError("Provide either an orchestrator or an agent registry")
+        if not testing and (property_agents.testing or any(a.test_only for a in property_agents.adapters.values())):
+            raise ValueError("Test registry cannot be mounted in production")
+        if Agent.PROPERTY in property_agents.adapters and not isinstance(property_agents, PropertyRegistry):
+            raise ValueError("Property agents require region validation")
     application.state.coordinator = orchestrator
 
     @application.middleware("http")
@@ -88,7 +99,8 @@ def create_app(orchestrator=None, *, service_token=None, testing=False):
                 raise CoordinationError("SERVICE_NOT_CONFIGURED", 503)
             interpreter = HybridInterpreter(OpenAIInterpreter(os.environ["OPENAI_API_KEY"], os.environ.get("MOAON_OPENAI_MODEL", "gpt-4.1-mini"))) if os.environ.get("OPENAI_API_KEY") else RuleInterpreter()
             try:
-                application.state.coordinator = Orchestrator(StateStore(path), SpringGateway(spring), interpreter, property_registry())
+                agents = property_agents if property_agents is not None else property_registry()
+                application.state.coordinator = Orchestrator(StateStore(path), SpringGateway(spring), interpreter, agents)
             except sqlite3.OperationalError as error:
                 if is_sqlite_locked(error):
                     raise

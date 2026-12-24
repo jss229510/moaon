@@ -1,3 +1,4 @@
+/* 역할: 마루 대화, 조건 입력, 추천 결과와 지도 화면의 배치를 담당합니다. */
 /* AI 추천 화면 화면의 스타일을 정의합니다. */
 .maru-flow {
   font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Noto Sans KR", "Malgun Gothic", sans-serif;
@@ -39,9 +40,11 @@
 }
 .maru-flow .maru-primary { background: var(--maru-green); border-color: var(--maru-green); color: white; font-weight: 700; }
 .maru-flow .maru-primary:hover { background: var(--color-cta-hover); }
+/* 마루 화면 상단 도구 */
 .maru-toolbar, .maru-detail-head { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
 .maru-toolbar { padding: 11px 14px; border-bottom: 1px solid var(--maru-line); }
 .maru-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+/* 마루 시작 안내 */
 .maru-welcome { display: grid; grid-template-columns: 1fr 1.2fr; gap: clamp(12px, 5vw, 54px); align-items: center; min-height: min(550px, 72dvh); padding: clamp(18px, 6vw, 68px); background: radial-gradient(ellipse at 15% 85%, var(--color-border), transparent 60%), var(--color-background); }
 .maru-welcome img { width: min(100%,330px); justify-self: center; max-height: 44dvh; object-fit: contain; }
 .maru-welcome > div { border: 1px solid var(--maru-line); padding: clamp(16px, 3vw, 36px); border-radius: 20px; background: var(--surface-card); }
@@ -50,6 +53,7 @@
 .maru-welcome button { margin-top: 16px; }
 .maru-layout { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,2fr); min-height: 530px; height: clamp(540px, 76dvh, 850px); }
 .maru-layout.results-view { grid-template-columns: minmax(0,1fr); }
+/* 대화와 주거 조건 입력 */
 .maru-conversation { min-width: 0; min-height: 0; overflow: auto; padding: clamp(9px, 1.5vw, 20px); border-right: 1px solid var(--maru-line); }
 .maru-profile { display: flex; align-items: center; gap: 9px; border-radius: 15px; background: var(--color-background); margin-bottom: 10px; padding: 4px 9px; }
 .maru-profile img { width: clamp(44px,10vw,118px); height: clamp(63px,10vw,115px); object-fit: contain; }
@@ -68,6 +72,7 @@
 .maru-input input { min-width: 0; width: 100%; padding: 8px; border: 1px solid var(--maru-line); border-radius: 8px; font: inherit; font-size: 12px; }
 .maru-input button { flex-shrink: 0; }
 .maru-stage { display: grid; grid-template-rows: minmax(0,1fr) auto; min-height: 0; min-width: 0; }
+/* 추천 지역 지도와 표시 */
 .maru-map-wrap { position: relative; isolation: isolate; min-height: 0; min-width: 0; }
 .maru-map { height: 100%; width: 100%; background: var(--color-background); }
 .maru-map-filters { position: absolute; top: 10px; left: 10px; right: 43px; z-index: 600; display: flex; flex-wrap: wrap; gap: 4px; pointer-events: none; }
@@ -84,6 +89,7 @@
 .maru-pin-size { padding: 2px 4px; border-radius: 4px; background: var(--color-background); color: var(--color-text); font-size: 10px; font-weight: 800; }
 .maru-pin-price { font-size: 16px; font-weight: 800; }
 .maru-pin-name, .maru-pin-status { font-size: 11px; color: var(--color-text-secondary); font-weight: 700; }
+/* 추천 결과와 지역 상세 */
 .maru-results, .maru-detail { min-height: 0; min-width: 0; overflow: auto; padding: 12px; border-top: 1px solid var(--maru-line); }
 .maru-results { max-height: 32dvh; }
 .maru-detail { max-height: 44dvh; }
@@ -99,6 +105,7 @@
 .maru-tabs, .maru-detail-ranks { margin: 7px 0; }
 .maru-tabs { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 4px; padding: 4px; border-radius: 8px; background: var(--maru-soft); }
 .maru-tabs button { padding: 6px 3px; }
+/* 지역 시세와 차트 */
 .maru-market { padding: 9px; border-radius: 10px; background: var(--color-surface-soft); margin: 8px 0; }
 .maru-market h3 { margin-top: 4px; color: var(--maru-green); font-size: 22px; }
 .maru-chart { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 4px; text-align: center; }

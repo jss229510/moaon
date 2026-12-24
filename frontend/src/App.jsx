@@ -1,33 +1,34 @@
 // 화면 경로와 공통 화면 상태를 관리합니다.
-import React, { useEffect, useRef, useState } from "react";
+import React, { lazy, Suspense, useEffect, useRef, useState } from "react";
 import Header from "./components/Header";
 import { properties } from "./data/housingData";
-import AiRecommendationPage from "./pages/AiRecommendationPage";
-import AuthPage from "./pages/AuthPage";
-import CustomerCenterPage from "./pages/CustomerCenterPage";
-import DocumentsPage from "./pages/DocumentsPage";
-import CommunityQnaPage from "./pages/CommunityQnaPage";
-import ContractsPage from "./pages/ContractsPage";
-import GuidePage from "./pages/GuidePage";
 import LandingPage from "./pages/LandingPage";
-import MyPage from "./pages/MyPage";
-import NotificationsPage from "./pages/NotificationsPage";
-import MovingJourneyPage from "./pages/MovingJourneyPage";
 import { createDemoPlan, demoScenario } from "./pages/MovingJourneyDemo";
 import { listingToHome } from "./features/journey/listingToHome";
 import { areaLocation, getMaruListings, pickRecommendedListings, rankMaruListings, RECOMMEND_COUNT } from "./features/journey/recommendListings";
 import { lifestyleFromFacilities, lifestyleTypes, preferencesKey } from "./features/journey/lifestylePreferences";
 import { loadListings } from "./utils/loadListings";
 import { FACILITY_TYPES, fetchNearbyFacilities } from "./utils/nearbyFacilities";
-import PropertyDetailPage from "./pages/PropertyDetailPage";
-import PropertyMapSearchPage from "./pages/PropertyMapSearchPage";
-import SupportPage from "./pages/SupportPage";
-import OnboardingPage from "./pages/OnboardingPage";
 import { hydrateMoveConditions, markOnboardingDone } from "./utils/conditionsStore";
 import { clearUserLocalData, getPendingJourney, pendingJourneyKey } from "./utils/userLocalData";
 import { getCurrentUser, logoutAccount } from "./utils/authStore";
 import { hydrateRecentRegionState } from "./utils/recentRegionsStore";
 import { loadUserState, saveUserState } from "./utils/userStateSync";
+
+const AiRecommendationPage = lazy(() => import("./pages/AiRecommendationPage"));
+const AuthPage = lazy(() => import("./pages/AuthPage"));
+const CustomerCenterPage = lazy(() => import("./pages/CustomerCenterPage"));
+const DocumentsPage = lazy(() => import("./pages/DocumentsPage"));
+const CommunityQnaPage = lazy(() => import("./pages/CommunityQnaPage"));
+const ContractsPage = lazy(() => import("./pages/ContractsPage"));
+const GuidePage = lazy(() => import("./pages/GuidePage"));
+const MyPage = lazy(() => import("./pages/MyPage"));
+const NotificationsPage = lazy(() => import("./pages/NotificationsPage"));
+const MovingJourneyPage = lazy(() => import("./pages/MovingJourneyPage"));
+const PropertyDetailPage = lazy(() => import("./pages/PropertyDetailPage"));
+const PropertyMapSearchPage = lazy(() => import("./pages/PropertyMapSearchPage"));
+const SupportPage = lazy(() => import("./pages/SupportPage"));
+const OnboardingPage = lazy(() => import("./pages/OnboardingPage"));
 
 const availableSteps = new Set(["landing", "login", "signup", "onboarding", "conditions-edit", "custom-analysis", "property-recommendations", "property-compare", "property-detail", "property-map-search", "support", "documents", "contracts", "mypage", "notifications", "guide", "customer-center", "community-qna", "moving-journey", "journey-analysis", "journey-support", "journey-documents"]);
 const journeyStorageKey = "passMovingJourney";
@@ -511,6 +512,7 @@ function App() {
     <div className="housing-app">
       {!isStandalonePage && <Header activeStep={headerStep} onOpenJourney={resumeJourney} onNavigate={setStep} onNotify={notify} user={authUser} onLogout={logout} />}
       <main className={step === "landing" ? "container landing-container" : isOnboardingLayout ? "onboarding-container" : isMaruAnalysis ? "maru-analysis-container" : isAuthPage ? "auth-container" : step === "moving-journey" ? "journey-container" : "container"}>
+        <Suspense fallback={<p role="status">화면을 불러오고 있어요.</p>}>
         {waitingForPlan && <p role="status">{journeyError ? "저장한 이사계획을 확인한 후 편집할 수 있어요." : "이사계획을 불러오고 있어요."}</p>}
         {step === "landing" && (
           <LandingPage properties={properties} onStartAnalysis={resumeJourney} hasJourney={Boolean(isJourneyStateHydrated && journeyPlan.area)}
@@ -584,6 +586,7 @@ function App() {
         {step === "guide" && <GuidePage onNavigate={setStep} />}
         {step === "customer-center" && <CustomerCenterPage onNavigate={setStep} onNotify={notify} />}
         {step === "community-qna" && <CommunityQnaPage onNavigate={setStep} onNotify={notify} />}
+        </Suspense>
       </main>
       {authUser && journeyError ? <div className="toast" role="alert">
         {journeyError === "load" ? "이사계획을 불러오지 못했어요." : "이사계획의 변경 내용이 서버에 저장되지 않았어요."}{" "}

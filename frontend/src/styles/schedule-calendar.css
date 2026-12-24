@@ -1,5 +1,7 @@
+/* 역할: 일정 달력, 날짜 선택, 일정 목록과 일정 편집 팝업을 표시합니다. */
 /* 마루 홈 "일정 관리" 캘린더 모달과 일정 입력 모달. 포털로 body에 붙으므로 .my-page 규칙과 섞이지 않습니다. */
 /* 색 변수는 모달 배경과 달력 둘 다에 둡니다. 달력은 모달 밖("이사 일정·현황" 카드)에도 놓이기 때문입니다. */
+/* 달력과 팝업 공통 색상 */
 .schedule-modal-backdrop,
 .schedule-calendar {
   --sc-line: #efeeeb;
@@ -20,8 +22,10 @@
   animation: schedule-fade 0.16s ease-out;
 }
 /* 캘린더 위에 한 겹 더 뜨는 일정 입력 모달 */
+/* 일정 편집 팝업 */
 .schedule-editor-backdrop { z-index: 2100; background: rgb(var(--color-primary-rgb) / 0.32); }
 
+/* 일정 달력 팝업 */
 .schedule-modal {
   display: flex;
   flex-direction: column;
@@ -73,9 +77,11 @@
 }
 
 /* 달력 */
+/* 달력 이동과 오늘 버튼 */
 .schedule-calendar-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
 .schedule-calendar .schedule-calendar-bar h3 { min-width: 120px; margin: 0; font-size: 18px; font-weight: 800; text-align: center; }
 
+/* 요일과 날짜 격자 */
 .schedule-weekdays,
 .schedule-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .schedule-weekdays { margin-bottom: 6px; }
@@ -83,6 +89,7 @@
 .schedule-weekdays .sun { color: var(--sc-sun); }
 .schedule-weekdays .sat { color: var(--sc-sat); }
 
+/* 날짜별 일정 표시 */
 .schedule-calendar .schedule-day {
   display: flex;
   flex-direction: column;

@@ -1,3 +1,4 @@
+/* 역할: 이사여정 단계 표시, 시작 화면, 경로 애니메이션과 단계별 레이아웃을 담당합니다. */
 /* 이사 이사 여정 화면 화면의 스타일을 정의합니다. */
 .journey-container { width: 100%; margin: 0; }
 .journey {
@@ -23,6 +24,7 @@
 .journey button.journey-primary { background: var(--journey-green); border-color: var(--journey-green); color: #fff; }
 .journey button.journey-primary:hover { background: #3d3b38; }
 .journey :focus-visible { outline: 3px solid #b26c35; outline-offset: 3px; }
+/* 이사여정 시작 안내 */
 .journey-intro {
   position: relative;
   isolation: isolate;
@@ -65,6 +67,7 @@
   transform: rotate(19deg);
 }
 .journey-intro > * { position: relative; z-index: 1; }
+/* 시작 화면 카드 */
 .journey-welcome-card {
   width: 100%;
   padding: clamp(28px, 3vw, 58px) clamp(28px, 3vw, 58px) 0;
@@ -89,6 +92,7 @@
 }
 .journey-welcome-steps span { display: inline-flex; align-items: center; gap: 9px; white-space: nowrap; }
 .journey-welcome-steps svg { color: #6a6762; font-size: 19px; }
+/* 마루 안내 화면 */
 .journey-maru-stage { display: grid; place-items: end center; min-width: 0; }
 
 /* 환영 카드: 포인터를 올리면 살짝 떠오른다(마우스 환경만). 시작을 누르면 짧게 강조된다. */
@@ -104,6 +108,7 @@
 
 /* 마루 + 점선 경로 장면(정사각형). 경로 SVG와 3D 캔버스가 같은 좌표 상자를 쓴다. */
 .journey-maru-scene { position: relative; width: min(100%, 640px, 74svh); aspect-ratio: 1; }
+/* 여정 경로와 이동 연출 */
 .journey-route { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; overflow: visible; }
 .journey-route-reveal { fill: none; stroke: #fff; stroke-width: 18; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; animation: journey-route-draw 1.4s cubic-bezier(.45, 0, .2, 1) .2s forwards; }
 @keyframes journey-route-draw { to { stroke-dashoffset: 0; } }
@@ -131,6 +136,7 @@
 .journey-maru-media.is-ready .journey-maru-static { display: none; }
 .journey-maru-media.is-fallback canvas { display: none; }
 .journey-maru-media.is-fallback .journey-maru-static { display: block; }
+/* 단계별 공통 화면 */
 .journey-shell {
   display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: clamp(16px, 3vw, 36px);
   width: min(1320px, calc(100% - 40px)); margin: 28px auto; align-items: start;
@@ -442,6 +448,7 @@
 .journey-workspace .journey-sidebar button.journey-management-link { display: block; margin-top: auto; padding: 18px 12px 4px; border-top: 1px solid var(--color-border); border-radius: 0; font-size: 12px; }
 .journey-workspace .journey-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; padding: 0; background: #fafaf9; overflow: hidden; }
 .journey-workspace-header { flex: 0 0 auto; display: grid; grid-template-columns: minmax(240px, 1fr) auto; align-items: center; gap: 20px; padding: 24px 28px 20px; border-bottom: 1px solid var(--color-border); }
+/* 이사여정 단계 표시 */
 .journey-step-label { display: block; margin-bottom: 7px; color: #686661; font-size: 10px; font-weight: 750; letter-spacing: .04em; }
 .journey-workspace-header h1 { margin: 0 0 8px; font-size: 25px; line-height: 1.25; letter-spacing: -.04em; }
 .journey-workspace-header p { margin: 0; font-size: 14px; line-height: 1.6; }

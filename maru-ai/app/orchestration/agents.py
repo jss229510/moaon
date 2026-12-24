@@ -36,6 +36,10 @@ class AgentRegistry:
         adapter = self.adapters.get(call.agent)
         if adapter is None:
             raise CoordinationError("AGENT_UNAVAILABLE", 503)
+        if call.agent == Agent.PROPERTY and not self.testing:
+            from .property_integration import PropertyRegistry
+            if not isinstance(self, PropertyRegistry):
+                raise CoordinationError("PROPERTY_REGION_UNVERIFIED", 502)
         for attempt in range(2 if adapter.retry_safe else 1):
             try:
                 async with asyncio.timeout(8):
@@ -74,6 +78,8 @@ class AgentRegistry:
                     continue
                 if isinstance(error, TimeoutError):
                     raise CoordinationError("AGENT_TIMEOUT", 504, adapter.retry_safe) from None
+                if error.retryable and not adapter.retry_safe:
+                    raise CoordinationError(error.code, error.status, False) from None
                 raise
             except (ValidationError, ValueError, TypeError, KeyError):
                 raise CoordinationError("AGENT_SCHEMA_INVALID", 502) from None

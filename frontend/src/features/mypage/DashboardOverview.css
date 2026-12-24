@@ -1,4 +1,6 @@
+/* 역할: 마이페이지 요약 대시보드의 선택 주거지와 준비 현황을 표시합니다. */
 .dashboard-overview { min-width: 0; }
+/* 대시보드 제목과 공통 버튼 */
 .dashboard-overview-heading { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
 .dashboard-overview-heading p { margin: 0 0 8px; color: #817b72; font-size: 12px; }
 .dashboard-overview-heading h2 { margin: 0; font-size: clamp(20px, 1.8vw, 26px); font-weight: 600; line-height: 1.5; letter-spacing: -.04em; }
@@ -6,12 +8,14 @@
 .dashboard-overview button:hover { background: #f1efeb; border-color: #aaa297; }
 .dashboard-overview button:focus-visible { outline: 2px solid #282622; outline-offset: 3px; }
 .dashboard-overview-heading > button { flex-shrink: 0; }
+/* 대시보드 카드 배치 */
 .dashboard-overview-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); border: 1px solid #e0dcd5; border-radius: 8px; background: #fff; }
 .dashboard-home-summary, .dashboard-preparation { padding: 26px; min-width: 0; }
 .dashboard-home-summary { border-right: 1px solid #e0dcd5; }
 .dashboard-overview-section-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 22px; }
 .dashboard-overview-section-head h3 { margin: 0; font-size: 14px; font-weight: 600; }
 .dashboard-overview-section-head > span { font-size: 11px; color: #7a7369; }
+/* 선택 주거지 요약 */
 .dashboard-home-region { margin: 0 0 8px; color: #777066; font-size: 13px; }
 .dashboard-home-summary .dashboard-home-name { margin: 0 0 22px; font-size: 23px; letter-spacing: -.04em; line-height: 1.5; overflow-wrap: anywhere; }
 .dashboard-home-summary dl { display: flex; flex-wrap: wrap; gap: 20px 32px; margin: 0 0 25px; }
@@ -21,12 +25,14 @@
 .dashboard-home-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .dashboard-overview .dashboard-overview-primary { background: #282622; color: white; border-color: #282622; }
 .dashboard-overview .dashboard-overview-primary:hover { background: #49443e; }
+/* 이사 준비 항목 목록 */
 .dashboard-preparation ul { padding: 0; margin: 0 0 20px; list-style: none; }
 .dashboard-preparation li { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid #eeebe6; }
 .dashboard-preparation li button { min-width: 0; padding: 12px 0; border: 0; border-radius: 0; font-size: 13px; line-height: 1.6; text-align: left; }
 .dashboard-preparation li button:hover { background: transparent; text-decoration: underline; text-underline-offset: 4px; }
 .dashboard-preparation li > span { flex-shrink: 0; font-size: 11px; color: #888075; }
 .dashboard-preparation-empty { min-height: 86px; font-size: 14px; line-height: 1.8; color: #797268; }
+/* 다가오는 일정 */
 .dashboard-next-date { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding-top: 18px; }
 .dashboard-next-date > div { display: grid; gap: 6px; }
 .dashboard-next-date span { font-size: 11px; color: #817a70; }

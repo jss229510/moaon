@@ -1,3 +1,4 @@
+/* 역할: 마이페이지 사이드바, 콘텐츠 영역과 공통 카드의 전체 배치를 담당합니다. */
 /* 마이페이지 셸 레이아웃: 어두운 사이드바 + 연회색 작업 영역 + 흰 카드.
    색은 theme.css 토큰을 기본으로 쓰고, 버튼 회색 단계만 그 사이 값으로 더합니다. */
 
@@ -10,6 +11,7 @@
 }
 
 /* ── 프레임 ─────────────────────────────────────────── */
+/* 마이페이지 전체 배치 */
 .my-page {
   --shell-radius: 24px;
   --shell-line: #efeeeb;
@@ -38,6 +40,7 @@
 }
 
 /* ── 사이드바 ───────────────────────────────────────── */
+/* 마이페이지 사이드바 */
 .my-page .my-side {
   position: relative;
   z-index: 2;
@@ -51,6 +54,7 @@
   background: var(--color-primary-strong);
   color: var(--color-primary-tint);
 }
+/* 사용자 정보와 사이드바 메뉴 */
 .my-side-brand {
   display: flex;
   align-items: center;
@@ -161,6 +165,7 @@
 .my-page .my-side .my-side-item.active:hover { background: var(--color-accent-hover); }
 
 /* ── 작업 영역 ─────────────────────────────────────── */
+/* 마이페이지 본문 */
 .my-page .my-content {
   min-width: 0;
   padding: 32px 40px 44px 44px;
@@ -197,6 +202,7 @@
 .my-page .my-panel { padding: 26px 28px; }
 
 /* 대시보드 바로가기: 선 구분 대신 작은 카드 4장 */
+/* 대시보드 바로가기 카드 */
 .my-page .dashboard-shortcuts {
   gap: 12px;
   border: 0;
@@ -932,6 +938,7 @@
 }
 
 /* 최근 본 지역: 필터를 풀었을 때 지역 하나에 유형별 시세 행을 묶어 보여 줍니다. */
+/* 표와 목록 공통 스타일 */
 .my-page .dashboard-table .dashboard-combo-row td { padding-top: 10px !important; padding-bottom: 10px !important; }
 .my-page .dashboard-table .dashboard-combo-row:not(.last) td:not([rowspan]) { border-bottom-color: #F0EFEC !important; }
 .my-page .dashboard-table .final-group td[rowspan] { border-bottom: 0 !important; }

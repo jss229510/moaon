@@ -1,4 +1,6 @@
+/* 역할: 이사여정 정책 분석 결과, 정책 선택, 지원 조합과 비용 비교를 표시합니다. */
 .jpa { max-width: 1560px; margin: 0 auto; font-size: 15px; }
+/* 정책 분석 소개 */
 .jpa-intro { display: flex; justify-content: space-between; align-items: center; gap: 24px; margin-bottom: 24px; }
 .jpa-eyebrow { display: block; color: #77736c; font-size: 12px; margin-bottom: 8px; }
 .journey .jpa-intro h2 { font-size: 27px; letter-spacing: -.04em; margin-bottom: 9px; }
@@ -7,6 +9,7 @@
 .jpa button { flex-shrink: 0; font-size: 13px; }
 .jpa button:disabled { opacity: .5; cursor: not-allowed; }
 .jpa button:focus-visible, .jpa summary:focus-visible { outline: 2px solid #242321; outline-offset: 4px; }
+/* 분석 안내와 입력 정보 */
 .jpa-banner { display: flex; gap: 20px; padding: 14px 18px; margin-bottom: 20px; border: 1px dashed #969087; background: #f1f0ed; font-size: 13px; line-height: 1.7; }
 .jpa-banner strong { flex-shrink: 0; }
 .jpa-inputs { display: flex; justify-content: space-between; align-items: center; gap: 24px; padding: 20px 24px; background: #fff; border: 1px solid #e4e1db; border-radius: 7px; margin-bottom: 32px; }
@@ -16,6 +19,7 @@
 .jpa-inputs > div { display: flex; flex-wrap: wrap; gap: 8px; }
 .jpa-layout { display: grid; grid-template-columns: minmax(0, 1fr) 350px; align-items: start; gap: 36px; }
 .jpa-layout > * { min-width: 0; }
+/* 분석 결과 목록과 탭 */
 .jpa-results { min-width: 0; }
 .jpa-results-heading { display: flex; justify-content: space-between; align-items: start; gap: 16px; padding-bottom: 20px; }
 .journey .jpa-results-heading h3 { font-size: 21px; margin-bottom: 6px; }
@@ -24,6 +28,7 @@
 .journey .jpa-tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; padding: 10px 0 14px; color: #807a72; }
 .journey .jpa-tabs button[aria-pressed="true"] { color: #242321; border-bottom-color: #242321; }
 .jpa-tabs span { margin-left: 8px; font-variant-numeric: tabular-nums; }
+/* 정책별 정보와 선택 */
 .jpa-policy { padding: 26px 0; border-bottom: 1px solid #e2dfd9; }
 .jpa-policy[data-selected="true"] { box-shadow: inset 3px 0 #242321; padding-left: 18px; }
 .jpa-policy-meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; color: #777167; font-size: 12px; margin-bottom: 11px; }
@@ -52,11 +57,13 @@
 .jpa-policy-choice:focus-within { outline: 2px solid #242321; outline-offset: 3px; }
 .journey .jpa button:disabled:hover { background: var(--color-surface, #fff); }
 .jpa-policy-actions summary:hover { text-decoration: underline; text-underline-offset: 4px; }
+/* 결과가 없는 경우 안내 */
 .jpa-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; min-height: 260px; justify-content: center; padding: 32px 24px; border-bottom: 1px solid #dedbd5; }
 .journey .jpa-empty h3 { font-size: 22px; }
 .jpa-empty p { max-width: 580px; font-size: 14px; }
 .journey .jpa-empty button { background: #292724; border-color: #292724; color: white; }
 .jpa-footnote { padding: 18px 0; font-size: 12px; }
+/* 지원 조합별 비용 계산 */
 .jpa-scenario { position: sticky; top: 0; max-height: min(600px, max(280px, calc(100dvh - 400px))); overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; background: #fff; border: 1px solid #dedbd5; border-radius: 8px; padding: 26px; }
 .journey .jpa-scenario h3 { font-size: 20px; line-height: 1.5; }
 .journey .jpa-cost { display: grid; gap: 18px; margin: 25px 0 20px; padding-bottom: 22px; border-bottom: 1px solid #e4e1dc; }
@@ -70,6 +77,7 @@
 .jpa-savings dd { margin: 0; font-weight: 600; }
 .jpa-savings > div:last-child { padding-top: 15px; border-top: 1px solid #e4e1dc; }
 .journey .jpa-calculation-note { font-size: 12px; margin-top: 16px; color: #817a70; }
+/* 선택한 지원 조합 */
 .jpa-selection { margin-top: 26px; padding-top: 22px; border-top: 1px solid #e4e1dc; }
 .jpa-selection h4 { margin: 0 0 16px; font-size: 14px; }
 .jpa-selection h4 span { margin-left: 7px; color: #8b8479; }
@@ -83,6 +91,7 @@
 .journey .jpa-keep-combination { width: 100%; margin-top: 22px; min-height: 44px; background: #292724; color: white; border-color: #292724; }
 .journey .jpa-keep-combination:hover { background: #45423e; }
 .journey .jpa-keep-combination:disabled, .journey .jpa-keep-combination:disabled:hover { background: #f1efeb; color: #6c665e; border-color: #e4e1dc; }
+/* 지원 조합 비교 */
 .jpa-compare { margin-top: 36px; padding-top: 28px; border-top: 1px solid #d8d4cd; }
 .jpa-compare > header { display: flex; justify-content: space-between; align-items: center; gap: 18px; margin-bottom: 22px; }
 .journey .jpa-compare h3 { font-size: 21px; margin-bottom: 8px; }
