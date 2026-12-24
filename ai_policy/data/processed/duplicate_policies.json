@@ -1,0 +1,2872 @@
+﻿[
+    {
+        "plcyNo": "20260616005400113238",
+        "plcyNm": "청년주택드림청약통장",
+        "original_file": "housing.json",
+        "duplicate_file": "housing_subscription.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250226005400110565",
+        "plcyNm": "청년주택드림청약통장",
+        "original_file": "housing.json",
+        "duplicate_file": "housing_subscription.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261123005400214892",
+        "plcyNm": "전세보증금반환보증 보증료 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261104005400214720",
+        "plcyNm": "신혼부부 전세자금 대출이자 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261103005400214712",
+        "plcyNm": "청년전용 버팀목 전세자금 대출이자 지원 ",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261103005400214709",
+        "plcyNm": "전세보증금 반환보증료 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261030005400214653",
+        "plcyNm": "전세보증금반환보증 보증료 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261030005400214608",
+        "plcyNm": "전세보증금 반환보증 보증료 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261022005400214253",
+        "plcyNm": "신혼부부 청년 주택 전세자금 대출이자 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261019005400213998",
+        "plcyNm": "전세보증금반환보증 보증료 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261017005400213978",
+        "plcyNm": "청년 신혼부부 주택 전세자금 대출 이자지원",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261004005400113877",
+        "plcyNm": "전세보증금반환보증 보증료 지원사업 ",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261002005400213825",
+        "plcyNm": "전세보증금반환보증 보증료 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260922005400113542",
+        "plcyNm": "신생아 특례 구입·전세대출",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260922005400113535",
+        "plcyNm": "청년 맞춤형 공적 임대주택 공급(전세임대)",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260914005400213412",
+        "plcyNm": "전세사기 피해 예방 아카데미",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260722005400213273",
+        "plcyNm": "2026년 신혼부부 전세자금 대출이자 지원 안내",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260710005400213254",
+        "plcyNm": "2026년 신혼부부 전세자금 대출이자 지원 안내",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260527005400113223",
+        "plcyNm": "전세보증금반환보증 보증료 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260513005400213187",
+        "plcyNm": "부산 전세보증금 반환보증 보증료 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260513005400213186",
+        "plcyNm": "부산 전세피해 임차인 민간주택 월세지원사업 ",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260506005400213142",
+        "plcyNm": "인천 전세보증금반환보증 보증료 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260504005400113081",
+        "plcyNm": "전세보증금반환보증 보증료 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260504005400213020",
+        "plcyNm": "서산시 청년 신혼부부 주택 전세자금 대출이자 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260430005400212958",
+        "plcyNm": "부산 전세피해 임차인 주거안정지원금 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260430005400212957",
+        "plcyNm": "부산 전세피해 임차인 버팀목 전세자금 대출이자 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260430005400212956",
+        "plcyNm": "부산 전세사기 피해주택 시설개선 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260421005400212800",
+        "plcyNm": "신혼부부 등 주택전세 연월세자금 대출이자 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260421005400212799",
+        "plcyNm": "전세보증금반환보증 보증료 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260413005400212694",
+        "plcyNm": "전세보증금 반환보증 보증료 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260410005400212668",
+        "plcyNm": "전세보증금 반환보증 보증료 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260408005400212633",
+        "plcyNm": "전세보증금반환보증 보증료 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260325005400212269",
+        "plcyNm": "2026년 전세보증금반환보증 보증료 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20251218005400212018",
+        "plcyNm": "2025년 전세보증금반환보증 보증료 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250903005400211618",
+        "plcyNm": "전세보증금반환보증 보증료 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250903005400111592",
+        "plcyNm": "전세보증금반환보증 보증료 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250901005400211561",
+        "plcyNm": "2025년 전세보증금반환보증 보증료 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250716005400211316",
+        "plcyNm": "신혼부부 등 주택전세 및 연월세 자금 대출이자 지원 ",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250716005400111307",
+        "plcyNm": "전세보증금 반환보증 보증료 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250714005400111223",
+        "plcyNm": "전세보증금 반환보증 보증료 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250710005400211162",
+        "plcyNm": "2025년 군산시 신혼부부 주택 전세자금 대출이자 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250502005400210776",
+        "plcyNm": "청년전용 버팀목 전세자금 대출이자 지원 사업 관리",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250114005400210256",
+        "plcyNm": "신혼부부 주택전세자금 대출이자 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250103005400210048",
+        "plcyNm": "신혼부부 주택 전세자금 대출이자 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20240109005400100004",
+        "plcyNm": "신혼부부 전용 전세자금",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20240109005400100001",
+        "plcyNm": "신생아 특례 구입·전세대출",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261104005400214718",
+        "plcyNm": "청년월세 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261103005400214711",
+        "plcyNm": "청년 전월세 임차보증금 대출이자 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261030005400214649",
+        "plcyNm": "청년월세 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": false
+    },
+    {
+        "plcyNo": "20261030005400214638",
+        "plcyNm": "청년 월세 지원 사업",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261029005400214562",
+        "plcyNm": "청년 전·월세 대출 이자 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261029005400214561",
+        "plcyNm": "구미형 청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261029005400214494",
+        "plcyNm": "청년월세 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261026005400214440",
+        "plcyNm": "영암군 청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261026005400114424",
+        "plcyNm": "청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261025005400214379",
+        "plcyNm": "청년 월세 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261023005400214365",
+        "plcyNm": "청년 월세 한시 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261021005400214235",
+        "plcyNm": "청년 전월세 임차보증금 대출이자 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261021005400214222",
+        "plcyNm": "2026 전월세 안심계약 도움서비스 운영",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261021005400214208",
+        "plcyNm": "2026 청년 월세 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261021005400214182",
+        "plcyNm": "영천시 청년근로자 월세지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261020005400214098",
+        "plcyNm": "전·월세 안심거래 상담소 운영",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261019005400214008",
+        "plcyNm": "청년신혼부부 월세지원",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261019005400213997",
+        "plcyNm": "청년 월세 지원 사업",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261004005400113874",
+        "plcyNm": "청년월세 한시 특별지원",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261002005400213823",
+        "plcyNm": "청년월세 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261002005400213821",
+        "plcyNm": "세종형 청년 주거 임대료 지원（월세지원）",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260923005400113576",
+        "plcyNm": "청년 전월세 대출보증",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260922005400113545",
+        "plcyNm": "청년전용 보증부 월세대출",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260724005400213303",
+        "plcyNm": "(검단구) 인천시 청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260724005400213302",
+        "plcyNm": "(서해구) 인천시 청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260724005400213301",
+        "plcyNm": "(영종구) 인천시 청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260722005400213298",
+        "plcyNm": "청년월세지원",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260513005400213199",
+        "plcyNm": "부산 청년 월세 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260513005400213186",
+        "plcyNm": "부산 전세피해 임차인 민간주택 월세지원사업 ",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260506005400213155",
+        "plcyNm": "(옹진군) 인천시 청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260422005400212846",
+        "plcyNm": "제주 청년 희망충전 월세 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260421005400212801",
+        "plcyNm": "청년월세 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260421005400212800",
+        "plcyNm": "신혼부부 등 주택전세 연월세자금 대출이자 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260409005400212654",
+        "plcyNm": "청년 월세 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260408005400212634",
+        "plcyNm": "청년월세지원",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260406005400212464",
+        "plcyNm": "인천시 청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260406005400212449",
+        "plcyNm": "(강화군) 인천시 청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260406005400212414",
+        "plcyNm": "(남동구)인천시 청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260406005400212413",
+        "plcyNm": "(부평구) 인천시 청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260406005400212412",
+        "plcyNm": "(서구) 인천시 청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260406005400212411",
+        "plcyNm": "(중구) 인천시 청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260406005400212402",
+        "plcyNm": "(미추홀구) 인천시 청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260406005400212400",
+        "plcyNm": "(연수구) 인천시 청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260406005400212399",
+        "plcyNm": "(계양구) 인천시 청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260406005400212398",
+        "plcyNm": "(동구) 인천시 청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260331005400212362",
+        "plcyNm": "고령군 청년 월세 주거비 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260326005400212297",
+        "plcyNm": "익산형 청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260326005400212288",
+        "plcyNm": "2026년 평택시 청년 전월세 중개보수료 감면사업",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260326005400212287",
+        "plcyNm": "2026년 평택시 청년 월세 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260325005400212271",
+        "plcyNm": "2026년 청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260325005400212266",
+        "plcyNm": "2026년도 청년 신혼부부 월세지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260319005400212221",
+        "plcyNm": "(광양시)사회초년생들을 위한 전월세 안심교육",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260319005400112218",
+        "plcyNm": "(국토부) 26년 청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260318005400212197",
+        "plcyNm": "2026년 군포시 신혼부부 및 청년 전월세 보증금 대출이자 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260318005400212193",
+        "plcyNm": "청년 1인가구 전월세 안심계약 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260313005400212124",
+        "plcyNm": "청년신혼부부 월세지원 사업",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20251218005400212026",
+        "plcyNm": "2025년 경상남도 청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20251217005400212010",
+        "plcyNm": "청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250917005400211731",
+        "plcyNm": "청년 월세 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250903005400211617",
+        "plcyNm": "청년 신혼부부 월세 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250903005400211600",
+        "plcyNm": "청년신혼부부 월세지원 사업",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250903005400111595",
+        "plcyNm": "청년 신혼부부 월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250901005400211557",
+        "plcyNm": "2025년도 청년 신혼부부 월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250827005400211525",
+        "plcyNm": "청년 신혼부부 월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250716005400211316",
+        "plcyNm": "신혼부부 등 주택전세 및 연월세 자금 대출이자 지원 ",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250716005400211309",
+        "plcyNm": "제주 청년 희망충전 월세 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250716005400111306",
+        "plcyNm": "청년월세 한시 특별지원",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250715005400211239",
+        "plcyNm": "전월세 안심계약 굿 파트너스 사업",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250714005400111222",
+        "plcyNm": "청년월세 한시 특별지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250515005400210825",
+        "plcyNm": "부산 청년 월세 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250502005400110774",
+        "plcyNm": "청년월세 한시 특별지원",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250220005400210505",
+        "plcyNm": "음성군 청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250220005400210504",
+        "plcyNm": "청년월세한시특별지원",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250115005400110295",
+        "plcyNm": "청년월세 특별지원(2차)",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250115005400210279",
+        "plcyNm": "청년월세 한시 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250115005400210266",
+        "plcyNm": "청년 전월세 중개수수료 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250115005400210264",
+        "plcyNm": "전월세 안심계약 매니저 사업",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250113005400210188",
+        "plcyNm": "국토부 청년월세 한시 특별지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250106005400210052",
+        "plcyNm": "곡성군 청년 월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20240109005400100003",
+        "plcyNm": "주거안정월세대출",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20240109005400100005",
+        "plcyNm": "청년전용 보증부 월세대출",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261028005400214471",
+        "plcyNm": "김제 청년거주형 스테이케이션",
+        "original_file": "housing.json",
+        "duplicate_file": "residence.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260922005400113539",
+        "plcyNm": "고시원 등 거주청년 이주비용 패키지 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "residence.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260922005400113538",
+        "plcyNm": "고시원 등 거주청년 주거상향 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "residence.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260909005400213391",
+        "plcyNm": "청년창업 거주지원시설(창업하여家) 입주자 3차 모집",
+        "original_file": "housing.json",
+        "duplicate_file": "residence.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250117005400210318",
+        "plcyNm": "관외 청년 거주정착 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "residence.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261126005400214896",
+        "plcyNm": "2026년 화순군 청년·신혼부부 만원임대주택 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261123005400214889",
+        "plcyNm": "청년 주거급여 분리지급",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261119005400214871",
+        "plcyNm": "청년 셰어하우스 운영지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261104005400214721",
+        "plcyNm": "귀환 청년 주거지원(공공기관 사택제공)",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261104005400214719",
+        "plcyNm": "대구청년 부동산 중개수수료 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261104005400214718",
+        "plcyNm": "청년월세 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261104005400214717",
+        "plcyNm": "청년희망주택 임대료 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261103005400214712",
+        "plcyNm": "청년전용 버팀목 전세자금 대출이자 지원 ",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261103005400214711",
+        "plcyNm": "청년 전월세 임차보증금 대출이자 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261103005400214707",
+        "plcyNm": "신혼부부 및 청년 임대주택 임대보증금 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261103005400214699",
+        "plcyNm": "영광청년 생애 첫 주택구입 대출이자 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261030005400214651",
+        "plcyNm": "자립준비청년 주거비 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261030005400214649",
+        "plcyNm": "청년월세 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261030005400214643",
+        "plcyNm": "청년층을 위한 지분적립형 분양주택 공급",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261030005400214640",
+        "plcyNm": "청년층을 위한 매입임대주택 공급",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261030005400214638",
+        "plcyNm": "청년 월세 지원 사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261030005400214621",
+        "plcyNm": "진안군 청년쉐어하우스 월랑 입주 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261030005400214612",
+        "plcyNm": "진안군 청년 주거비 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261030005400214609",
+        "plcyNm": "신혼부부 및 청년 공공임대주택 임대보증금 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261029005400214563",
+        "plcyNm": "청년근로자 지역정착 행복원룸사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261029005400214562",
+        "plcyNm": "청년 전·월세 대출 이자 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261029005400214561",
+        "plcyNm": "구미형 청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261029005400214539",
+        "plcyNm": "청년 주택자금 대출이자 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261029005400214538",
+        "plcyNm": "청년 1인가구 이사비 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261029005400214537",
+        "plcyNm": "청년마을 공유주거 운영",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261029005400214494",
+        "plcyNm": "청년월세 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261029005400214493",
+        "plcyNm": "전입 청년 이사비용 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261029005400114488",
+        "plcyNm": "청년바다마을 조성",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261029005400114485",
+        "plcyNm": "미혼청년 주거급여 분리지급",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261028005400214471",
+        "plcyNm": "김제 청년거주형 스테이케이션",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261028005400114466",
+        "plcyNm": "청년 농촌보금자리 조성사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261027005400214456",
+        "plcyNm": "청년농촌보금자리 운영",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261027005400214455",
+        "plcyNm": "청년 주거 임차비 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261026005400214440",
+        "plcyNm": "영암군 청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261026005400114424",
+        "plcyNm": "청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261025005400214380",
+        "plcyNm": "청년 취업자 주거비 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261025005400214379",
+        "plcyNm": "청년 월세 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261023005400214367",
+        "plcyNm": "자산형성지원사업(청년내일저축계좌)",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261023005400214365",
+        "plcyNm": "청년 월세 한시 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261023005400214361",
+        "plcyNm": "청년 주거급여 분리 지급",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261022005400214253",
+        "plcyNm": "신혼부부 청년 주택 전세자금 대출이자 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261021005400214238",
+        "plcyNm": "강진품애(愛) 청년 주거비 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261021005400214237",
+        "plcyNm": "대구청년 부동산 중개수수료 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261021005400214235",
+        "plcyNm": "청년 전월세 임차보증금 대출이자 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261021005400214219",
+        "plcyNm": "2026 청년안심주택 공급(매입)",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261021005400214218",
+        "plcyNm": "2026 청년 오피스",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261021005400214213",
+        "plcyNm": "2026 청년 매입임대주택 사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261021005400214212",
+        "plcyNm": "2026 청년 성장주택",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261021005400214211",
+        "plcyNm": "2026 신혼부부·청년 임차보증금 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261021005400214209",
+        "plcyNm": "2026 청년주거 씨앗펀드",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261021005400214208",
+        "plcyNm": "2026 청년 월세 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261021005400214207",
+        "plcyNm": "2026 청년과 어르신 주거공유(한지붕세대공감)",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261021005400214182",
+        "plcyNm": "영천시 청년근로자 월세지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261021005400214168",
+        "plcyNm": "2026년 나주형 청년 취업자 주거비 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261020005400214154",
+        "plcyNm": "청년 이사비 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261020005400214129",
+        "plcyNm": "2026년 청년 주거비 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261020005400214112",
+        "plcyNm": "청년 이사비 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261020005400214096",
+        "plcyNm": "청년 주거환경 개선",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261020005400214083",
+        "plcyNm": "청송 공공임대주택 청년빌리지 건립사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261020005400214081",
+        "plcyNm": "스마트팜 연계 청년주거지 운영",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261019005400214018",
+        "plcyNm": "청년 취업자 주거비(시)",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261019005400214008",
+        "plcyNm": "청년신혼부부 월세지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261019005400213997",
+        "plcyNm": "청년 월세 지원 사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261017005400213978",
+        "plcyNm": "청년 신혼부부 주택 전세자금 대출 이자지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261016005400113963",
+        "plcyNm": "청년 주택임차보증금 이자 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261012005400213939",
+        "plcyNm": "청년 취업자 주거비 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261006005400213904",
+        "plcyNm": "2026년 나주시 취업 청년 임대주택 지원사업 입주자 추가 모집",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261004005400113875",
+        "plcyNm": "청년 주거급여 분리 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261004005400113874",
+        "plcyNm": "청년월세 한시 특별지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261004005400113872",
+        "plcyNm": "청년 농촌보금자리 조성사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261002005400213824",
+        "plcyNm": "기초청년 주거급여(임차급여)",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261002005400213823",
+        "plcyNm": "청년월세 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261002005400213822",
+        "plcyNm": "청년 주택임차보증금 이자 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261002005400213821",
+        "plcyNm": "세종형 청년 주거 임대료 지원（월세지원）",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260930005400213706",
+        "plcyNm": "2026년 여주시 청년 주택 임차보증금 대출이자  지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260929005400213651",
+        "plcyNm": "세종형 쉐어하우스 청년임대주택 운영",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260928005400213593",
+        "plcyNm": "부산 청년 맞춤형 임대주택(매입임대)",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260923005400113576",
+        "plcyNm": "청년 전월세 대출보증",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260923005400113575",
+        "plcyNm": "청년층 정책모기지 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260923005400113571",
+        "plcyNm": "기숙사 청년친화 시설 개선",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260923005400113564",
+        "plcyNm": "국유재산 복합개발을 통한 청년 공공주택 공급",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260922005400113549",
+        "plcyNm": "청년농촌보금자리조성",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260922005400113546",
+        "plcyNm": "청년 주택드림 디딤돌 대출",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260922005400113545",
+        "plcyNm": "청년전용 보증부 월세대출",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260922005400113544",
+        "plcyNm": "청년전용 저리대출상품 운영",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260922005400113539",
+        "plcyNm": "고시원 등 거주청년 이주비용 패키지 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260922005400113538",
+        "plcyNm": "고시원 등 거주청년 주거상향 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260922005400113537",
+        "plcyNm": "청년 맞춤형 공적 임대주택 공급(공공지원민감임대)",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260922005400113536",
+        "plcyNm": "청년 맞춤형 공적 임대주택 공급(매입임대)",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260922005400113535",
+        "plcyNm": "청년 맞춤형 공적 임대주택 공급(전세임대)",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260922005400113533",
+        "plcyNm": "청년특화주택 공급",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260922005400113532",
+        "plcyNm": "청년층 대상 공공임대주택 공급(통합공공임대)",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260922005400113531",
+        "plcyNm": "자립준비청년 주거지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260922005400113506",
+        "plcyNm": "기숙사형 청년주택 공급",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260921005400113499",
+        "plcyNm": "청년층 대상 공공분양주택 공급",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260921005400113469",
+        "plcyNm": "찾아가는 청년주거 상담소",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260921005400113460",
+        "plcyNm": "청년 맞춤형 공적 임대주택 공급(통합공공임대)",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260914005400213410",
+        "plcyNm": "청년·신혼부부 주거자금 대출이자 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260909005400213391",
+        "plcyNm": "청년창업 거주지원시설(창업하여家) 입주자 3차 모집",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260908005400213383",
+        "plcyNm": "화순군 청년하우스 입주",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260907005400213375",
+        "plcyNm": "양평군 청년 신혼부부 주거자금 대출이자 지원 사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260821005400213346",
+        "plcyNm": "[광산구]청년 노동자 주거 지원사업 참여기업 모집",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260806005400213321",
+        "plcyNm": "서구 청년 천원 복비(부동산 중개보수) 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260803005400213315",
+        "plcyNm": "청년온가 2026년 정기 입주자 모집 재공고",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260724005400213303",
+        "plcyNm": "(검단구) 인천시 청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260724005400213302",
+        "plcyNm": "(서해구) 인천시 청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260724005400213301",
+        "plcyNm": "(영종구) 인천시 청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260722005400213298",
+        "plcyNm": "청년월세지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260618005400213241",
+        "plcyNm": "2026 청년 부동산 중개보수 및 이사비 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260616005400113238",
+        "plcyNm": "청년주택드림청약통장",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260614005400213232",
+        "plcyNm": "청년 부동산 중개보수 및 이사비 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260521005400213209",
+        "plcyNm": "청년온가 2026년 정기 입주자 모집 재공고",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260513005400213200",
+        "plcyNm": "부산 청년 임차보증금 대출 및 대출이자 지원(머물자리론)",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260513005400213199",
+        "plcyNm": "부산 청년 월세 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260513005400213198",
+        "plcyNm": "부산 청년 중개보수 및 이사비 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260506005400213155",
+        "plcyNm": "(옹진군) 인천시 청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260504005400213064",
+        "plcyNm": "태안 청년 신혼부부 주택자금 대출이자 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260504005400213057",
+        "plcyNm": "태안 청년 이사비 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260504005400213020",
+        "plcyNm": "서산시 청년 신혼부부 주택 전세자금 대출이자 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260504005400213017",
+        "plcyNm": "서산시 청년어촌정착지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260430005400213001",
+        "plcyNm": "청년 셰어하우스 운영",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260430005400212984",
+        "plcyNm": "청년공유주택 운영",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260430005400212974",
+        "plcyNm": "고립·은둔 청년 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260430005400212969",
+        "plcyNm": "청년단기숙소 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260430005400212961",
+        "plcyNm": "함평 전입청년 이사 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260429005400212916",
+        "plcyNm": "광산청년온가 입주자 모집 재공고",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260429005400212905",
+        "plcyNm": "부산 청년 맞춤형 민간임대주택 공급(희망더함주택)",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260429005400212904",
+        "plcyNm": "부산 평생함께 청년모두가 주거비 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260428005400212893",
+        "plcyNm": "2026년 전주 청년만원주택 청춘★별채 예비입주자 모집",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260422005400212846",
+        "plcyNm": "제주 청년 희망충전 월세 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260421005400212801",
+        "plcyNm": "청년월세 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260421005400212798",
+        "plcyNm": "청년 및 주거취약계층 주택 중개수수료 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260421005400212797",
+        "plcyNm": "청년 이사비 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260421005400212786",
+        "plcyNm": "일하는 청년 보금자리 지원 사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260420005400212770",
+        "plcyNm": "청년맞춤형 주택임차보증금 이자지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260413005400212693",
+        "plcyNm": "울산 청년 웰스테이 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260410005400212667",
+        "plcyNm": "울산 청년 웰스테이 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260409005400212660",
+        "plcyNm": "울릉섬 청년 주거비 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260409005400212657",
+        "plcyNm": "청년 주택임차보증금 이자지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260409005400212656",
+        "plcyNm": "울산 청년가구 주거비 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260409005400212654",
+        "plcyNm": "청년 월세 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260409005400212651",
+        "plcyNm": "범서굴화 청년특화 주택 건립사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260408005400212634",
+        "plcyNm": "청년월세지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260408005400212631",
+        "plcyNm": "청년 주거급여 분리지급",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260408005400212618",
+        "plcyNm": "청년창업 거주지원시설(창업하여家) 입주자 1차 모집",
+        "original_file": "residence.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260408005400212601",
+        "plcyNm": "청년창업 거주지원시설(창업하여家) 입주자 1차 모집",
+        "original_file": "residence.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260407005400212566",
+        "plcyNm": "광산청년온가 입주자 모집 안내",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260407005400212549",
+        "plcyNm": "양정동 청년 유홈 건립",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260407005400212548",
+        "plcyNm": "방어동 청년 유홈 건립",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260407005400212547",
+        "plcyNm": "백합 청년 유홈 건립",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260407005400112546",
+        "plcyNm": "달동 청년 유홈 건립",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260407005400212545",
+        "plcyNm": "삼산동 청년 유홈 건립 사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260407005400212544",
+        "plcyNm": "태화동 청년 유홈 건립",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260406005400212511",
+        "plcyNm": "검단신도시 워라밸빌리지 특화구역 청년주거단지 조성",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260406005400212510",
+        "plcyNm": "기존주택 매입 청년 임대사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260406005400212509",
+        "plcyNm": "청년층 임대주택 공급 확대(통합공공임대주택)",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260406005400212468",
+        "plcyNm": "청년 주택임차보증금 이자 지원 대출연장",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260406005400212464",
+        "plcyNm": "인천시 청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260406005400212463",
+        "plcyNm": "(중구) 2026년 중구 청년 이사비 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260406005400212462",
+        "plcyNm": "청년 주택임차보증금 이자 지원 사업 모집",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260406005400212457",
+        "plcyNm": "(동구) 2026년 청년 웰컴페이(이사비) 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260406005400212449",
+        "plcyNm": "(강화군) 인천시 청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260406005400212414",
+        "plcyNm": "(남동구)인천시 청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260406005400212413",
+        "plcyNm": "(부평구) 인천시 청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260406005400212412",
+        "plcyNm": "(서구) 인천시 청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260406005400212411",
+        "plcyNm": "(중구) 인천시 청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260406005400212402",
+        "plcyNm": "(미추홀구) 인천시 청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260406005400212400",
+        "plcyNm": "(연수구) 인천시 청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260406005400212399",
+        "plcyNm": "(계양구) 인천시 청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260406005400212398",
+        "plcyNm": "(동구) 인천시 청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260331005400212362",
+        "plcyNm": "고령군 청년 월세 주거비 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260330005400212333",
+        "plcyNm": "완주군 청년·신혼부부·다자녀가구 주택전세자금 대출이자 지원사업",
+        "original_file": "jeonse.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260330005400212325",
+        "plcyNm": "청년인큐베이팅공유공간 운영",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260330005400212324",
+        "plcyNm": "청년키움지원센터 운영",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260330005400212320",
+        "plcyNm": "청년시설 활성화 프로젝트",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260330005400212315",
+        "plcyNm": "청년쉐어하우스 조성 및 운영",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260326005400212297",
+        "plcyNm": "익산형 청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260326005400212288",
+        "plcyNm": "2026년 평택시 청년 전월세 중개보수료 감면사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260326005400212287",
+        "plcyNm": "2026년 평택시 청년 월세 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260325005400212276",
+        "plcyNm": "청년단기주거공간 운영(금강장)",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260325005400212275",
+        "plcyNm": "청년복합주거공간 운영(금수장)",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260325005400212274",
+        "plcyNm": "청춘가 청년주거지 운영",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260325005400212271",
+        "plcyNm": "2026년 청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260325005400212266",
+        "plcyNm": "2026년도 청년 신혼부부 월세지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260325005400212264",
+        "plcyNm": "신혼부부·청년 주택구입 대출이자 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260319005400112218",
+        "plcyNm": "(국토부) 26년 청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260318005400212197",
+        "plcyNm": "2026년 군포시 신혼부부 및 청년 전월세 보증금 대출이자 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260318005400212193",
+        "plcyNm": "청년 1인가구 전월세 안심계약 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260318005400212188",
+        "plcyNm": "(광양시)청년 주택자금 대출이자 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260313005400212147",
+        "plcyNm": "용인청년 부동산 중개 보수 감면 사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260313005400212139",
+        "plcyNm": "강진품애(愛) 청년 주거비 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260313005400212124",
+        "plcyNm": "청년신혼부부 월세지원 사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260311005400112113",
+        "plcyNm": "청년·신규 공무원의 주거안정 방안 마련",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20251218005400212026",
+        "plcyNm": "2025년 경상남도 청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20251218005400212025",
+        "plcyNm": "2025년 경상남도 청년주택 임차보증금 이자 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20251217005400212016",
+        "plcyNm": "청년주택 임차보증금 이자 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20251217005400212010",
+        "plcyNm": "청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20251211005400211973",
+        "plcyNm": "미혼청년 주거급여 분리지급",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20251211005400211971",
+        "plcyNm": "청년 농촌보금자리 조성사업 ",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20251203005400211948",
+        "plcyNm": "남해군 청년주택 임차보증금 이자지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20251124005400211940",
+        "plcyNm": "청년 취업자 주거비 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20251121005400211919",
+        "plcyNm": "청년 농촌보금자리 조성사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20251112005400211855",
+        "plcyNm": "미혼청년 주거급여 분리지급(주거급여)",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20251111005400211834",
+        "plcyNm": "일하는 청년 보금자리 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250917005400211732",
+        "plcyNm": "청년 주택 임차보증금 이자 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250917005400211731",
+        "plcyNm": "청년 월세 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250917005400211729",
+        "plcyNm": "경남 청년 보금자리 조성",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250917005400211728",
+        "plcyNm": "청년 농촌보금자리 조성",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250917005400211727",
+        "plcyNm": "청년 일자리 연계 주거 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250903005400211617",
+        "plcyNm": "청년 신혼부부 월세 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250903005400211613",
+        "plcyNm": "청년 주택임차보증금 이자 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250903005400211600",
+        "plcyNm": "청년신혼부부 월세지원 사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250903005400111595",
+        "plcyNm": "청년 신혼부부 월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250902005400211579",
+        "plcyNm": "이웃사촌시범마을시설운영 (금수장및청년주거지등)",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250901005400211565",
+        "plcyNm": "청년근로자 지역정착 행복원룸사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250901005400211557",
+        "plcyNm": "2025년도 청년 신혼부부 월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250827005400211525",
+        "plcyNm": "청년 신혼부부 월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250718005400211417",
+        "plcyNm": "청년층 임대주택 공급 확대 (통합공공임대주택)",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250718005400211414",
+        "plcyNm": "검단신도시 워라밸빌리지 특화구역 청년주거단지 조성",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250718005400211407",
+        "plcyNm": "전입청년 이사 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250716005400211309",
+        "plcyNm": "제주 청년 희망충전 월세 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250716005400211308",
+        "plcyNm": "청년 이사비 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250716005400111306",
+        "plcyNm": "청년월세 한시 특별지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250716005400211305",
+        "plcyNm": "청년·신혼부부 주거비 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250716005400211289",
+        "plcyNm": "청년농촌보금자리 조성사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250715005400211238",
+        "plcyNm": "울산청년가구 주거비 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250714005400111222",
+        "plcyNm": "청년월세 한시 특별지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250714005400111219",
+        "plcyNm": "청년 주거급여 분리지급",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250714005400111216",
+        "plcyNm": "양정동 청년희망주택 건립",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250714005400111215",
+        "plcyNm": "방어동 청년희망주택 건립",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250714005400111214",
+        "plcyNm": "백합 청년희망주택 건립",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250714005400111213",
+        "plcyNm": "달동 청년희망주택 건립",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250714005400111212",
+        "plcyNm": "삼산동 청년희망주택 건립",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250714005400111211",
+        "plcyNm": "태화동 청년희망주택 건립",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250714005400111210",
+        "plcyNm": "신정동 청년희망주택 건립",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250628005400211141",
+        "plcyNm": "청년 신혼부부 주거자금 대출이자 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250617005400110952",
+        "plcyNm": "미혼청년 주거급여 분리지급",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250514005400110811",
+        "plcyNm": "청년 주택드림 디딤돌 대출",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250512005400210809",
+        "plcyNm": "속초시 청년 이사비용 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250502005400210780",
+        "plcyNm": "부산 자립청년 주거 다 지원 사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250502005400210779",
+        "plcyNm": "부산청년 머물자리론",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250502005400210776",
+        "plcyNm": "청년전용 버팀목 전세자금 대출이자 지원 사업 관리",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250502005400210772",
+        "plcyNm": "청년 주택 임차보증금 대출이자 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250515005400210825",
+        "plcyNm": "부산 청년 월세 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250502005400110774",
+        "plcyNm": "청년월세 한시 특별지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250316005400210633",
+        "plcyNm": "청년안심주택 공급활성화(임차보증금 무이자지원)",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250316005400210632",
+        "plcyNm": "청년안심주택 공급(매입)",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250316005400210631",
+        "plcyNm": "청년 부동산 중개보수 및 이사비 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250316005400210628",
+        "plcyNm": "신혼부부 청년 임차보증금 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250316005400210627",
+        "plcyNm": "청년과 어르신 주거공유(한지붕세대공감)",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250316005400210626",
+        "plcyNm": "청년 매입임대주택 사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250313005400210610",
+        "plcyNm": "청년 우대 반값 중개수수료 사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250227005400210570",
+        "plcyNm": "청년맞춤형 주택임차보증금 이자지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250226005400110565",
+        "plcyNm": "청년주택드림청약통장",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250220005400210512",
+        "plcyNm": "청년취업자 및 청년농업인 주거비 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250220005400210511",
+        "plcyNm": "청년부부 정착장려금 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250220005400210505",
+        "plcyNm": "음성군 청년월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250220005400210504",
+        "plcyNm": "청년월세한시특별지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250220005400210488",
+        "plcyNm": "청년 주택자금 이자지원 사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250219005400210458",
+        "plcyNm": "대구형 청년희망주택(공공임대주택) 임대보증금 이자 지원 사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250219005400210457",
+        "plcyNm": "대구형 청년희망주택 임대료 지원 사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250117005400210326",
+        "plcyNm": "청년주택 임차보증금 이자 지원 사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250117005400210321",
+        "plcyNm": "통영전입청년 웰컴박스 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250117005400210318",
+        "plcyNm": "관외 청년 거주정착 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250115005400110295",
+        "plcyNm": "청년월세 특별지원(2차)",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250115005400210279",
+        "plcyNm": "청년월세 한시 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250115005400210266",
+        "plcyNm": "청년 전월세 중개수수료 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250113005400210188",
+        "plcyNm": "국토부 청년월세 한시 특별지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250113005400210184",
+        "plcyNm": "용인청년 창업지원주택",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250109005400210132",
+        "plcyNm": "강진품애 청년 주거비 지원 사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250109005400210120",
+        "plcyNm": "청년 및 주거취약계층 주택 중개수수료 지원 사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250108005400210075",
+        "plcyNm": "부산진구 청년1인가구 주거환경개선 프로그램",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250106005400210053",
+        "plcyNm": "곡성군 청년, 신혼부부 주택자금 대출이자 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20250106005400210052",
+        "plcyNm": "곡성군 청년 월세 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20240507005400200010",
+        "plcyNm": "청년 주택임차보증금 이자지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20240119005400200007",
+        "plcyNm": "포천 청년 창업자 임차료 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20240109005400100002",
+        "plcyNm": "청년전용 저리대출상품 운영",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20240109005400100005",
+        "plcyNm": "청년전용 보증부 월세대출",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    }
+]
