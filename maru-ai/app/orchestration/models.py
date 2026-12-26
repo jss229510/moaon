@@ -1,3 +1,4 @@
+# 총괄 대화, 조건, 매물, 에이전트 입출력과 저장 상태의 계약을 정의한다.
 from datetime import date, time
 from enum import StrEnum
 from typing import Annotated, Literal
@@ -86,6 +87,7 @@ class Context(Schema):
     @model_validator(mode="after")
     def unique_property_ids(self):
         ids = [home.id for home in self.properties]
+        # ID가 중복되면 특정 매물이나 정책을 유일하게 선택할 수 없어 거부한다.
         if len(ids) != len(set(ids)):
             raise ValueError("Snapshot property IDs must be unique")
         return self
@@ -99,8 +101,10 @@ class Evidence(Schema):
 
     @model_validator(mode="after")
     def safe_source(self):
+        # 근거 주소에는 HTTPS를 요구하고 주소에 자격증명을 담지 못하게 한다.
         if self.url.scheme != "https" or self.url.username or self.url.password:
             raise ValueError("Evidence needs a public HTTPS source")
+        # 미래 날짜의 근거는 이미 확인한 자료로 사용할 수 없다.
         if self.as_of > date.today():
             raise ValueError("Evidence cannot be dated in the future")
         return self
@@ -116,6 +120,7 @@ class Recommendation(Schema):
 
     @model_validator(mode="after")
     def property_regions_required(self):
+        # 추천 매물의 실제 지역이 없으면 지역 검증을 수행할 수 없다.
         if any(home.region is None for candidate in self.candidates for home in candidate.properties):
             raise ValueError("Recommended property region is required")
         return self
@@ -144,6 +149,7 @@ class CommuteConditions(Schema):
 
     @model_validator(mode="after")
     def require_commute_limit(self):
+        # 통근 시간과 거리 중 하나는 있어야 검색 범위를 정할 수 있다.
         if self.maxCommuteMinutes is None and self.maxStraightLineDistanceMeters is None:
             raise ValueError("A commute time or distance limit is required")
         return self
@@ -191,8 +197,10 @@ class Policy(Schema):
 
     @model_validator(mode="after")
     def evidence_for_claims(self):
+        # 지원 가능이나 금액을 제시할 때는 날짜가 있는 근거를 요구한다.
         if (self.eligibility == "eligible" or self.monthly_support_won or self.one_time_support_won) and not self.evidence:
             raise ValueError("Policy claims need dated source evidence")
+        # 월 지원액의 적용 기간이 없으면 총 지원액을 해석할 수 없어 거부한다.
         if self.monthly_support_won and self.support_months is None:
             raise ValueError("Monthly support needs its duration")
         return self
@@ -200,6 +208,16 @@ class Policy(Schema):
 
 class PolicyResult(Schema):
     policies: Annotated[list[Policy], Field(max_length=20)]
+
+    @model_validator(mode="after")
+    def unique_policy_ids(self):
+        # 정책 ID는 선택과 조합의 기준이므로 같은 ID가 여러 번 오면
+        # 서로 다른 결과를 하나로 착각하거나 지원액을 중복 계산할 수 있다.
+        ids = [policy.id for policy in self.policies]
+        # ID가 중복되면 특정 매물이나 정책을 유일하게 선택할 수 없어 거부한다.
+        if len(ids) != len(set(ids)):
+            raise ValueError("Duplicate policy IDs are not allowed")
+        return self
 
 
 ArtifactId = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$")]
@@ -224,6 +242,7 @@ class ComparisonResult(Schema):
     @field_validator("property_ids")
     @classmethod
     def unique_property_ids(cls, value):
+        # 동일한 매물 ID를 두 번 선택하거나 비교 결과에 반복하지 못하게 한다.
         if len(value) != len(set(value)):
             raise ValueError("Comparison property IDs must be unique")
         return value
@@ -237,6 +256,7 @@ RESULT_MODELS = {
 }
 
 
+# 화면에서 확정한 근무지 이름과 좌표를 검증해 통근 검색에 사용한다.
 class WorkplaceSelection(Schema):
     workplaceName: WorkplaceName
     workplaceLatitude: Annotated[Latitude, Field(strict=True)]
@@ -262,11 +282,13 @@ class Turn(Schema):
     @field_validator("property_ids")
     @classmethod
     def unique_property_ids(cls, value):
+        # 동일한 매물 ID를 두 번 선택하거나 비교 결과에 반복하지 못하게 한다.
         if len(value) != len(set(value)):
             raise ValueError("Comparison property IDs must be unique")
         return value
 
 
+# 총괄이 하위 에이전트에 보내는 최소 조건과 선택 자료의 공통 계약이다.
 class AgentCall(Schema):
     request_id: UUID
     conversation_id: UUID
@@ -280,6 +302,7 @@ class AgentCall(Schema):
     intent: Intent
 
 
+# 응답 문맥은 원래 요청과 대조하고, 결과 내용은 담당 에이전트 모델로 다시 검사한다.
 class AgentReply(Schema):
     request_id: UUID
     conversation_id: UUID
@@ -293,6 +316,7 @@ class AgentReply(Schema):
     source_kind: Literal["real", "mock"] = "real"
 
 
+# Spring과 화면에 전달할 처리 상태, 결과, 추가 질문을 묶는다.
 class Reply(Schema):
     conversation_id: UUID
     request_id: UUID
@@ -308,6 +332,7 @@ class Reply(Schema):
     retryable: bool = False
 
 
+# 입력 지문과 어댑터 버전으로 동일한 조건의 유효 결과만 재사용한다.
 class CachedResult(Schema):
     fingerprint: str
     agent: Agent

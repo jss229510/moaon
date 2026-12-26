@@ -12,6 +12,7 @@ from app.orchestration.errors import CoordinationError
 from app.orchestration.gateway import Principal, SpringGateway, map_snapshot
 from app.orchestration.models import Agent, AgentReply, CachedResult, Conditions, Context, Intent, Interpretation, Property, Turn
 from app.orchestration.property_integration import property_registry
+from app.orchestration.policy_integration import register_policy_agent
 from app.orchestration.service import Orchestrator
 from app.orchestration.store import StateStore
 
@@ -111,7 +112,7 @@ def test_selected_property_handoff_to_policy_after_owned_snapshot(tmp_path):
     parser = Interpreter()
     registry = property_registry(property_client, version="v1", testing=True,
                                  region_validator=lambda requested, returned: requested == returned)
-    registry.adapters[Agent.POLICY] = Adapter(policy_client, test_only=True)
+    registry = register_policy_agent(registry, policy_client, version="policy-test-v1")
     service = Orchestrator(StateStore(tmp_path / "test.sqlite"), gateway, parser, registry)
     state = service.store.create("alice")
     assert turn(service, state).data["candidates"][0]["properties"][0]["id"] == home.id

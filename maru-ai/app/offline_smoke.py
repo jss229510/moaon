@@ -1,3 +1,4 @@
+# 가짜 의존성과 임시 SQLite로 총괄 API의 기본 흐름을 점검한다.
 """Synthetic in-process smoke check; this is not a deployment readiness probe."""
 
 import asyncio
@@ -18,6 +19,7 @@ from app.orchestration.store import StateStore
 
 class _Gateway:
     async def authorize(self, principal):
+        # 가상 사용자와 가상 토큰만 허용해 소유권 검사를 재현한다.
         if principal.owner not in {"alice", "bob"} or principal.user_authorization != "Bearer offline-user":
             raise CoordinationError("USER_AUTH_REJECTED", 403)
 
@@ -40,6 +42,7 @@ async def run_smoke(*, scratch_root=None):
 
     def require(name, condition):
         checks[name] = "ok" if condition else "failed"
+        # 각 점검이 실패하면 후속 결과를 성공으로 보고하지 않고 중단한다.
         if not condition:
             raise _FailedCheck(name)
 
@@ -93,5 +96,6 @@ def main() -> int:
     return 0 if result["status"] == "ok" else 1
 
 
+# 모듈을 직접 실행할 때만 명령행 점검을 시작한다.
 if __name__ == "__main__":
     raise SystemExit(main())

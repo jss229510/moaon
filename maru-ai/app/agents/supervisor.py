@@ -1,3 +1,4 @@
+# 기존 그래프 요청의 종류와 입력을 검사하여 다음 노드를 결정한다.
 from pydantic import ValidationError
 
 from app.graph.state import MaruState
@@ -8,6 +9,7 @@ def supervisor(state:MaruState):
     action = state["action"]
 
     model = PAYLOAD_MODELS.get(action)
+    # 등록되지 않은 요청 종류는 예상하지 못한 에이전트로 보내지 않고 종료한다.
     if model is None:
         return {"status": "error", "result": {}, "error_code": "UNSUPPORTED_ACTION", "next_agent": "stop"}
 

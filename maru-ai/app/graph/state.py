@@ -1,3 +1,4 @@
+# 그래프 노드 사이에서 공유하는 요청과 결과의 형태를 정의한다.
 from typing import TypedDict
 from app.schemas.contracts import Status
 

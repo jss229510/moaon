@@ -1,6 +1,7 @@
 import asyncio
 import json
 import sqlite3
+import time
 from datetime import date, timedelta
 from uuid import uuid4
 
@@ -830,6 +831,49 @@ def test_policy_cache_reuse_and_property_change_invalidates(tmp_path):
     gateway.context.documents = [confirmed_lease("own-doc")]
     execute(service, state)
     assert len(calls) == 2
+
+
+@pytest.mark.parametrize("status", ["ok", "empty"])
+def test_policy_receipt_expires_from_original_result(tmp_path, monkeypatch, status):
+    # 같은 요청의 재응답은 원본 결과(또는 빈 결과를 요청한 시각)의 만료를 따라야 한다.
+    now = time.time()
+    monkeypatch.setattr("app.orchestration.service.time.time", lambda: now)
+
+    async def policy(call):
+        return response(call) if status == "ok" else response(call, {}, status="empty")
+
+    service, _, state = setup(tmp_path, handlers={Agent.POLICY: Adapter(policy, test_only=True)})
+    principal = Principal("alice", "Bearer test")
+    assert execute(service, state).status == status
+    # 성공 결과는 299초에 재조회하더라도 최초 캐시 시각이 기준이다.
+    if status == "ok":
+        monkeypatch.setattr("app.orchestration.service.time.time", lambda: now + 299)
+    request = Turn(request_id=uuid4(), expected_revision=service.store.read("alice", state.id).revision, message="정책 분석")
+    first = asyncio.run(service.turn(principal, state.id, request))
+    assert first.status == status
+    assert asyncio.run(service.turn(principal, state.id, request)) == first
+    monkeypatch.setattr("app.orchestration.service.time.time", lambda: now + (300 if status == "ok" else 600))
+    replay = asyncio.run(service.turn(principal, state.id, request))
+    assert replay.status == "stale" and not replay.data
+
+
+def test_old_duplicate_policy_cache_is_not_reused(tmp_path):
+    # 이전 버전이 저장한 중복 정책도 새 요청과 이전 결과 보기에서 다시 검증한다.
+    calls = []
+    async def policy(call):
+        calls.append(call)
+        return response(call)
+    service, _, state = setup(tmp_path, handlers={Agent.POLICY: Adapter(policy, test_only=True)})
+    assert execute(service, state).status == "ok"
+    saved = service.store.read("alice", state.id)
+    item = {"id": "same", "title": "가상 정책", "eligibility": "needs_check"}
+    saved.result_cache[Agent.POLICY.value].data = {"policies": [item, item]}
+    with sqlite3.connect(service.store.path) as db:
+        db.execute("UPDATE conversations SET state=? WHERE id=?", (saved.model_dump_json(), str(state.id)))
+    service.interpreter = Interpreter(Intent.PREVIOUS)
+    assert execute(service, state).status == "empty"
+    service.interpreter = Interpreter(Intent.POLICY)
+    assert execute(service, state).status == "ok" and len(calls) == 2
 
 
 def test_late_agent_result_not_published(tmp_path):

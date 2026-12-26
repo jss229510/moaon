@@ -1,3 +1,4 @@
+# 기존 그래프에 입력 검증과 에이전트 노드를 연결한다.
 from langgraph.graph import END, START, StateGraph
 
 from app.agents.supervisor import supervisor

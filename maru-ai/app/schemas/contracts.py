@@ -1,3 +1,4 @@
+# 기존 그래프 API의 요청별 필수 입력과 응답 형태를 검증한다.
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints, field_validator
@@ -23,6 +24,7 @@ class HouseComparePayload(BaseModel):
     def at_least_two(cls, ids: list[str]) -> list[str]:
         # 중복을 제거한 뒤 서로 다른 매물이 둘 이상인지 확인한다.
         unique = list(dict.fromkeys(ids))
+        # 중복을 제거한 뒤 서로 다른 매물 두 개가 있어야 비교할 수 있다.
         if len(unique) < 2:
             raise ValueError("비교할 집을 2개 이상 선택하세요")
         return unique

@@ -1,3 +1,4 @@
+# 사용자에게 노출할 수 있는 오류 코드와 공통 오류 객체를 관리한다.
 # 외부로 내보낼 수 있는 오류 코드만 허용한다.
 PUBLIC_CODES = frozenset("""
 SERVICE_NOT_CONFIGURED SERVICE_AUTH_REQUIRED USER_CONTEXT_REQUIRED USER_CONTEXT_MISMATCH

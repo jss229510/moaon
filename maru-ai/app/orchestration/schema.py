@@ -1,3 +1,4 @@
+# 총괄 전반에서 재사용하는 입력 제약과 식별 정보 마스킹을 정의한다.
 """Shared validation primitives used by the coordinator and its domain modules."""
 import re
 from typing import Annotated
