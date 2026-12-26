@@ -3,10 +3,9 @@ import React, { useEffect, useRef, useState } from "react";
 
 // 개발 모드: 메일이 도착한 것처럼 잠시 뒤 인증번호를 자동으로 채운다.
 const DEV_CODE_AUTOFILL_DELAY = 5000;
-import { loginAccount, loginWithGoogleDemo, registerAccount } from "../utils/authStore";
+import { linkGoogleAccount, loginAccount, loginWithGoogleCode, registerAccount } from "../utils/authStore";
 
 const socialLogins = [
-  ["google", "Google", "https://cdn.simpleicons.org/google/4285F4"],
   ["naver", "네이버", "https://cdn.simpleicons.org/naver/03C75A"],
   ["kakao", "카카오", "https://cdn.simpleicons.org/kakaotalk/3C1E1E"],
   ["github", "GitHub", "https://cdn.simpleicons.org/github/181717"],
@@ -33,11 +32,115 @@ function AuthPage({ mode, onModeChange, onComplete }) {
   const [isVerifyingCode, setIsVerifyingCode] = useState(false);
   const autofillTimer = useRef(null);
   const [socialLoading, setSocialLoading] = useState("");
+  const [googleTermsAccepted, setGoogleTermsAccepted] = useState(false);
+  const [linkPending, setLinkPending] = useState(false);
+  const [linkUserId, setLinkUserId] = useState("");
+  const [linkPassword, setLinkPassword] = useState("");
+  const [linkError, setLinkError] = useState("");
+  const googleTicket = useRef(null);
+  const googleCodeClient = useRef(null);
+  const linkDialog = useRef(null);
+  const googleCallback = useRef(null);
+  googleCallback.current = async ({ code }) => {
+    if (!code) { setSocialLoading(""); return setError("Google 인증 정보를 받지 못했어요."); }
+    setSocialLoading("google");
+    const result = await loginWithGoogleCode(code, googleTermsAccepted);
+    setSocialLoading("");
+    if (!result.ok) {
+      googleTicket.current = result.status === 409 ? result.linkTicket : null;
+      setLinkPending(Boolean(googleTicket.current));
+      setLinkError("");
+      return setError(googleTicket.current ? "" : result.message);
+    }
+    googleTicket.current = null;
+    setLinkPending(false);
+    onComplete(result.user, false);
+  };
+
+  const handleGoogleLink = async () => {
+    if (!googleTicket.current || !linkUserId.trim() || !linkPassword) {
+      setLinkError("기존 사용자 ID와 비밀번호를 입력해 주세요.");
+      return;
+    }
+    setLinkError("");
+    setSocialLoading("google-link");
+    const ticket = googleTicket.current;
+    googleTicket.current = null;
+    const result = await linkGoogleAccount({ linkTicket: ticket, userId: linkUserId.trim(), password: linkPassword });
+    setSocialLoading("");
+    setLinkPassword("");
+    if (!result.ok) {
+      setLinkPending(false);
+      return setError(result.message);
+    }
+    googleTicket.current = null;
+    setLinkPending(false);
+    onComplete(result.user, false);
+  };
+
+  const closeGoogleLink = () => {
+    if (socialLoading === "google-link") return;
+    googleTicket.current = null;
+    setLinkPending(false);
+    setLinkUserId("");
+    setLinkPassword("");
+    setLinkError("");
+  };
+
+  const handleGoogleLogin = () => {
+    if (!googleCodeClient.current) return setError("Google 로그인 준비 중이에요. 잠시 후 다시 시도해 주세요.");
+    setError("");
+    setSocialLoading("google");
+    try { googleCodeClient.current.requestCode(); }
+    catch { setSocialLoading(""); setError("Google 로그인 창을 열지 못했어요."); }
+  };
+
+  useEffect(() => {
+    const dialog = linkDialog.current;
+    if (!linkPending || !dialog) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    dialog.showModal();
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      if (dialog.open) dialog.close();
+    };
+  }, [linkPending]);
+
+  useEffect(() => {
+    if (!isLogin) return undefined;
+    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+    if (!clientId) return undefined;
+    let active = true;
+    const render = () => {
+      if (!active || !window.google?.accounts?.oauth2) return;
+      googleCodeClient.current = window.google.accounts.oauth2.initCodeClient({
+        client_id: clientId, scope: "openid email profile", ux_mode: "popup",
+        callback: (response) => googleCallback.current(response),
+        error_callback: () => { if (active) { setSocialLoading(""); setError("Google 로그인 창을 열지 못했어요. 다시 시도해 주세요."); } },
+      });
+    };
+    let script = document.querySelector('script[src="https://accounts.google.com/gsi/client"]');
+    if (!script) {
+      script = document.createElement("script");
+      script.src = "https://accounts.google.com/gsi/client";
+      script.async = true;
+      document.head.appendChild(script);
+    }
+    const fail = () => { if (active) setError("Google 로그인 화면을 불러오지 못했어요."); };
+    script.addEventListener("load", render);
+    script.addEventListener("error", fail);
+    render();
+    return () => { active = false; googleCodeClient.current = null; script.removeEventListener("load", render); script.removeEventListener("error", fail); };
+  }, [isLogin]);
 
   useEffect(() => () => window.clearTimeout(autofillTimer.current), []);
 
   const switchMode = (nextMode) => {
     setError("");
+    googleTicket.current = null;
+    setLinkPending(false);
+    setLinkPassword("");
     onModeChange(nextMode);
   };
 
@@ -118,22 +221,8 @@ function AuthPage({ mode, onModeChange, onComplete }) {
     onComplete(result.user, false);
   };
 
-  // TODO(임시): Google 버튼은 데모 계정으로 바로 로그인합니다. 나머지 소셜 로그인은 준비 중입니다.
   const handleSocialLogin = async (provider) => {
-    if (provider !== "google") {
-      setError("소셜 로그인은 준비 중이에요. 기본정보로 로그인해 주세요.");
-      return;
-    }
-    if (socialLoading) return;
-    setError("");
-    setSocialLoading(provider);
-    const result = await loginWithGoogleDemo();
-    setSocialLoading("");
-    if (!result.ok) {
-      setError(result.message);
-      return;
-    }
-    onComplete(result.user, false);
+    setError(`${provider} 로그인은 준비 중이에요. 기본정보로 로그인해 주세요.`);
   };
 
   const handleSignup = async (event) => {
@@ -206,6 +295,20 @@ function AuthPage({ mode, onModeChange, onComplete }) {
         .auth-v2-switch{margin:clamp(10px,2vh,21px) 0 0;text-align:center;color:var(--color-text-muted);font-size:13px}
         .auth-v2-agree{margin:clamp(8px,1.5vh,15px) 0;color:var(--color-text-muted);font-size:12px}
         .auth-v2-error{font-size:12px}
+        .auth-link-dialog{width:min(440px,calc(100vw - 32px));max-height:calc(100dvh - 32px);box-sizing:border-box;overflow:auto;padding:28px;border:1px solid var(--color-border);border-radius:16px;background:var(--color-surface);color:var(--color-text);box-shadow:0 20px 60px #0003}
+        .auth-link-dialog::backdrop{background:#0008}
+        .auth-link-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+        .auth-link-head h2{margin:0;font-size:21px;letter-spacing:-.03em}
+        .auth-link-close{width:34px;height:34px;flex:none;border:0;border-radius:8px;background:transparent;color:var(--color-text-muted);font-size:24px;line-height:1;cursor:pointer}
+        .auth-link-close:hover{background:var(--color-background);color:var(--color-text)}
+        .auth-link-description{margin:10px 0 22px;color:var(--color-text-muted);font-size:14px;line-height:1.6}
+        .auth-link-fields{display:grid;gap:14px}
+        .auth-link-actions{display:flex;gap:10px;margin-top:22px}
+        .auth-link-actions button{height:44px;border-radius:8px;font-size:14px;font-weight:800;cursor:pointer}
+        .auth-link-cancel{flex:1;border:1px solid var(--color-border);background:var(--color-surface);color:var(--color-text)}
+        .auth-link-submit{flex:2;border:1px solid var(--color-primary-strong);background:var(--color-primary-strong);color:#fff}
+        .auth-link-actions button:disabled{opacity:.55;cursor:wait}
+        .auth-link-dialog :focus-visible{outline:2px solid var(--color-primary);outline-offset:2px}
         .auth-v2.signup .auth-v2-copy{grid-column:2;grid-row:1}
         .auth-v2.signup .auth-v2-card-wrap{grid-column:1;grid-row:1}
         @media(min-width:901px){
@@ -281,6 +384,14 @@ function AuthPage({ mode, onModeChange, onComplete }) {
             </button>
             <div className="auth-v2-divider">또는 소셜 계정으로 로그인</div>
             <div className="auth-v2-socials">
+              {import.meta.env.VITE_GOOGLE_CLIENT_ID ? (
+                <button type="button" onClick={handleGoogleLogin} disabled={Boolean(socialLoading)} aria-busy={socialLoading === "google"}>
+                  <img src="https://developers.google.com/identity/images/g-logo.png" alt="" />
+                  {socialLoading === "google" ? "Google 로그인 중…" : "Google로 로그인"}
+                </button>
+              ) : (
+                <button type="button" disabled>Google 로그인 설정 필요</button>
+              )}
               {socialLogins.map(([provider, label, icon]) => (
                 <button key={provider} type="button" onClick={() => handleSocialLogin(provider)} disabled={Boolean(socialLoading)} aria-busy={socialLoading === provider}>
                   <img src={icon} alt="" />
@@ -288,6 +399,9 @@ function AuthPage({ mode, onModeChange, onComplete }) {
                 </button>
               ))}
             </div>
+            <label className="auth-v2-agree">
+              <input type="checkbox" checked={googleTermsAccepted} onChange={(event) => setGoogleTermsAccepted(event.target.checked)} /> Google로 처음 가입할 때 필수 약관에 동의합니다
+            </label>
             <p className="auth-v2-switch">
               아직 회원이 아니신가요?{" "}
               <button
@@ -386,6 +500,29 @@ function AuthPage({ mode, onModeChange, onComplete }) {
           </form>
         )}
       </div>
+      <dialog ref={linkDialog} className="auth-link-dialog" aria-labelledby="auth-link-title" aria-describedby="auth-link-description"
+        onCancel={(event) => { event.preventDefault(); closeGoogleLink(); }}>
+        <form onSubmit={(event) => { event.preventDefault(); handleGoogleLink(); }}>
+          <div className="auth-link-head">
+            <h2 id="auth-link-title">기존 계정에 Google 연결</h2>
+            <button className="auth-link-close" type="button" onClick={closeGoogleLink} disabled={socialLoading === "google-link"} aria-label="닫기">×</button>
+          </div>
+          <p id="auth-link-description" className="auth-link-description">이미 가입된 이메일이에요. 기존 계정의 ID와 비밀번호를 확인한 뒤 Google 계정을 연결합니다.</p>
+          <div className="auth-link-fields">
+            <label className="auth-v2-field">기존 사용자 ID
+              <input value={linkUserId} onChange={(event) => setLinkUserId(event.target.value)} autoComplete="username" autoFocus />
+            </label>
+            <label className="auth-v2-field">기존 비밀번호
+              <input type="password" value={linkPassword} onChange={(event) => setLinkPassword(event.target.value)} autoComplete="current-password" />
+            </label>
+          </div>
+          {linkError && <p className="auth-v2-error" role="alert" style={{ color: "#c45e4f", fontWeight: 800 }}>{linkError}</p>}
+          <div className="auth-link-actions">
+            <button className="auth-link-cancel" type="button" onClick={closeGoogleLink} disabled={socialLoading === "google-link"}>취소</button>
+            <button className="auth-link-submit" type="submit" disabled={Boolean(socialLoading)}>{socialLoading === "google-link" ? "연결 중…" : "계정 연결"}</button>
+          </div>
+        </form>
+      </dialog>
     </section>
   );
 }

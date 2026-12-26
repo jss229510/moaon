@@ -41,6 +41,7 @@ export async function apiRequest(path, options = {}) {
     const error = new Error(payload?.detail || payload?.message || (payload ? "요청 처리에 실패했어요." : errorText) || "요청 처리에 실패했어요.");
     error.status = response.status;
     error.code = payload?.error_code ?? null;
+    error.linkTicket = typeof payload?.linkTicket === "string" ? payload.linkTicket : null;
     throw error;
   }
   if (response.status === 204) return null;

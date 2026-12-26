@@ -4,6 +4,15 @@ package com.housing.domain.user.controller;
 import com.housing.domain.user.dto.EmailVerificationRequests;
 import com.housing.domain.user.service.EmailVerificationService;
 import com.housing.global.auth.LocalAuthService;
+import com.housing.global.auth.GoogleLoginService;
+import com.housing.global.auth.GoogleCodeExchange;
+import com.housing.global.auth.GoogleTokenVerifier;
+import com.housing.global.auth.GoogleLinkTickets;
+import jakarta.servlet.http.HttpServletRequest;
+import java.util.Map;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -25,6 +34,13 @@ public class UserController {
 
     private final EmailVerificationService emailVerificationService;
     private final LocalAuthService localAuthService;
+    private final GoogleLoginService googleLoginService;
+    private final GoogleCodeExchange googleCodeExchange;
+    private final GoogleTokenVerifier googleTokenVerifier;
+    private final GoogleLinkTickets googleLinkTickets;
+
+    @Value("${app.google.frontend-origin:http://localhost:5173}")
+    private String googleFrontendOrigin;
 
     @PostMapping("/email-verifications")
     public java.util.Map<String, String> sendEmailVerificationCode(
@@ -52,6 +68,37 @@ public class UserController {
     @PostMapping("/login")
     public LocalAuthService.AuthenticatedUser login(@Valid @RequestBody LoginRequest request) {
         return localAuthService.login(request.userId(), request.password());
+    }
+
+    @PostMapping("/login/google")
+    public ResponseEntity<?> googleLogin(@Valid @RequestBody GoogleLoginRequest request, HttpServletRequest http) {
+        requireGoogleOrigin(http);
+        var identity = googleTokenVerifier.verify(googleCodeExchange.exchange(request.code()));
+        try {
+            return ResponseEntity.ok(googleLoginService.loginIdentity(identity, request.termsAccepted()));
+        } catch (ResponseStatusException exception) {
+            if (exception.getStatusCode().value() != 409) throw exception;
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("linkTicket", googleLinkTickets.issue(identity)));
+        }
+    }
+
+    public record GoogleLoginRequest(@NotBlank @Size(max = 4096) String code, boolean termsAccepted) {}
+
+    @PostMapping("/login/google/link")
+    public LocalAuthService.AuthenticatedUser linkGoogle(@Valid @RequestBody GoogleLinkRequest request, HttpServletRequest http) {
+        requireGoogleOrigin(http);
+        return googleLoginService.linkIdentity(googleLinkTickets.consume(request.linkTicket()), request.userId(), request.password());
+    }
+
+    public record GoogleLinkRequest(@NotBlank @Size(max = 128) String linkTicket,
+                                    @NotBlank @Pattern(regexp = "[a-zA-Z0-9_-]{3,40}") String userId,
+                                    @NotBlank @Size(max = 72) String password) {}
+
+    private void requireGoogleOrigin(HttpServletRequest request) {
+        if (!googleFrontendOrigin.equals(request.getHeader("Origin"))
+                || !"XmlHttpRequest".equals(request.getHeader("X-Requested-With"))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "잘못된 인증 요청입니다.");
+        }
     }
 
     @GetMapping("/me")

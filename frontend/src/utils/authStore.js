@@ -4,7 +4,7 @@ import {
   clearServerSession,
   getServerSession,
   saveServerSession,
-} from "./apiClient";
+} from "./apiClient.js";
 
 function publicUser(session) {
   return {
@@ -44,20 +44,28 @@ export async function loginAccount({ userId, password }) {
   }
 }
 
-// TODO(임시): 실제 Google OAuth를 붙이기 전까지 쓰는 데모 계정 자동 로그인입니다. 배포 전에 지워 주세요.
-const GOOGLE_DEMO_ACCOUNT = {
-  email: "google.demo@example.com",
-  userId: "google_demo",
-  nickname: "구글 사용자",
-  password: "google-demo-2026",
-};
+export async function loginWithGoogleCode(code, termsAccepted = false) {
+  try {
+    const session = await apiRequest("/api/users/login/google", {
+      method: "POST", headers: { "X-Requested-With": "XmlHttpRequest" }, body: JSON.stringify({ code, termsAccepted }),
+    });
+    saveServerSession(session);
+    return { ok: true, user: publicUser(session) };
+  } catch (error) {
+    return { ok: false, status: error.status, linkTicket: error.linkTicket, message: error.status === 428 ? "처음 Google 계정으로 가입하려면 필수 약관에 동의해 주세요." : error.status === 409 ? "기존 계정과 충돌합니다. 기존 로그인 정보로 연결할 수 있어요." : error.message || "Google 로그인에 실패했어요." };
+  }
+}
 
-// 계정은 DB에 미리 만들어 둡니다. 없을 때 자동 가입을 하면 SMTP가 설정된 서버에서는 실제 인증 메일이 나가므로 하지 않습니다.
-export async function loginWithGoogleDemo() {
-  const { userId, password } = GOOGLE_DEMO_ACCOUNT;
-  const result = await loginAccount({ userId, password });
-  if (result.ok) return result;
-  return { ok: false, message: `임시 Google 로그인(데모 계정 ${userId})에 실패했어요. ${result.message}` };
+export async function linkGoogleAccount({ linkTicket, userId, password }) {
+  try {
+    const session = await apiRequest("/api/users/login/google/link", {
+      method: "POST", headers: { "X-Requested-With": "XmlHttpRequest" }, body: JSON.stringify({ linkTicket, userId, password }),
+    });
+    saveServerSession(session);
+    return { ok: true, user: publicUser(session) };
+  } catch (error) {
+    return { ok: false, message: "계정을 연결하지 못했어요. Google 로그인부터 다시 시도해 주세요." };
+  }
 }
 
 export async function changePassword({ currentPassword, newPassword }) {
