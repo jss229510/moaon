@@ -6,6 +6,7 @@ import { policyExamples, policyPortals, policyRegions } from "../data/policyLibr
 import { filterPolicies, safeExternalUrl } from "../data/policyLibraryUtils";
 import { loadUserState } from "../utils/userStateSync";
 import { readSavedPolicyIds, writeSavedPolicies } from "../features/policies/savedPolicies";
+import LhRequirements from "./LhRequirements";
 import "./SupportPage.css";
 
 const categories = ["전체", "월세·주거비", "전세·금융", "공공임대", "이사·중개비", "기타 주거지원"];
@@ -16,7 +17,7 @@ const emptyFilters = { keyword: "", region: "전체 지역", source: "전체 기
 const readSaved = readSavedPolicyIds;
 
 function getDocumentSections(policy) {
-  const sections = [["제출 서류", policy.documents]];
+  const sections = policy.source === "lh" ? [] : [["제출 서류", policy.documents]];
 
   if (policy.source === "lh" && policy.attachments?.trim()) {
     sections.push(["공고문 및 첨부파일", policy.attachments]);
@@ -35,7 +36,7 @@ function PolicyDetail({ policy, saved, onSave, onClose }) {
   }, []);
   const sections = [
     ["정책 소개", policy.description], ["지원 내용", policy.benefit],
-    ["지원 대상", policy.eligibility], ["신청 기간", policy.period],
+    ...(policy.source === "lh" ? [] : [["지원 대상", policy.eligibility]]), ["신청 기간", policy.period],
     ["신청 방법", policy.applicationMethod], 
     ...getDocumentSections(policy),
   ];
@@ -46,6 +47,7 @@ function PolicyDetail({ policy, saved, onSave, onClose }) {
       {policy.example && <p className="pl-example-note">화면 구성을 위한 예시입니다. 실제 모집 중인 공고가 아닙니다.</p>}
       <div className="pl-tags"><span>{policy.category}</span><span className="pl-region-tag"><FiMapPin />{policy.region}</span></div>
       <h2 id="policy-detail-title">{policy.title}</h2><p className="pl-detail-org">{policy.organization} · {policy.source === "youth" ? "온통청년" : "LH청약플러스"}</p>
+      {policy.source === "lh" && <LhRequirements policy={policy} />}
       <dl className="pl-detail-sections">{sections.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || "세부 내용은 공식 공고 원문에서 확인해 주세요."}</dd></div>)}</dl>
       <p className="pl-detail-notice"><FiInfo /> 신청 자격과 일정은 해당 기관의 최신 공고를 확인해 주세요.</p>
     </div>
@@ -147,8 +149,8 @@ export default function SupportPage({ initialRegion = "", initialSavedOnly = fal
             <div className="pl-row-main"><div className="pl-row-meta"><span className="pl-type-tag">{policy.category}</span><span>{policy.organization || (policy.source === "youth" ? "온통청년" : "LH청약플러스")}</span>{policy.example && <span className="pl-example-tag">예시</span>}</div><button className="pl-title-button" type="button" onClick={() => setSelected(current => embedded && current?.id === policy.id ? null : policy)}>{policy.title}</button><p>{policy.benefit || policy.description || "지원 내용은 공고 원문에서 확인해 주세요."}</p><span className="pl-row-date"><FiFileText /> {policy.period || "신청 기간은 원문 확인"}</span></div>
             <div className="pl-row-region"><FiMapPin /><span>{policy.region || "지역 확인"}</span></div><div className="pl-row-status"><span className={`pl-status ${["접수중", "상시"].includes(policy.status) ? "open" : policy.status === "마감" ? "closed" : ""}`}>{policy.status || "공고 확인"}</span><button type="button" onClick={() => setSelected(current => embedded && current?.id === policy.id ? null : policy)}>상세 보기</button></div><button type="button" className={`pl-bookmark ${saved.includes(policy.id) ? "is-saved" : ""}`} aria-label={`${policy.title} ${saved.includes(policy.id) ? "저장 해제" : "저장"}`} aria-pressed={saved.includes(policy.id)} onClick={() => toggleSave(policy.id)}><FiBookmark fill={saved.includes(policy.id) ? "currentColor" : "none"} /></button>
             {embedded && selected?.id === policy.id && <div className="pl-inline-detail">
-              <div><h3>지원 대상과 조건</h3><p>{policy.eligibility || "자격 조건은 공식 공고에서 확인해 주세요."}</p><span>개인별 자격: 추가 확인 필요</span></div>
-              <dl>{[["지원 내용", policy.benefit], ["신청 기간", policy.period], ["신청 방법", policy.applicationMethod], ["필요 서류", policy.documents]].map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value || "공식 공고 확인 필요"}</dd></div>)}{safeExternalUrl(policy.originalUrl) && <div><dt>공식 출처</dt><dd><a href={safeExternalUrl(policy.originalUrl)} target="_blank" rel="noopener noreferrer">공고 원문 보기</a></dd></div>}</dl>
+              {policy.source === "lh" ? <LhRequirements policy={policy} /> : <div><h3>지원 대상과 조건</h3><p>{policy.eligibility || "자격 조건은 공식 공고에서 확인해 주세요."}</p><span>개인별 자격: 추가 확인 필요</span></div>}
+              <dl>{[["지원 내용", policy.benefit], ["신청 기간", policy.period], ["신청 방법", policy.applicationMethod], ...(policy.source === "lh" ? [] : [["필요 서류", policy.documents]])].map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value || "공식 공고 확인 필요"}</dd></div>)}{safeExternalUrl(policy.originalUrl) && <div><dt>공식 출처</dt><dd><a href={safeExternalUrl(policy.originalUrl)} target="_blank" rel="noopener noreferrer">공고 원문 보기</a></dd></div>}</dl>
             </div>}
           </article>)}
         </div>

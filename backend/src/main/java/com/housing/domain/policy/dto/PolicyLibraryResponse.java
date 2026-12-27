@@ -4,13 +4,16 @@ package com.housing.domain.policy.dto;
 import java.time.Instant;
 import java.util.List;
 
+import tools.jackson.databind.JsonNode;
+
 public record PolicyLibraryResponse(List<Item> items, List<Source> sources) {
     public record Item(
             String id, String title, String organization, String source, String category,
             String region, String description, String eligibility, String benefit,
             String applicationMethod, String documents, String period, String status,
             String publishedAt, String updatedAt, String originalUrl, String attachments,
-            List<ApplicantSummary> applicantSummaries) {
+            List<ApplicantSummary> applicantSummaries,
+            JsonNode lhDisplay) {
         public Item {
             applicantSummaries = applicantSummaries == null
                     ? List.of()
@@ -24,7 +27,7 @@ public record PolicyLibraryResponse(List<Item> items, List<Source> sources) {
                 String publishedAt, String updatedAt, String originalUrl, String attachments) {
             this(id, title, organization, source, category, region, description,
                     eligibility, benefit, applicationMethod, documents, period, status,
-                    publishedAt, updatedAt, originalUrl, attachments, List.of());
+                    publishedAt, updatedAt, originalUrl, attachments, List.of(), null);
         }
     }
 

@@ -1,0 +1,14 @@
+.pl-lh.lh-compact { margin: 16px 0; }
+.pl-lh.lh-compact details { margin: 10px 0; border: 1px solid var(--color-border, #dededb); border-radius: 10px; }
+.pl-lh.lh-compact summary { cursor: pointer; padding: 13px 16px; font-weight: 700; }
+.pl-lh.lh-compact details > div { padding: 12px 16px; border-top: 1px solid var(--color-border, #dededb); font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; white-space: pre-wrap; }
+.pl-lh.lh-compact p { color: var(--color-text-muted, #626765); font-size: 13px; line-height: 1.6; margin: 6px 0 14px; }
+.pl-lh.lh-compact ul { padding-left: 20px; margin: 6px 0; }
+.pl-lh.lh-compact .lh-targets { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; list-style: none; }
+.pl-lh.lh-compact .lh-targets li { background: #e9e9e1; color: #000000; border-radius: 10px; padding: 5px 10px; font-weight: 600; }
+.pl-lh.lh-compact details details summary { font-size: 14px; padding: 10px 12px; }
+.pl-lh.lh-compact summary:focus-visible { outline: 2px solid #157766; outline-offset: 2px; }
+@media (max-width: 540px) {
+  .pl-lh.lh-compact details > div { padding: 10px; }
+  .pl-lh.lh-compact details details > div { padding: 8px; }
+}

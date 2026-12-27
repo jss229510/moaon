@@ -38,7 +38,7 @@ def sync_lh_policies(sync_date):
 
             print(
                 f"LH 상세 처리 실패: {notice.get('PAN_ID')} "
-                f"{type(error).__name__}"
+                f"{type(error).__name__} - {error}"
             )
 
         details.append(record)

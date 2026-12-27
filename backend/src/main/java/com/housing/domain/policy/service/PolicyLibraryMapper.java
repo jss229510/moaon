@@ -155,6 +155,7 @@ public final class PolicyLibraryMapper {
         }
 
         JsonNode extraction = node.path("extracted_requirements");
+        JsonNode lhDisplay = extraction.path("lhDisplay");
         String extractedEligibility = formatLhRequirements(
                 extraction, "eligibility", "category");
         String extractedDocuments = formatLhRequirements(
@@ -183,7 +184,8 @@ public final class PolicyLibraryMapper {
                 text(node, "PAN_NT_ST_DT"),
                 url.isBlank() ? "https://apply.lh.or.kr/" : url,
                 String.join("\n", attachments),
-                readApplicantSummaries(extraction));
+                readApplicantSummaries(extraction),
+                lhDisplay.isObject() ? lhDisplay : null);
     }
 
     private static List<ApplicantSummary> readApplicantSummaries(JsonNode extraction) {
@@ -235,8 +237,10 @@ public final class PolicyLibraryMapper {
                 }
             }
 
+            String file = text(extraction.path("files"), text(item, "file_id"));
             String reference = pages.isEmpty() ? ""
-                    : " [공고문 " + String.join(", ", pages) + "쪽]";
+                    : " [" + (file.isBlank() ? "공고문" : file)
+                    + " " + String.join(", ", pages) + "쪽]";
 
             groups.computeIfAbsent(group, key -> new LinkedHashMap<>())
                     .computeIfAbsent(label, key -> new LinkedHashSet<>())

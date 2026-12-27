@@ -50,7 +50,7 @@ def won(value):
 
 
 # Spring 응답을 총괄 AI가 사용하는 공통 대화 맥락으로 변환한다.
-def map_snapshot(raw_conditions, journey, files) -> Context:
+def map_snapshot(raw_conditions, journey, files, *, address_region=None) -> Context:
     raw = raw_conditions or {}
     journey = journey or {}
     # Spring 응답의 기본 구조가 다르면 사용자 맥락을 만들지 않는다.
@@ -107,7 +107,8 @@ def map_snapshot(raw_conditions, journey, files) -> Context:
         except ValueError:
             return None
 
-    properties = [Property(id=item["id"], title=item["title"], region=None,
+    properties = [Property(id=item["id"], title=item["title"], 
+                           region=address_region(item.get("address")) if address_region and item["id"] == group.get("selectedId") else None,
                            deposit_won=won(item.get("deposit")), monthly_rent_won=won(item.get("rent")),
                            maintenance_won=won(item.get("maintenance")), area_square_meters=item.get("area"),
                            source_kind=item.get("sourceKind") if item.get("sourceKind") in ("SAMPLE", "RENTAL_TRANSACTION") else None,
@@ -122,9 +123,10 @@ def map_snapshot(raw_conditions, journey, files) -> Context:
 
 class SpringGateway:
     """Only existing, owner-scoped GET APIs. No arbitrary URL, path, redirect or write."""
-    def __init__(self, base_url: str, transport=None):
+    def __init__(self, base_url: str, transport=None, *, address_region=None):
         self.base_url = origin(base_url)
         self.transport = transport
+        self.address_region = address_region
 
     # Spring 인증 결과와 요청의 사용자 ID가 일치하는지 확인한다.
     async def authorize(self, principal: Principal):
@@ -183,7 +185,7 @@ class SpringGateway:
             try:
                 # 세 조회는 서로의 결과에 의존하지 않는다.
                 values = await asyncio.gather(read("/api/my/state/conditions"), read("/api/my/state/journey"), read("/api/my/contract-files"))
-                return map_snapshot(*values)
+                return map_snapshot(*values, address_region=self.address_region)
             except CoordinationError:
                 raise
             except httpx.TimeoutException:

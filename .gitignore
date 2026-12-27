@@ -4,3 +4,10 @@ data-raw/
 *.md
 !README.md
 /.poetry-cache/
+ai_policy/data/lh_batch/
+
+# 작업용 결과물
+/output/
+# Python 캐시
+__pycache__/
+*.pyc

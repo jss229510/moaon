@@ -116,7 +116,14 @@ def create_app(orchestrator=None, *, service_token=None, testing=False, property
             interpreter = HybridInterpreter(OpenAIInterpreter(os.environ["OPENAI_API_KEY"], os.environ.get("MOAON_OPENAI_MODEL", "gpt-4.1-mini"))) if os.environ.get("OPENAI_API_KEY") else RuleInterpreter()
             try:
                 agents = property_agents if property_agents is not None else property_registry()
-                application.state.coordinator = Orchestrator(StateStore(path), SpringGateway(spring), interpreter, agents)
+                if property_agents is None and os.getenv("MARU_POLICY_ENABLED") == "1":
+                    from policy_agent.matching import region_from_address
+                    from policy_agent.service import policy_adapter
+                    agents.adapters[Agent.POLICY] = policy_adapter(spring)
+                    gateway = SpringGateway(spring, address_region=region_from_address)
+                else:
+                    gateway = SpringGateway(spring)
+                application.state.coordinator = Orchestrator(StateStore(path), gateway, interpreter, agents)
             except sqlite3.OperationalError as error:
                 # DB 잠금은 일시적 오류로 분류하고 다른 저장소 오류와 구분한다.
                 if is_sqlite_locked(error):
