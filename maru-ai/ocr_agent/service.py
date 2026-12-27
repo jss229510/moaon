@@ -14,6 +14,8 @@ def document_inputs(documents: list[Document], document_id: str | None, selected
     if document and not document.can_analyze():
         return document, None, []
     missing = ["selected_property"] if selected is None else []
+    if selected is not None and selected.source_kind in ("SAMPLE", "RENTAL_TRANSACTION"):
+        missing.append("selected_property_verified")
     if document is None:
         missing.append("document_id")
     return document, selected, missing

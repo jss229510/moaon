@@ -68,6 +68,45 @@ def response(call, data=None, **overrides):
     return AgentReply(**(values | overrides))
 
 
+@pytest.mark.parametrize("source", ["SAMPLE", "RENTAL_TRANSACTION"])
+def test_unverified_listing_source_cannot_start_policy_analysis(tmp_path, source):
+    calls = []
+    async def policy(call):
+        calls.append(call)
+        return response(call)
+    context = owned_context()
+    context.properties[0].source_kind = source
+    service, _, state = setup(tmp_path, context=context, handlers={Agent.POLICY: Adapter(policy, test_only=True)})
+    reply = execute(service, state)
+    assert reply.status == "waiting" and "selected_property_verified" in reply.missing_fields
+    assert calls == []
+
+
+@pytest.mark.parametrize("source", ["SAMPLE", "RENTAL_TRANSACTION"])
+def test_unverified_listing_source_cannot_start_document_analysis(tmp_path, source):
+    calls = []
+    async def handler(call):
+        calls.append(call)
+        return response(call)
+    context = owned_context()
+    context.properties[0].source_kind = source
+    context.documents = [confirmed_lease("doc")]
+    service, _, state = setup(tmp_path, Interpreter(Intent.DOCUMENT), context,
+                              {agent: Adapter(handler, test_only=True) for agent in (Agent.OCR, Agent.DOCUMENT)})
+    reply = execute(service, state, document_id="doc")
+    assert reply.status == "waiting"
+    assert "selected_property_verified" in reply.missing_fields
+    assert calls == []
+
+
+def test_snapshot_retains_listing_provenance_and_contract_date():
+    snapshot = map_snapshot({}, {"area": {"city": "부산", "name": "수영구"},
+        "regions": {"부산 수영구": {"selectedId": "h", "homes": [{"id": "h", "title": "사례",
+            "sourceKind": "RENTAL_TRANSACTION", "contractDate": "2026-01-02"}]}}}, [])
+    assert snapshot.properties[0].source_kind == "RENTAL_TRANSACTION"
+    assert snapshot.properties[0].contract_date.isoformat() == "2026-01-02"
+
+
 # 테스트마다 별도의 임시 SQLite와 에이전트 대역을 사용한다.
 def setup(tmp_path, interpreter=None, context=None, handlers=None, **options):
     store = StateStore(tmp_path / f"state-{uuid4()}.sqlite")

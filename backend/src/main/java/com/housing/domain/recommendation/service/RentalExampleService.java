@@ -138,7 +138,7 @@ public final class RentalExampleService {
                 }
                 List<RentTransaction> transactions;
                 try {
-                    transactions = rents.fetch(type, neighborhood.regionCode().substring(0, 5), month);
+                    transactions = rents.fetchWithinDeadline(type, neighborhood.regionCode().substring(0, 5), month, deadline);
                     successes++;
                 } catch (IOException unavailable) {
                     partial = true;

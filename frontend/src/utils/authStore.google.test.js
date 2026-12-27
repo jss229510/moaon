@@ -50,3 +50,17 @@ test("서버 인증 실패 시 세션을 생성하지 않는다", async () => {
   assert.equal(result.ok, false);
   assert.equal(saved, false);
 });
+
+test("기존 계정 충돌 시 연결 확인값만 전달하고 세션은 저장하지 않는다", async () => {
+  let saved = false;
+  globalThis.window = {
+    sessionStorage: { getItem: () => null, setItem: () => { saved = true; }, removeItem() {} },
+    localStorage: { removeItem() {} },
+  };
+  globalThis.fetch = async () => new Response(JSON.stringify({ linkTicket: "test-ticket" }), { status: 409 });
+  const result = await loginWithGoogleCode("fake-code", true);
+  assert.equal(result.ok, false);
+  assert.equal(result.status, 409);
+  assert.equal(result.linkTicket, "test-ticket");
+  assert.equal(saved, false);
+});

@@ -8,7 +8,8 @@ from urllib.parse import urlsplit
 import httpx
 
 from .errors import CoordinationError
-from .models import Conditions, Context, Document, Property
+from .broad_regions import normalize_broad_region
+from .models import BroadRegion, Conditions, Context, Document, Property
 
 
 @dataclass(frozen=True)
@@ -55,6 +56,20 @@ def map_snapshot(raw_conditions, journey, files) -> Context:
     # Spring 응답의 기본 구조가 다르면 사용자 맥락을 만들지 않는다.
     if not isinstance(raw, dict) or not isinstance(journey, dict) or not isinstance(files, list):
         raise ValueError("Invalid Spring snapshot")
+    # 과거 문자열도 지원한다. 알 수 없는 값은 버려 기존 대화를 막지 않는다.
+    def broad_region(value):
+        normalized = normalize_broad_region(value)
+        return BroadRegion(**normalized) if normalized else None
+
+    work_region = broad_region(raw.get("workRegion"))
+    targets = raw.get("targetRegions")
+    rooms = raw.get("roomTypes")
+    target_regions = []
+    for item in targets if isinstance(targets, list) else []:
+        candidate = broad_region(item)
+        if candidate and candidate not in target_regions and len(target_regions) < 5:
+            target_regions.append(candidate)
+    room_types = [room for room in ("원룸", "1.5룸", "투룸") if isinstance(rooms, list) and room in rooms]
     area = journey.get("area") or {}
     # 지역 정보의 구조가 잘못되면 예상과 다른 매물 그룹을 읽지 않는다.
     if not isinstance(area, dict):
@@ -85,13 +100,23 @@ def map_snapshot(raw_conditions, journey, files) -> Context:
     if len(homes) > 20 or len(files) > 50:
         raise ValueError("Snapshot too large")
     # The region group identifies the search area, not a verified property location.
+    def contract_date(item):
+        value = item.get("contractDate")
+        try:
+            return date.fromisoformat(value) if isinstance(value, str) else None
+        except ValueError:
+            return None
+
     properties = [Property(id=item["id"], title=item["title"], region=None,
                            deposit_won=won(item.get("deposit")), monthly_rent_won=won(item.get("rent")),
-                           maintenance_won=won(item.get("maintenance")), area_square_meters=item.get("area")) for item in homes]
+                           maintenance_won=won(item.get("maintenance")), area_square_meters=item.get("area"),
+                           source_kind=item.get("sourceKind") if item.get("sourceKind") in ("SAMPLE", "RENTAL_TRANSACTION") else None,
+                           contract_date=contract_date(item)) for item in homes]
     documents = [Document.from_spring(item) for item in files]
     # 기존 화면 번호 4와 5는 관리 화면이며 별도의 여정 단계가 아니다.
     stage = {1: "explore", 2: "explore", 6: "policy", 3: "contract"}.get(journey.get("view"), "explore" if area else "before_journey")
-    return Context(conditions=conditions, income_consent=consent, stage=stage,
+    return Context(conditions=conditions, work_region=work_region, target_regions=target_regions,
+                   room_types=room_types, income_consent=consent, stage=stage,
                    properties=properties, selected_property_id=group.get("selectedId"), documents=documents)
 
 

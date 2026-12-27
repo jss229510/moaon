@@ -28,7 +28,7 @@
 // - 항목별 지출을 입력하면 total은 항목 합계로 다시 계산한다.
 
 import { REGIONS } from "../data/regions";
-import { apiRequest } from "./apiClient";
+import { apiRequest, getServerSession } from "./apiClient";
 
 export const STORAGE_KEYS = {
   draft: "onboardingDraft",
@@ -295,28 +295,54 @@ export const loadMoveConditions = () => {
   return isPlainObject(saved) ? normalizeAnswers(saved) : null;
 };
 
-/** 이사 조건 저장. 매물 추천 화면이 쓰는 초안에도 같은 값을 반영한다. */
-export const saveMoveConditions = (answers) => {
-  const normalized = normalizeAnswers(answers);
-  const ok = writeJson(STORAGE_KEYS.conditions, normalized);
-  if (ok) {
-    syncRecommendationDraft(normalized);
-    notifyMoveConditions();
-    apiRequest("/api/my/state/conditions", {
-      method: "PUT",
-      body: JSON.stringify(normalized),
-    }).catch(() => undefined);
-  }
-  return ok;
-};
+// 저장 순서를 지켜 늦게 끝난 예전 요청이 새 조건을 덮어쓰지 않게 한다.
+let conditionsSaveQueue = Promise.resolve();
+let conditionsSaveVersion = 0;
+let conditionsPendingSaves = 0;
+let lastSavedConditions = null;
+let lastSavedToken = null;
+
+function enqueueConditionsSave(resolveAnswers) {
+  const session = getServerSession();
+  ++conditionsSaveVersion;
+  conditionsPendingSaves += 1;
+  const save = async () => {
+    // 대기 중 다른 사용자가 로그인했으면 이전 사용자의 내용을 새 계정에 보내지 않는다.
+    if (!session?.token || getServerSession()?.token !== session.token) return { ok: false, answers: null };
+    try {
+      const base = lastSavedToken === session.token && lastSavedConditions
+        ? lastSavedConditions : (loadMoveConditions() ?? createEmptyAnswers());
+      const normalized = normalizeAnswers(resolveAnswers(base));
+      await apiRequest("/api/my/state/conditions", { method: "PUT", body: JSON.stringify(normalized) });
+      if (getServerSession()?.token !== session.token) return { ok: false, answers: normalized };
+      lastSavedToken = session.token;
+      lastSavedConditions = normalized;
+      // 다음 저장이 실패해도 마지막으로 서버에 반영된 조건을 보존한다.
+      if (!writeJson(STORAGE_KEYS.conditions, normalized)) return { ok: false, answers: normalized };
+      syncRecommendationDraft(normalized);
+      notifyMoveConditions();
+      return { ok: true, answers: normalized };
+    } catch {
+      return { ok: false, answers: null };
+    }
+  };
+  const result = conditionsSaveQueue.then(save, save).finally(() => {
+    conditionsPendingSaves -= 1;
+    if (!conditionsPendingSaves) { lastSavedConditions = null; lastSavedToken = null; }
+  });
+  conditionsSaveQueue = result.then(() => undefined, () => undefined);
+  return result;
+}
+
+/** 서버 저장을 확인한 뒤 기기의 조건과 추천 초안에 반영한다. */
+export const saveMoveConditions = async (answers) => (await enqueueConditionsSave(() => answers)).ok;
 
 /**
  * 마이페이지 "내 이사 조건"에서 일부 항목만 고칠 때.
  * @returns {{ ok: boolean, answers: object }} ok가 false여도 answers는 화면에 반영할 값이다.
  */
-export const updateMoveConditions = (patch) => {
-  const answers = normalizeAnswers({ ...(loadMoveConditions() ?? createEmptyAnswers()), ...patch });
-  return { ok: saveMoveConditions(answers), answers };
+export const updateMoveConditions = async (patch) => {
+  return enqueueConditionsSave(base => ({ ...base, ...patch }));
 };
 
 // 매물 추천 화면(ConditionsPage) 연동 ---------------------------------
@@ -371,8 +397,8 @@ export const isOnboardingDone = () => {
  * [완료하고 시작하기]: 이사 조건 저장 → 완료 표시 → 임시 저장 삭제.
  * 앞의 두 단계 중 하나라도 실패하면 false(임시 저장은 남겨 둬서 다시 시도할 수 있다).
  */
-export const completeOnboarding = (answers) => {
-  if (!saveMoveConditions(answers)) return false;
+export const completeOnboarding = async (answers) => {
+  if (!await saveMoveConditions(answers)) return false;
   try {
     const storage = getStorage();
     if (!storage) return false;
@@ -402,8 +428,11 @@ export const resetOnboarding = () => {
 };
 
 export const hydrateMoveConditions = async () => {
+  const version = conditionsSaveVersion;
+  const session = getServerSession();
   try {
     const saved = await apiRequest("/api/my/state/conditions");
+    if (conditionsPendingSaves || version !== conditionsSaveVersion || session?.token !== getServerSession()?.token) return false;
     if (!isPlainObject(saved)) return false;
     const normalized = normalizeAnswers(saved);
     if (!writeJson(STORAGE_KEYS.conditions, normalized)) return false;

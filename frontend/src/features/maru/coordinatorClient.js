@@ -58,6 +58,7 @@ export function commuteCandidateRows(data) {
 /** One in-memory conversation per selected workplace. Never fetches map/geocoding APIs. */
 export function createCoordinatorSession({ request = apiRequest, createId = () => crypto.randomUUID() } = {}) {
   let current = null;
+  const scopes = new Map();
   const aborted = () => new DOMException("이전 근무지의 요청을 취소했어요.", "AbortError");
   const active = (scope, signal) => {
     if (current !== scope || signal.aborted) throw aborted();
@@ -67,14 +68,17 @@ export function createCoordinatorSession({ request = apiRequest, createId = () =
     const key = JSON.stringify(selection);
     if (current?.key === key) return;
     current?.controller?.abort();
-    current = {
+    current = scopes.get(key) ?? {
       key, selection, commute: {}, conversationId: null, revision: 0,
       needsRestore: true, pending: null, busy: false,
     };
+    scopes.set(key, current);
+    if (current.conversationId && !current.pending) current.needsRestore = true;
   }
   function clear() {
     current?.controller?.abort();
     current = null;
+    scopes.clear();
   }
   async function restore(scope, signal) {
     const result = await request(`${base}/${scope.conversationId}`, { signal });

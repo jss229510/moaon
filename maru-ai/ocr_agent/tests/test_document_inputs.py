@@ -45,6 +45,15 @@ def test_approved_document_requires_a_selected_property():
     assert document_inputs([document], "lease", None) == (document, None, ["selected_property"])
 
 
+@pytest.mark.parametrize("source", ["SAMPLE", "RENTAL_TRANSACTION"])
+def test_approved_document_rejects_unverified_property_source(source):
+    document = Document.from_spring(spring_file())
+    home = Property(id="home", title="예시 주거지", region="부산", source_kind=source)
+    assert document_inputs([document], "lease", home) == (document, home, ["selected_property_verified"])
+    ocr_only = Document.from_spring(spring_file(detailedAnalysisAllowed=False))
+    assert document_inputs([ocr_only], "lease", home) == (ocr_only, None, [])
+
+
 def test_document_outside_the_owned_list_is_rejected():
     with pytest.raises(CoordinationError) as caught:
         document_inputs([], "another-file", None)

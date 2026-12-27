@@ -56,11 +56,13 @@ export default function OnboardingPage({ onComplete, onNotify, editStep, onExit 
   const [editing, setEditing] = useState(isEditMode); // 요약 또는 마이페이지에서 [수정]으로 들어왔는지
   const [completing, setCompleting] = useState(false);
   const [finished, setFinished] = useState(false);
+  const [saveError, setSaveError] = useState("");
 
   const answersRef = useRef(answers);
   const stepRef = useRef(stepId);
   const lockUntilRef = useRef(0);
   const saveFailedRef = useRef(false);
+  const savingRef = useRef(false);
   // App이 매 렌더 새 함수를 넘겨도 effect가 다시 돌지 않게 ref로 받는다
   const onCompleteRef = useRef(onComplete);
   const onNotifyRef = useRef(onNotify);
@@ -93,19 +95,26 @@ export default function OnboardingPage({ onComplete, onNotify, editStep, onExit 
     setAnswers(next);
   }, []);
 
-  const goTo = useCallback((nextId, nextDirection) => {
+  const goTo = useCallback(async (nextId, nextDirection) => {
     if (!nextId) return;
+    if (savingRef.current) return;
     const now = Date.now();
     if (now < lockUntilRef.current) return; // 전환 중 연타 방지
     if (isEditMode && nextId === SUMMARY) {
       // 수정 모드에는 요약이 없다: 앞으로 가면 저장, 뒤로 가면 취소
       if (nextDirection === "back") {
         onExitRef.current?.(false);
-      } else if (saveMoveConditions(answersRef.current)) {
-        onNotifyRef.current?.("이사 조건을 저장했어요.");
-        onExitRef.current?.(true);
       } else {
-        onNotifyRef.current?.("저장하지 못했어요. 잠시 후 다시 시도해 주세요.");
+        savingRef.current = true;
+        setSaveError("");
+        setCompleting(true);
+        const saved = await saveMoveConditions(answersRef.current);
+        savingRef.current = false;
+        setCompleting(false);
+        if (saved) {
+          onNotifyRef.current?.("이사 조건을 저장했어요.");
+          onExitRef.current?.(true);
+        } else setSaveError("서버에 저장하지 못했어요. 연결을 확인하고 다시 시도해 주세요.");
       }
       return;
     }
@@ -154,14 +163,18 @@ export default function OnboardingPage({ onComplete, onNotify, editStep, onExit 
     goTo(id, "back");
   };
 
-  const complete = () => {
-    if (completing || getMissingRequired(answersRef.current).length > 0) return;
+  const complete = async () => {
+    if (savingRef.current || completing || getMissingRequired(answersRef.current).length > 0) return;
+    savingRef.current = true;
+    setSaveError("");
     setCompleting(true);
-    if (!completeOnboarding(answersRef.current)) {
+    if (!await completeOnboarding(answersRef.current)) {
+      savingRef.current = false;
       setCompleting(false);
-      onNotifyRef.current?.("저장하지 못했어요. 잠시 후 다시 시도해 주세요.");
+      setSaveError("서버에 저장하지 못했어요. 연결을 확인하고 다시 시도해 주세요.");
       return;
     }
+    savingRef.current = false;
     lockUntilRef.current = 0;
     setDirection("forward");
     setFinished(true);
@@ -223,6 +236,7 @@ export default function OnboardingPage({ onComplete, onNotify, editStep, onExit 
       onPrev={finished ? undefined : goPrev}
     >
       {screen}
+      {saveError && <p role="alert">{saveError}</p>}
     </OnboardingShell>
   );
 }

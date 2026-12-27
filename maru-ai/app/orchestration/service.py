@@ -41,6 +41,7 @@ QUESTIONS = {
     "workplace_coordinates": "근무지 검색에서 위치를 확정해 주세요. 주소만으로 좌표를 추측하지 않아요.",
     "selected_property": "먼저 1단계에서 분석할 주거지를 선택해 주세요.",
     "selected_property_region": "선택한 주거지의 실제 지역을 확인할 수 없어 정책 분석을 보류했어요.",
+    "selected_property_verified": "예시 매물과 과거 계약 사례는 현재 계약 가능한 주거지로 확인되지 않았어요. 실제 매물을 선택해 주세요.",
     "property_ids": "비교할 주거지를 2~3개 선택해 주세요.", "document_id": "분석할 서류를 업로드하고 선택해 주세요.",
 }
 
@@ -442,6 +443,8 @@ class Orchestrator:
         # 정책은 선택 매물을 기준으로 하므로 매물이 없으면 호출하지 않는다.
         if agent == Agent.POLICY and selected is None:
             missing.append("selected_property")
+        elif agent == Agent.POLICY and selected.source_kind in ("SAMPLE", "RENTAL_TRANSACTION"):
+            missing.append("selected_property_verified")
         # 선택 매물의 실제 지역이 확인되지 않으면 지역별 정책 판단을 보류한다.
         elif agent == Agent.POLICY and selected.region is None:
             missing.append("selected_property_region")
@@ -464,7 +467,7 @@ class Orchestrator:
         if missing:
             state.pending_intent = intent
             missing = list(dict.fromkeys(missing))
-            return self._reply(state, turn, intent, "waiting" if any(key in missing for key in ("selected_property", "selected_property_region", "document_id")) else "needs_input", " ".join(QUESTIONS.get(key, key) for key in missing[:3]), missing_fields=missing)
+            return self._reply(state, turn, intent, "waiting" if any(key in missing for key in ("selected_property", "selected_property_region", "selected_property_verified", "document_id")) else "needs_input", " ".join(QUESTIONS.get(key, key) for key in missing[:3]), missing_fields=missing)
         minimal = Conditions.model_validate({key: getattr(state.conditions, key) for key in DEPENDENCIES[agent]})
         call = AgentCall(request_id=turn.request_id, conversation_id=state.id, condition_version=state.condition_version,
                          agent=agent, intent=intent, conditions=minimal,

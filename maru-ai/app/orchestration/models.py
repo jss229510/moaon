@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import Field, HttpUrl, StringConstraints, field_validator, model_validator
 
 from ocr_agent.models import Document, DocumentResult
+from .broad_regions import normalize_broad_region
 from .schema import Schema, Text, redact_identifiers
 
 Money = Annotated[int, Field(strict=True, ge=0, le=1_000_000_000_000)]
@@ -70,12 +71,31 @@ class Property(Schema):
     monthly_rent_won: Money | None = None
     maintenance_won: Money | None = None
     area_square_meters: Annotated[float, Field(gt=0, le=10000, allow_inf_nan=False)] | None = None
+    # 출처를 알 수 없는 이전 자료는 None으로 남긴다. 실거래 사례는 현재 매물과 다르다.
+    source_kind: Literal["SAMPLE", "RENTAL_TRANSACTION"] | None = None
+    contract_date: date | None = None
+
+
+class BroadRegion(Schema):
+    # 온보딩의 시도·시군구만 보관하며 상세 주소나 좌표는 받지 않는다.
+    sido: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30, pattern=r"^[가-힣A-Za-z ]+$")]
+    sigungu: Annotated[str, StringConstraints(strip_whitespace=True, max_length=50, pattern=r"^[가-힣A-Za-z ]*$")] = ""
+
+    @model_validator(mode="after")
+    def valid_region(self):
+        # 임의의 상세 주소나 지역 목록에 없는 값은 후보에 실을 수 없다.
+        if normalize_broad_region({"sido": self.sido, "sigungu": self.sigungu}) != self.model_dump():
+            raise ValueError("Invalid broad region")
+        return self
 
 
 # Spring에서 확인한 사용자 정보와 보유 자료를 대화 맥락으로 묶는다.
 class Context(Schema):
     """Snapshot resolved by Spring under the end user's credentials, never by an LLM."""
     conditions: Conditions = Field(default_factory=Conditions)
+    work_region: BroadRegion | None = None
+    target_regions: Annotated[list[BroadRegion], Field(max_length=5)] = Field(default_factory=list)
+    room_types: Annotated[list[Literal["원룸", "1.5룸", "투룸"]], Field(max_length=3)] = Field(default_factory=list)
     income_consent: bool = False
     stage: Literal["before_journey", "explore", "policy", "contract"] = "before_journey"
     properties: Annotated[list[Property], Field(max_length=20)] = Field(default_factory=list)

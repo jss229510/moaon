@@ -77,6 +77,21 @@ test("new workplace aborts old scope and ignores an old response even if transpo
   assert.equal(calls.filter(call => call.path === "/api/my/maru/conversations").length, 2);
 });
 
+test("switching back to a workplace resumes its conversation at the latest revision", async () => {
+  const { session, calls } = fixture();
+  session.selectWorkplace(city);
+  await session.send("첫 요청");
+  session.selectWorkplace(nextCity);
+  await session.send("다른 근무지 요청");
+  session.selectWorkplace(city);
+  await session.send("다시 요청");
+  const turns = calls.filter(call => call.path.endsWith("/turns"));
+  assert.equal(calls.filter(call => call.path === "/api/my/maru/conversations").length, 2);
+  assert.equal(turns[2].path, turns[0].path);
+  assert.equal(turns[2].body.expectedRevision, 1);
+  assert.deepEqual(turns[2].body.workplaceSelection, workplaceSelectionFromCity(city));
+});
+
 test("failed turn transmission retries the same request ID and original body", async () => {
   let fail = true;
   const { session, calls } = fixture(call => {

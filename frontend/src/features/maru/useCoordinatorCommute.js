@@ -47,16 +47,16 @@ export function useCoordinatorCommute({ enabled, city, commute, autoStart = true
     controller.current?.abort();
     controller.current = null;
     serial.current += 1;
-    session.current.clear();
     setState({ ...idle, key });
     if (key && current.current.autoStart) void send(current.current.initialMessage);
     return () => {
       controller.current?.abort();
       controller.current = null;
       serial.current += 1;
-      session.current.clear();
     };
   }, [key, send]);
+
+  useEffect(() => () => session.current.clear(), []);
 
   const visible = state.key === key ? state : idle;
   return { ...visible, send, retry: () => send(visible.lastMessage ?? "동네 추천", visible.lastDecision) };

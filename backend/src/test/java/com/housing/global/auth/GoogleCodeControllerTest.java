@@ -22,6 +22,9 @@ class GoogleCodeControllerTest {
         request.addHeader("Origin", "https://evil.example");
         request.addHeader("X-Requested-With", "XmlHttpRequest");
         assertThrows(ResponseStatusException.class, () -> controller.googleLogin(new UserController.GoogleLoginRequest("code", true), request));
+        var noHeader = new MockHttpServletRequest();
+        noHeader.addHeader("Origin", "http://localhost:5173");
+        assertThrows(ResponseStatusException.class, () -> controller.googleLogin(new UserController.GoogleLoginRequest("code", true), noHeader));
         verifyNoInteractions(exchange);
     }
 

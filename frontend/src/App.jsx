@@ -5,6 +5,7 @@ import { properties } from "./data/housingData";
 import LandingPage from "./pages/LandingPage";
 import { createDemoPlan, demoScenario } from "./pages/MovingJourneyDemo";
 import { listingToHome } from "./features/journey/listingToHome";
+import { mergeRankedHomes } from "./features/journey/mergeRankedHomes";
 import { areaLocation, pickRecommendedListings, RECOMMEND_COUNT } from "./features/journey/recommendListings";
 import { lifestyleFromFacilities, lifestyleTypes, preferencesKey } from "./features/journey/lifestylePreferences";
 import { loadListings, loadMaruListingResults } from "./utils/loadListings";
@@ -384,10 +385,14 @@ function App() {
     }
     const area = areaFromMaruSearch(search);
     const region = area.city + " " + area.name;
+    const existingGroup = journeyPlan.regions[region] ?? { homes: [], progress: {} };
+    if (mergeRankedHomes(existingGroup, homes, MAX_JOURNEY_HOMES).skipped) {
+      notify("기존 관심 매물은 유지했어요. 추가하려면 비교 목록에서 자리를 비워 주세요.");
+    }
     setJourneyPlan(plan => {
-      const group = plan.regions[region] ?? { progress: {} };
+      const group = plan.regions[region] ?? { homes: [], progress: {} };
       return { ...plan, area, regions: { ...plan.regions,
-        [region]: { ...group, homes: homes.slice(0, MAX_JOURNEY_HOMES), selectedId: null },
+        [region]: mergeRankedHomes(group, homes, MAX_JOURNEY_HOMES).group,
       } };
     });
     openJourney(2);

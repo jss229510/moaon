@@ -102,12 +102,44 @@ final class MolitRentClient {
         return result.transactions();
     }
 
+    /** 전체 예산을 공유하는 호출은 캐시 잠금을 기다리지 않고 남은 시간 안에서만 조회한다. */
+    List<RentTransaction> fetchWithinDeadline(BuildingType buildingType, String districtCode, YearMonth month,
+                                             long deadlineNanos) throws IOException, InterruptedException {
+        if (!isConfigured()) throw new IOException("MOLIT rent API key is not configured");
+        if (!districtCode.matches("[0-9]{5}")) throw new IllegalArgumentException("Expected a five-digit district code");
+        remaining(deadlineNanos);
+        DistrictMarket market = new DistrictMarket(buildingType, districtCode, month);
+        CachedRent cached = cache.get(market);
+        if (cached != null && clock.instant().isBefore(cached.expiresAt())) {
+            if (cached.failure() != null) throw new IOException(cached.failure());
+            return cached.transactions();
+        }
+        List<RentTransaction> transactions = fetchAllPages(buildingType, districtCode, month, deadlineNanos);
+        remaining(deadlineNanos);
+        // 다른 조회의 compute가 캐시 잠금을 잡고 있을 수 있으므로 제한 시간 경로에서는 쓰지 않는다.
+        return transactions;
+    }
+
+    private static Duration remaining(long deadlineNanos) throws IOException {
+        long nanos = deadlineNanos - System.nanoTime();
+        if (nanos <= 0) throw new IOException("MOLIT rental query deadline exceeded");
+        return Duration.ofNanos(nanos);
+    }
+
     private List<RentTransaction> fetchAllPages(BuildingType buildingType, String districtCode, YearMonth month)
+            throws IOException, InterruptedException {
+        return fetchAllPages(buildingType, districtCode, month, null);
+    }
+
+    private List<RentTransaction> fetchAllPages(BuildingType buildingType, String districtCode, YearMonth month, Long deadlineNanos)
             throws IOException, InterruptedException {
         List<RentTransaction> transactions = new ArrayList<>();
         int recordsRead = 0;
         for (int pageNo = 1; pageNo <= MAX_PAGES; pageNo++) {
-            RentPage page = fetchPage(buildingType, districtCode, month, pageNo);
+            Duration remaining = deadlineNanos == null ? Duration.ofSeconds(5) : remaining(deadlineNanos);
+            RentPage page = fetchPage(buildingType, districtCode, month, pageNo,
+                    remaining.compareTo(Duration.ofSeconds(5)) < 0 ? remaining : Duration.ofSeconds(5));
+            if (deadlineNanos != null) remaining(deadlineNanos);
             recordsRead += page.itemCount();
             transactions.addAll(page.transactions());
             if (recordsRead >= page.totalCount()) {
@@ -120,7 +152,7 @@ final class MolitRentClient {
         throw new IOException("Incomplete MOLIT rent response");
     }
 
-    private RentPage fetchPage(BuildingType buildingType, String districtCode, YearMonth month, int page)
+    private RentPage fetchPage(BuildingType buildingType, String districtCode, YearMonth month, int page, Duration timeout)
             throws IOException, InterruptedException {
         String service = switch (buildingType) {
             case APARTMENT -> "RTMSDataSvcAptRent";
@@ -133,7 +165,7 @@ final class MolitRentClient {
                 + "&LAWD_CD=" + districtCode + "&DEAL_YMD=" + month.format(DEAL_MONTH)
                 + "&pageNo=" + page + "&numOfRows=" + PAGE_SIZE);
         HttpRequest request = HttpRequest.newBuilder(uri).header("Accept", "application/xml")
-                .timeout(Duration.ofSeconds(5)).GET().build();
+                .timeout(timeout).GET().build();
 
         HttpResponse<byte[]> response;
         try {

@@ -4,7 +4,7 @@ import os
 import sqlite3
 from uuid import UUID
 
-from fastapi import Depends, FastAPI, Header, Request
+from fastapi import Depends, FastAPI, Header, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
@@ -12,6 +12,7 @@ from app.orchestration.property_integration import PropertyRegistry, property_re
 from app.orchestration.agents import AgentRegistry
 from app.orchestration.errors import CoordinationError
 from app.orchestration.gateway import Principal, SpringGateway
+from app.orchestration.first_stage import FirstStagePreparation, prepare_first_stage
 from app.orchestration.interpreter import HybridInterpreter, OpenAIInterpreter, RuleInterpreter
 from app.orchestration.models import Agent, Reply, Turn
 from app.orchestration.service import Orchestrator
@@ -150,6 +151,12 @@ def create_app(orchestrator=None, *, service_token=None, testing=False, property
         return {"conversation_id": state.id, "revision": state.revision, "condition_version": state.condition_version,
                 "stage": state.stage, "conditions": state.conditions.model_dump(mode="json", exclude_none=True),
                 "pending_confirmation": state.pending_conditions is not None}
+
+    @application.get("/internal/ai/v1/first-stage-preparation", response_model=FirstStagePreparation)
+    async def first_stage_preparation(response: Response, who: Principal = Depends(principal), service=Depends(coordinator)):
+        # 항상 인증된 최신 온보딩 상태를 읽는다. 결과를 저장하거나 에이전트를 호출하지 않는다.
+        response.headers["Cache-Control"] = "no-store"
+        return prepare_first_stage(await service._context(who))
 
     @application.post("/internal/ai/v1/conversations/{conversation_id}/turns", response_model=Reply)
     async def turn(conversation_id: UUID, body: Turn, who: Principal = Depends(principal), service=Depends(coordinator)):

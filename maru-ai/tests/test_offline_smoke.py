@@ -22,7 +22,8 @@ def test_synthetic_smoke_uses_only_temporary_state(tmp_path, monkeypatch):
     result = asyncio.run(offline_smoke.run_smoke(scratch_root=tmp_path))
     assert result["status"] == "ok" and result["scope"] == "synthetic_local_only"
     assert set(result["checks"]) == {"health", "service_auth", "create", "owner_isolation",
-                                     "turn", "restart_restore", "unregistered_agent"}
+                                     "turn", "restart_restore", "unregistered_agent",
+                                     "first_stage_preparation", "first_stage_user_auth"}
     assert all(value == "ok" for value in result["checks"].values())
     assert actual_state.read_bytes() == b"existing data"
     assert sorted(path.name for path in tmp_path.iterdir()) == ["existing.sqlite"]

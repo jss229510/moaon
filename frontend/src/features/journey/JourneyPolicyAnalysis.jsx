@@ -78,6 +78,7 @@ export default function JourneyPolicyAnalysis({ home, area, conditions, onChoose
   return <section className="jpa" aria-label="선택한 주거지 정책 분석">
     <div className="jpa-intro"><div><span className="jpa-eyebrow">내 집에 맞는 지원 조합</span><h2>이 집에서 받을 수 있는 지원</h2><p>나와 선택한 집의 조건을 함께 확인하고, 받을 수 있는 지원을 조합해 보세요.</p></div><button type="button" onClick={changePreview}>{preview ? "실제 자료로 돌아가기" : "지원 조합 예시 보기"}</button></div>
     {preview && <div className="jpa-banner" role="status"><strong>화면 체험용 가상 시나리오</strong><span>정책 A~D와 지원액·자격·중복 수급 조건은 모두 가상입니다. 월세 50만 원 + 관리비 8만 원을 가정하며, 선택한 매물의 실제 분석 결과가 아닙니다.</span></div>}
+    {!preview && ["SAMPLE", "RENTAL_TRANSACTION"].includes(home?.sourceKind) && <div className="jpa-banner" role="status"><strong>주거지 확인 필요</strong><span>이 정보는 {home.sourceKind === "SAMPLE" ? "예시 매물" : "과거 계약 사례"}입니다. 현재 계약할 수 있는 매물이 확인되기 전에는 실제 주거지원 분석에 사용할 수 없어요.</span></div>}
     <div className="jpa-inputs"><dl>{inputRows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl><div><button type="button" onClick={onConditions}>마루와 조건 확인</button></div></div>
     <div className="jpa-layout">
       <div className="jpa-results">

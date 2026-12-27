@@ -421,16 +421,27 @@ const toNumber = (value) => (value === "" ? null : Math.max(0, Math.round(Number
 function ConditionEditor({ draft, onChange, onCancel, onApply }) {
   const [saveToProfile, setSaveToProfile] = useState(false);
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const update = (patch) => onChange(normalizeAnswers({ ...draft, ...patch }));
   const lease = draft.dealType ?? "월세";
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
+    if (savingRef.current) return;
     if (!hasLocation(draft)) {
       setError("근무지나 희망 거주 지역 중 하나는 입력해 주세요.");
       return;
     }
-    onApply(draft, saveToProfile);
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      const saved = await onApply(draft, saveToProfile);
+      if (!saved) setError("서버에 저장하지 못했어요. 연결을 확인하고 다시 시도해 주세요.");
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
   }
 
   return (
@@ -489,8 +500,8 @@ function ConditionEditor({ draft, onChange, onCancel, onApply }) {
       <label className="mcf-check"><input type="checkbox" checked={saveToProfile} onChange={(event) => setSaveToProfile(event.target.checked)} />마이페이지의 내 이사 조건에도 저장하기</label>
       {error && <p className="mcf-error" role="alert">{error}</p>}
       <div className="mcf-buttons">
-        <button type="button" className="mcf-secondary" onClick={onCancel}>취소</button>
-        <button type="submit" className="mcf-primary">이 조건으로 적용</button>
+        <button type="button" className="mcf-secondary" onClick={onCancel} disabled={saving}>취소</button>
+        <button type="submit" className="mcf-primary" disabled={saving}>{saving ? "저장 중…" : "이 조건으로 적용"}</button>
       </div>
     </form>
   );
@@ -645,13 +656,15 @@ export default function MaruConditionFlow({ flow, onFlowChange, onBack, onSaveNe
     setDraft(conditions ?? createEmptyAnswers());
     go({ phase: "edit" });
   };
-  const applyEdit = (next, saveToProfile) => {
+  const applyEdit = async (next, saveToProfile) => {
     if (saveToProfile) {
       const { workRegion, targetRegions, dealType, rentBudget, depositBudget, maxCommute, roomTypes } = next;
-      updateMoveConditions({ workRegion, targetRegions, dealType, rentBudget, depositBudget, maxCommute, roomTypes });
+      const result = await updateMoveConditions({ workRegion, targetRegions, dealType, rentBudget, depositBudget, maxCommute, roomTypes });
+      if (!result.ok) return false;
     }
     // 마이페이지에 저장하지 않으면 이번 추천에만 쓴다.
     onFlowChange({ phase: "confirm", overrides: saveToProfile ? null : next, areaId: null, picked: null, ignore: [] }, true);
+    return true;
   };
   const openArea = (id) => {
     const target = areas.find((item) => item.id === id);

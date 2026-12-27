@@ -63,17 +63,17 @@ export default function CompareHomeCard({ entry, picked, onPick, monthlyNote, no
 }
 
 /** 집 비교하기 하단 버튼 두 개 */
-export function CompareFooter({ hasHomes, canAdd, addHint, picked, onAdd, onConfirm, confirmLabel = "선택한 매물 계약·보증 확인으로 이동" }) {
+export function CompareFooter({ hasHomes, canAdd, addHint, picked, onAdd, onConfirm, confirmDisabled = false, confirmLabel = "선택한 매물 계약·보증 확인으로 이동" }) {
   return (
     <div className="journey-compare-footer">
       <div className="journey-compare-buttons">
         <button type="button" disabled={!canAdd} onClick={onAdd}>{hasHomes ? "다른 매물 추가" : "매물 추가"}</button>
-        <button className="journey-primary" type="button" disabled={!picked} aria-describedby="journey-compare-hint" onClick={onConfirm}>
+        <button className="journey-primary" type="button" disabled={!picked || confirmDisabled} aria-describedby="journey-compare-hint" onClick={onConfirm}>
           {confirmLabel}
         </button>
       </div>
       <p id="journey-compare-hint" className="journey-meta" role="status">
-        {picked ? "선택한 매물 · " + picked.title : "비교한 매물 중 하나를 선택해 주세요."}
+        {confirmDisabled ? "예시 매물과 과거 계약 사례는 현재 계약 가능한 주거지가 아닙니다. 실제 매물을 추가해 주세요." : picked ? "선택한 매물 · " + picked.title : "비교한 매물 중 하나를 선택해 주세요."}
         {addHint && " · " + addHint}
       </p>
     </div>

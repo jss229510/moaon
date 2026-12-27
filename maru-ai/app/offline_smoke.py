@@ -12,7 +12,7 @@ import httpx
 from app.main import create_app
 from app.orchestration.agents import AgentRegistry
 from app.orchestration.errors import CoordinationError
-from app.orchestration.models import Conditions, Context, Intent, Interpretation
+from app.orchestration.models import BroadRegion, Conditions, Context, Intent, Interpretation
 from app.orchestration.service import Orchestrator
 from app.orchestration.store import StateStore
 
@@ -24,7 +24,11 @@ class _Gateway:
             raise CoordinationError("USER_AUTH_REJECTED", 403)
 
     async def snapshot(self, principal):
-        return Context(conditions=Conditions(region="test-region", deposit_won=1, lease_type="JEONSE"))
+        # 실제 게이트웨이처럼 스냅샷마다 사용자 인증을 확인한다.
+        await self.authorize(principal)
+        return Context(conditions=Conditions(region="test-region", deposit_won=1, lease_type="JEONSE",
+                                             workplace="private-workplace", max_commute_minutes=30),
+                       work_region=BroadRegion(sido="경기도", sigungu="광명시"))
 
 
 class _Interpreter:
@@ -63,6 +67,18 @@ async def run_smoke(*, scratch_root=None):
                 require("health", health.status_code == 200 and health.json() == {"status": "ok"})
                 denied = await client.post("/internal/ai/v1/conversations")
                 require("service_auth", denied.status_code == 401)
+                preparation = await client.get("/internal/ai/v1/first-stage-preparation", headers=headers)
+                prepared = preparation.json()
+                require("first_stage_preparation", preparation.status_code == 200
+                        and preparation.headers.get("cache-control") == "no-store"
+                        and prepared.get("status") == "ready"
+                        and prepared.get("candidates") == [{"sido": "경기도", "sigungu": "광명시"}]
+                        and prepared.get("housing_conditions", {}).get("deposit_won") == 1
+                        and "private-workplace" not in preparation.text
+                        and "max_commute_minutes" not in preparation.text)
+                denied_preparation = await client.get("/internal/ai/v1/first-stage-preparation",
+                                                      headers=headers | {"X-User-Authorization": "Bearer wrong"})
+                require("first_stage_user_auth", denied_preparation.status_code == 403)
                 created = await client.post("/internal/ai/v1/conversations", headers=headers)
                 require("create", created.status_code == 200 and created.json().get("revision") == 0)
                 conversation = created.json()["conversation_id"]

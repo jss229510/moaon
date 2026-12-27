@@ -12,7 +12,7 @@ import JourneyPolicyAnalysis from "../features/journey/JourneyPolicyAnalysis";
 import PageHeader from "../components/PageHeader";
 import ScheduleCalendarModal, { ScheduleCalendar, findMoveSchedule, withMoveDate, withSchedules } from "../features/mypage/ScheduleCalendarModal";
 import { compareHomes } from "../features/journey/compareHomes";
-import { rentalCaseNote } from "../features/journey/listingToHome";
+import { rentalCaseNote, requiresActualListing } from "../features/journey/listingToHome";
 import CompareHomeCard, { CompareFooter } from "../features/journey/CompareHomeCard";
 import JourneyWelcome from "../features/journey/JourneyWelcome";
 import MaruCompareSummary from "../features/journey/MaruCompareSummary";
@@ -713,9 +713,10 @@ export default function MovingJourneyPage({
             </>}
           </>}
           </div>
-          {view === 2 && area && <CompareFooter confirmLabel="선택한 주거지로 주거지원 맞춤 분석" hasHomes={homes.length > 0} canAdd={rankedFlow || canAddHome} picked={picked}
-                addHint={!rankedFlow && homes.length >= MAX_COMPARE_HOMES ? `최대 ${MAX_COMPARE_HOMES}곳까지 비교할 수 있어요` : ""}
-                onAdd={() => rankedFlow ? goTo(1) : setAdding("new")} onConfirm={() => picked && selectHome(picked)} />}
+          {view === 2 && area && <CompareFooter confirmLabel="선택한 주거지로 주거지원 맞춤 분석" hasHomes={homes.length > 0} canAdd={canAddHome} picked={picked}
+                confirmDisabled={!demo && requiresActualListing(picked)}
+                addHint={homes.length >= MAX_COMPARE_HOMES ? `최대 ${MAX_COMPARE_HOMES}곳까지 비교할 수 있어요` : ""}
+                onAdd={() => setAdding("new")} onConfirm={() => picked && selectHome(picked)} />}
           {/* 집 비교하기는 하단 버튼 두 개(CompareFooter)만 두고, 단계 이동은 왼쪽 단계 목록으로 한다. */}
           {view !== 2 && !mergedChecklist && <footer className="journey-actions journey-workspace-footer">
             <button className="journey-back" type="button" onClick={() => view === 6 ? goTo(2) : view === 3 ? goTo(6) : onBack()}><FiArrowLeft aria-hidden="true" />이전 화면</button>
