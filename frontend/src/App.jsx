@@ -5,9 +5,9 @@ import { properties } from "./data/housingData";
 import LandingPage from "./pages/LandingPage";
 import { createDemoPlan, demoScenario } from "./pages/MovingJourneyDemo";
 import { listingToHome } from "./features/journey/listingToHome";
-import { areaLocation, getMaruListings, pickRecommendedListings, rankMaruListings, RECOMMEND_COUNT } from "./features/journey/recommendListings";
+import { areaLocation, pickRecommendedListings, RECOMMEND_COUNT } from "./features/journey/recommendListings";
 import { lifestyleFromFacilities, lifestyleTypes, preferencesKey } from "./features/journey/lifestylePreferences";
-import { loadListings } from "./utils/loadListings";
+import { loadListings, loadMaruListingResults } from "./utils/loadListings";
 import { FACILITY_TYPES, fetchNearbyFacilities } from "./utils/nearbyFacilities";
 import { hydrateMoveConditions, markOnboardingDone } from "./utils/conditionsStore";
 import { clearUserLocalData, getPendingJourney, pendingJourneyKey } from "./utils/userLocalData";
@@ -300,8 +300,10 @@ function App() {
     else {
       setJourneyPlan(plan => ({ ...plan, area }));
       const region = area.city + " " + area.name;
-      if (chosen?.length) recommendHomes(area, chosen);
-      else if (!journeyPlan.regions[region]?.homes?.length) recommendHomes(area);
+      if (!maruSearch) {
+        if (chosen?.length) recommendHomes(area, chosen);
+        else if (!journeyPlan.regions[region]?.homes?.length) recommendHomes(area);
+      }
     }
     openJourney(1);
   };
@@ -317,12 +319,12 @@ function App() {
     try {
       let picks = chosen;
       if (!picks) {
-        if (area.maruSearch?.budgetManwon > 0) {
-          // 매물 찾기 화면과 같은 순위(생활환경 점수 → 월 지출)로 상위 매물을 담는다.
-          picks = rankMaruListings(getMaruListings(location, area.maruSearch), area.maruSearch)
-            .slice(0, RECOMMEND_COUNT).map(listing => ({ listing, note: listing.rankedBy === "lifestyle"
-              ? "마루 추천 · 조건에 맞는 샘플 매물 중 생활환경 " + listing.maruRank + "위"
-              : "마루 추천 · 조건에 맞는 샘플 매물 중 월 지출이 낮은 곳" }));
+        if (area.maruSearch) {
+          const result = await loadMaruListingResults(location, area.maruSearch);
+          picks = result.listings.slice(0, RECOMMEND_COUNT).map(listing => ({ listing,
+            note: listing.sourceKind === "RENTAL_TRANSACTION" ? "마루 추천 · 최근 실거래 사례"
+              : listing.rankedBy === "lifestyle" ? "마루 추천 · 예시 매물 생활환경 " + listing.maruRank + "위"
+                : "마루 추천 · 예시 매물" }));
         } else {
           picks = pickRecommendedListings(await loadListings(location), area.criteria);
         }
@@ -330,7 +332,8 @@ function App() {
       const subwayOnly = FACILITY_TYPES.filter(type => type.key === "subway");
       const withTimeout = promise => Promise.race([promise, new Promise(resolve => window.setTimeout(() => resolve([]), 8000))]);
       const homes = await Promise.all(picks.map(async ({ listing, note }) => {
-        const facilities = await withTimeout(fetchNearbyFacilities(listing, subwayOnly).catch(() => []));
+        const facilities = Number.isFinite(listing.lat) && Number.isFinite(listing.lng)
+          ? await withTimeout(fetchNearbyFacilities(listing, subwayOnly).catch(() => [])) : [];
         return { ...listingToHome(listing, facilities), source: note };
       }));
       const freshOf = existing => homes.filter(home => !existing.some(item => item.id === home.id));
@@ -366,11 +369,28 @@ function App() {
     const homes = journeyPlan.regions[region]?.homes ?? [];
     navigate("property-map-search", {
       mapSearchRegion: region, mapCompareRegions: [],
-      // 마루에서 저장한 동네면 마루 조건(임대·예산·방 구조 등)에 맞는 샘플 매물로 보여준다.
+      // 마루 조건이 저장된 동네는 최근 실거래 사례를 우선 조회한다.
       ...(area.maruSearch && { maruListingSearch: area.maruSearch }),
       journeyImport: { region, regionLabel: region, slots: MAX_JOURNEY_HOMES - homes.length },
     });
     window.scrollTo(0, 0);
+  };
+
+  const importRankedHomes = (search, homes) => {
+    if (!homes.length) return;
+    if (!isJourneyStateHydrated) {
+      notify("저장한 이사계획을 확인한 뒤 다시 담아 주세요.");
+      return;
+    }
+    const area = areaFromMaruSearch(search);
+    const region = area.city + " " + area.name;
+    setJourneyPlan(plan => {
+      const group = plan.regions[region] ?? { progress: {} };
+      return { ...plan, area, regions: { ...plan.regions,
+        [region]: { ...group, homes: homes.slice(0, MAX_JOURNEY_HOMES), selectedId: null },
+      } };
+    });
+    openJourney(2);
   };
 
   const importToJourney = (newHomes, mapArea) => {
@@ -417,7 +437,7 @@ function App() {
     const region = area.city + " " + area.name;
     const types = lifestyleTypes(area.preferences);
     const pending = (journeyPlan.regions[region]?.homes ?? []).filter(home =>
-      Number.isFinite(home.lat) && Number.isFinite(home.lng) && home.lifestyleFor !== forKey
+      home.sourceKind !== "RENTAL_TRANSACTION" && Number.isFinite(home.lat) && Number.isFinite(home.lng) && home.lifestyleFor !== forKey
       && !lifestyleRequestsRef.current.has(region + "|" + home.id + "|" + forKey));
     for (const home of pending) {
       const requestKey = region + "|" + home.id + "|" + forKey;
@@ -535,6 +555,13 @@ function App() {
             onStart={() => startJourneyAnalysis(false)}
             onImportListings={openJourneyImport}
             recommendingRegion={demoMode ? null : recommendingRegion}
+            renderRankedListings={search => {
+              const region = [search.city, search.neighborhood].filter(Boolean).join(" ");
+              return <PropertyMapSearchPage key={search.regionCode ?? region} journeyRanked initialListingSearch={search}
+                initialChosenIds={journeyPlan.regions[region]?.homes?.map(home => home.id)}
+                journeyImport={{ regionLabel: region, slots: MAX_JOURNEY_HOMES }}
+                onImportToJourney={homes => importRankedHomes(search, homes)} />;
+            }}
             onRecommendHomes={demoMode ? undefined : () => journeyPlan.area && recommendHomes(journeyPlan.area)}
             onExitDemo={() => openJourney(-1)}
             plan={demoMode ? demoPlan : journeyPlan}

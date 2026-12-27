@@ -106,10 +106,11 @@ final class NeighborhoodRanker {
             for (Preference preference : comparablePreferences) {
                 int orderIndex = comparableOrder.indexOf(preference);
                 double weight = orderIndex < 0 ? unrankedWeight : criteriaCount - orderIndex;
+                double appliedWeight = weight / weightSum;
                 AreaScore areaScore = candidate.areaScores().get(preference);
                 if (areaScore != null) {
                     weightedScore += areaScore.value() * weight;
-                    reasons.add(new ScoreReason(preference.name(), (int) Math.round(areaScore.value()), areaScore.explanation()));
+                    reasons.add(new ScoreReason(preference.name(), (int) Math.round(areaScore.value()), areaScore.explanation(), appliedWeight));
                     continue;
                 }
                 Coverage coverage = candidate.coverage().get(preference);
@@ -121,7 +122,8 @@ final class NeighborhoodRanker {
                 }
                 reasons.add(new ScoreReason(preference.name(), (int) Math.round(score),
                         "도보 %d분 이내 · 확인 %d/%d곳 · 충족 %d곳 · 건물 수 가중"
-                                .formatted(coverage.targetMinutes(), coverage.measured(), coverage.total(), coverage.fulfilled())));
+                                .formatted(coverage.targetMinutes(), coverage.measured(), coverage.total(), coverage.fulfilled()),
+                        appliedWeight));
             }
             int totalScore = (int) Math.round(weightedScore / weightSum);
             double averageWalkSeconds = walkedWeight == 0 ? Double.POSITIVE_INFINITY : weightedWalkSeconds / walkedWeight;

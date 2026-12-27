@@ -138,6 +138,10 @@ function missingNote(missing, what) {
 
 /** 매물에 저장된 선호 시설. 아직 찾는 중이면 undefined, 찾았는데 없으면 { walk: null } */
 function lifestyleItem(home, key) {
+  if (home.sourceKind === "RENTAL_TRANSACTION") {
+    const evidence = home.lifestyleEvidence?.find(item => item.key === key);
+    return { key, name: evidence?.name ?? null, walk: evidence?.minutes ?? null };
+  }
   if (!Array.isArray(home.lifestyle)) return undefined;
   return home.lifestyle.find(item => item.key === key) ?? { key, name: null, walk: null };
 }
@@ -149,22 +153,38 @@ function lifestyleItem(home, key) {
 function compareLifestyle(entries, preferences) {
   const rows = new Map(entries.map(entry => [entry, []]));
   const weights = new Map(entries.map(entry => [entry, 0]));
+  const realCount = entries.filter(entry => entry.home.sourceKind === "RENTAL_TRANSACTION").length;
+  const sharedRealAnalysis = realCount > 0 && realCount === entries.length
+    && Boolean(entries[0]?.home.rentalAnalysisKey)
+    && entries.every(entry => entry.home.rentalAnalysisKey === entries[0].home.rentalAnalysisKey);
+  const comparableSources = realCount === 0 || sharedRealAnalysis;
   preferences.forEach(({ key, label }, index) => {
     const items = entries.map(entry => [entry, lifestyleItem(entry.home, key)]);
     const known = items.filter(([, item]) => item?.walk != null);
-    const best = known.length >= 2 ? Math.min(...known.map(([, item]) => item.walk)) : null;
+    const best = comparableSources && known.length >= 2 && (realCount === 0 || known.length === entries.length)
+      ? Math.min(...known.map(([, item]) => item.walk)) : null;
     const winners = best == null ? [] : known.filter(([, item]) => item.walk === best);
     for (const [entry, item] of items) {
       const status = item === undefined ? (entry.home.lat == null ? "nolocation" : "pending")
         : item.walk == null ? "missing"
           : winners.some(([winner]) => winner === entry) ? (winners.length > 1 ? "tie" : "best") : "other";
-      rows.get(entry).push({ key, label, rank: index + 1, name: item?.name ?? null, minutes: item?.walk ?? null, status });
+      rows.get(entry).push({ key, label, rank: index + 1, name: item?.name ?? null, minutes: item?.walk ?? null, status,
+        actualRoute: entry.home.sourceKind === "RENTAL_TRANSACTION" });
       if (status === "best") weights.set(entry, weights.get(entry) + preferences.length - index);
     }
   });
   const top = Math.max(0, ...weights.values());
   const leaders = entries.filter(entry => top > 0 && weights.get(entry) === top);
-  return { rows, leader: leaders.length === 1 ? leaders[0] : null };
+  if (sharedRealAnalysis) {
+    const ranked = entries.filter(entry => Number.isInteger(entry.home.lifestyleRank));
+    if (ranked.length === entries.length && ranked.length) {
+      const bestRank = Math.min(...ranked.map(entry => entry.home.lifestyleRank));
+      const winners = ranked.filter(entry => entry.home.lifestyleRank === bestRank);
+      return { rows, leader: winners.length === 1 ? winners[0] : null };
+    }
+    return { rows, leader: null };
+  }
+  return { rows, leader: realCount === 0 && leaders.length === 1 ? leaders[0] : null };
 }
 
 /**
@@ -225,6 +245,9 @@ export function compareHomes(homes = [], preferences = []) {
   };
 
   const notes = [];
+  if (entries.some(entry => entry.home.sourceKind === "RENTAL_TRANSACTION")) {
+    notes.push("실거래 사례의 가격은 계약 당시 금액입니다. 현재 입주 여부와 관리비를 확인해 주세요.");
+  }
   if (cost.status === "tie") notes.push(`${tieSubject(cost.tied, count)}의 비용이 비슷해요. 월 고정 주거비와 초기 필요 자금이 같아요.`);
   if (cost.status === "missing") notes.push(missingNote(cost.missing, "월 고정 주거비 일부"));
   if (cost.status === "win" && cost.by === "initial") notes.push(`${tieSubject(cost.tiedMonthly, count)}의 월 고정 주거비가 같아 초기 필요 자금으로 비교했어요.`);

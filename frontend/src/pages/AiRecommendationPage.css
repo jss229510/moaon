@@ -150,3 +150,17 @@
   @keyframes maru-arrive { from { opacity: 0; transform: translateY(15px) scale(.9); } to { opacity: 1; transform: none; } }
 }
 
+
+.maru-group-progress { margin: 0 0 16px; }
+.maru-group-progress > div, .maru-group-progress > small { display: flex; gap: 6px; }
+.maru-group-progress > div > span {
+  flex: 1 1 0;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--maru-line, #ddd);
+}
+.maru-group-progress > div > span[data-state="complete"] { background: #6da681; }
+.maru-group-progress > div > span[data-state="current"] { background: #297449; }
+.maru-group-progress > small { margin-top: 6px; }
+.maru-group-progress > small > span { flex: 1 1 0; text-align: center; overflow-wrap: anywhere; }
+.maru-group-progress [aria-current="step"] { color: #246740; font-weight: 800; }

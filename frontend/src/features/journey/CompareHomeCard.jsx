@@ -3,9 +3,9 @@ import React from "react";
 import { CompareBadge } from "./MaruCompareSummary";
 import { formatArea, formatBreakdown, formatManwon, formatStation } from "./compareHomes";
 
-function Total({ sum, prefix = "" }) {
+function Total({ sum, prefix = "", requireComplete = false }) {
   return <>
-    <strong>{sum.total == null ? "정보 없음" : prefix + formatManwon(sum.total)}</strong>
+    <strong>{sum.total == null || (requireComplete && sum.incomplete) ? "미확인" : prefix + formatManwon(sum.total)}</strong>
     {sum.incomplete && sum.total != null && <span className="journey-tag" data-tone="check">일부 항목 미입력</span>}
   </>;
 }
@@ -33,6 +33,9 @@ export default function CompareHomeCard({ entry, picked, onPick, monthlyNote, no
       </div>
       <h3>{home.title}</h3>
       {note && <p className="journey-meta">{note}</p>}
+      {home.sourceKind === "RENTAL_TRANSACTION" && <p className="journey-meta">
+        검색 당시 생활환경 {home.lifestyleScore == null ? "점수 미산정" : `${home.lifestyleScore}점${home.lifestyleRank != null ? ` · ${home.lifestyleRank}위` : ""}`}
+      </p>}
       <dl className="journey-metrics">
         <div>
           <dt>① 초기 필요 자금</dt>
@@ -41,7 +44,7 @@ export default function CompareHomeCard({ entry, picked, onPick, monthlyNote, no
         </div>
         <div>
           <dt>② 월 고정 주거비</dt>
-          <dd><Total sum={monthly} prefix="월 " /></dd>
+          <dd><Total sum={monthly} prefix="월 " requireComplete={home.sourceKind === "RENTAL_TRANSACTION"} /></dd>
           <dd><small>{formatBreakdown(monthly)}</small></dd>
           {monthlyNote && <dd><small>{monthlyNote}</small></dd>}
         </div>

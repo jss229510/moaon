@@ -161,7 +161,7 @@ public record NeighborhoodRecommendationResponse(
     }
 
     /** 순위 계산에 반영한 항목별 점수와 그 근거를 전달합니다. */
-    public record ScoreReason(String criterion, int score, String explanation) {
+    public record ScoreReason(String criterion, int score, String explanation, double appliedWeight) {
     }
 
     /** 현재 단계에서 확인한 조건을 기준으로 후보의 상태를 표시합니다. */

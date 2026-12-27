@@ -347,6 +347,28 @@ class NeighborhoodRecommendationRoutingTest {
 
         assertEquals(List.of("PARK"), result.excludedCriteria());
         assertEquals(List.of(83, 67), scores(result.candidates()));
+        for (var candidate : result.candidates()) {
+            var weights = candidate.reasons().stream().collect(java.util.stream.Collectors.toMap(
+                    NeighborhoodRecommendationResponse.ScoreReason::criterion,
+                    NeighborhoodRecommendationResponse.ScoreReason::appliedWeight));
+            assertEquals(Map.of(store.name(), 2.0 / 3, gym.name(), 1.0 / 3), weights);
+        }
+    }
+
+    @Test
+    void dividesRemainingWeightEquallyBetweenUnrankedCriteria() {
+        var park = Preference.PARK;
+        var store = Preference.CONVENIENCE_STORE;
+        var gym = Preference.GYM;
+        var coverage = coverage(70, 300);
+        var candidate = new NeighborhoodRanker.RankingCandidate("A", CandidateStatus.MATCHED, 15,
+                Map.of(park, coverage, store, coverage, gym, coverage));
+        var result = NeighborhoodRanker.rank(List.of(candidate), Set.of(park, store, gym), List.of(park));
+        var weights = result.confirmed().candidates().get(0).reasons().stream()
+                .collect(java.util.stream.Collectors.toMap(NeighborhoodRecommendationResponse.ScoreReason::criterion,
+                        NeighborhoodRecommendationResponse.ScoreReason::appliedWeight));
+
+        assertEquals(Map.of(park.name(), 0.5, store.name(), 0.25, gym.name(), 0.25), weights);
     }
 
     @Test

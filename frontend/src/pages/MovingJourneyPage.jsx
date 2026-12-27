@@ -5,11 +5,14 @@ import maruImage from "../assets/maru-beaver.png";
 import maruMotion from "../assets/maru-motion.mp4";
 import { loadMoveConditions } from "../utils/conditionsStore";
 import PropertyPinMap from "../components/PropertyPinMap";
+import { ListingComparisonTable } from "./PropertyMapSearchPage";
+import MaruSampleReviews from "../features/maru/MaruSampleReviews";
 import DocumentsPage from "./DocumentsPage";
 import JourneyPolicyAnalysis from "../features/journey/JourneyPolicyAnalysis";
 import PageHeader from "../components/PageHeader";
 import ScheduleCalendarModal, { ScheduleCalendar, findMoveSchedule, withMoveDate, withSchedules } from "../features/mypage/ScheduleCalendarModal";
 import { compareHomes } from "../features/journey/compareHomes";
+import { rentalCaseNote } from "../features/journey/listingToHome";
 import CompareHomeCard, { CompareFooter } from "../features/journey/CompareHomeCard";
 import JourneyWelcome from "../features/journey/JourneyWelcome";
 import MaruCompareSummary from "../features/journey/MaruCompareSummary";
@@ -205,7 +208,7 @@ function HomeForm({ onSave, onCancel, homes, initial, onImport }) {
           <label key={key}>{label}
             {type === "text"
               ? <input name={key} maxLength={30} placeholder="예: 센텀시티역" defaultValue={initial?.[key] ?? ""} />
-              : <input name={key} type="number" min="0" max="100000" step={key === "stationMinutes" ? "1" : "0.1"} required={required} placeholder={required ? undefined : "정보 없음"} defaultValue={initial?.[key] ?? ""} />}
+              : <input name={key} type="number" min="0" max="100000" step={key === "stationMinutes" ? "1" : key === "area" ? "any" : "0.1"} required={required} placeholder={required ? undefined : "정보 없음"} defaultValue={initial?.[key] ?? ""} />}
           </label>
         ))}
         <label>입주 가능일<input name="available" type="date" defaultValue={initial?.available} /></label>
@@ -220,10 +223,102 @@ function HomeForm({ onSave, onCancel, homes, initial, onImport }) {
   );
 }
 
+function ListingLifestyleComparison({ homes, search }) {
+  const ordered = search?.rentalExampleConditions?.preferenceOrder ?? [];
+  const selected = search?.preferences ?? [];
+  const evidence = homes.map(home => new Map((home.lifestyleEvidence ?? []).map(item => [item.key, item])));
+  const labels = new Map(homes.flatMap(home => (home.lifestyleEvidence ?? []).map(item => [item.key, item.label])));
+  selected.forEach(item => labels.set(item.key, item.label));
+  const criteria = [...new Set([...ordered, ...selected.map(item => item.key), ...labels.keys()])];
+  return <section className="map-compare journey-final-table journey-lifestyle-table" aria-label="생활선호 점수 비교">
+    <h3>생활선호 점수와 도보시간 비교</h3>
+    {criteria.length ? <div className="map-compare-scroll">
+      <table className="map-compare-table" aria-label="매물별 생활선호 점수">
+        <thead><tr><th scope="col">생활선호</th>{homes.map((home, index) => <th scope="col" key={home.id}>
+          {String.fromCharCode(65 + index)} · {home.title}
+          {home.sourceKind === "SAMPLE" && <small>예시 매물</small>}
+        </th>)}</tr></thead>
+        <tbody>
+          <tr className="emphasis"><th scope="row">생활환경 종합</th>{homes.map(home => <td key={home.id}>
+            {Number.isFinite(home.lifestyleScore ?? home.score) ? (home.lifestyleScore ?? home.score) + "점" : "미산정"}
+          </td>)}</tr>
+          {criteria.map(key => {
+            const rank = ordered.indexOf(key) + 1;
+            return <tr key={key}>
+              <th scope="row">{labels.get(key) ?? search?.comparisonPreferenceLabels?.[key] ?? key}{rank > 0 && <small>{rank}순위</small>}</th>
+              {homes.map((home, i) => {
+                const item = evidence[i].get(key);
+                const hasScore = Number.isFinite(item?.score) && item.includedInScore;
+                return <td key={home.id}>
+                  <strong>{hasScore ? item.score + "점" : "미산정"}</strong>
+                  {Number.isFinite(item?.minutes) && <small>{home.sourceKind === "SAMPLE" ? "추정 도보 " : "도보 "}{item.minutes}분
+                    {Number.isFinite(item.target) && " · 목표 " + item.target + "분"}</small>}
+                </td>;
+              })}
+            </tr>;
+          })}
+        </tbody>
+      </table>
+    </div> : <p>이번 매물 비교에 적용된 생활선호 조건이 없어요.</p>}
+  </section>;
+}
+
+function RankedHomeCosts({ entries, pickedId, onPick, onEdit, onRemove, reviewPreferences }) {
+  const amount = value => Number.isFinite(value) ? value.toLocaleString("ko-KR") + "만 원" : "미확인";
+
+  return <section className="map-compare journey-final-table" aria-labelledby="journey-ranked-costs">
+    <h3 id="journey-ranked-costs">보증금·월 고정비 비교</h3>
+    <div className="map-compare-scroll">
+      <table className="map-compare-table">
+        <thead><tr>
+          <th scope="col">항목</th>
+          {entries.map(({ home }, index) => <th scope="col" key={home.id}>
+            <label className="flex cursor-pointer items-center gap-2">
+              <input type="radio" name="journey-compare-pick" checked={pickedId === home.id}
+                onChange={() => onPick(home.id)} aria-label={home.title + " 최종 주거지로 선택"} />
+              <span>{String.fromCharCode(65 + index)} · {home.title}</span>
+            </label>
+            <small>{rentalCaseNote(home) || "직접 추가한 매물"}</small>
+          </th>)}
+        </tr></thead>
+        <tbody>
+          <tr className="emphasis"><th scope="row">보증금</th>
+            {entries.map(({ home }) => <td key={home.id}><strong>{amount(home.deposit)}</strong></td>)}
+          </tr>
+          <tr className="emphasis"><th scope="row">월 고정비<small>월세 + 관리비</small></th>
+            {entries.map(({ home, metrics }) => <td key={home.id}>
+              <strong>{amount(metrics.monthly.incomplete ? null : metrics.monthly.total)}</strong>
+              <small className="mt-1 block">월세 {amount(home.rent)} · 관리비 {amount(home.maintenance)}</small>
+            </td>)}
+          </tr>
+          <tr><th scope="row">예시 후기</th>
+            {entries.map(({ home }) => <td key={home.id} className="align-top">
+              {["RENTAL_TRANSACTION", "SAMPLE"].includes(home.sourceKind)
+                ? <div className="[&>section]:p-0" aria-label={home.title + " 예시 후기"}>
+                    <MaruSampleReviews preferences={reviewPreferences} />
+                  </div>
+                : <span>제공되는 후기가 없어요.</span>}
+            </td>)}
+          </tr>
+          <tr><th scope="row">매물 관리</th>
+            {entries.map(({ home }) => <td key={home.id}>
+              <div className="journey-actions">
+                {home.url && <a href={home.url} target="_blank" rel="noreferrer">매물 원문</a>}
+                <button type="button" onClick={() => onEdit(home.id)} aria-label={home.title + " 정보 수정"}>정보 수정</button>
+                <button type="button" onClick={() => onRemove(home)} aria-label={home.title + " 비교에서 빼기"}>비교에서 빼기</button>
+              </div>
+            </td>)}
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>;
+}
+
 function HomeCard({ entry, picked, onPick, onEdit, onRemove }) {
   const { home } = entry;
   return (
-    <CompareHomeCard entry={entry} picked={picked} onPick={onPick} note={home.source}>
+    <CompareHomeCard entry={entry} picked={picked} onPick={onPick} note={rentalCaseNote(home)}>
       {home.question && <p>확인 질문 · {home.question}</p>}
       <div className="journey-actions">
         {home.url && <a href={home.url} target="_blank" rel="noreferrer">매물 원문</a>}
@@ -236,7 +331,7 @@ function HomeCard({ entry, picked, onPick, onEdit, onRemove }) {
 
 export default function MovingJourneyPage({
   view, onViewChange, onBack, plan, onUpdate, onMaru, onSupport, onDocuments,
-  demo, onStart, onExitDemo, onImportListings, recommendingRegion, onRecommendHomes, embedded = false, onMyPage,
+  demo, onStart, onExitDemo, onImportListings, recommendingRegion, onRecommendHomes, renderRankedListings, embedded = false, onMyPage,
   // 마이페이지에 넣었을 때 안내 카드 바로 위에 끼워 넣을 내용 (예: 입주 후 관리의 이사 체크리스트)
   stageExtra = null,
 }) {
@@ -246,6 +341,7 @@ export default function MovingJourneyPage({
   const [adding, setAdding] = useState(false);
   const area = plan.area;
   const region = area ? area.city + " " + area.name : "";
+  const rankedFlow = !demo && !embedded && Boolean(renderRankedListings && area?.maruSearch);
   const group = area ? plan.regions[region] : null;
   const homes = group?.homes ?? [];
   const selected = homes.find(home => home.id === group?.selectedId);
@@ -272,7 +368,10 @@ export default function MovingJourneyPage({
   ))];
   const firstOpen = complete.indexOf(false) + 1;
   const currentStep = view === 6 ? 2 : view === 3 ? 3 : 1;
-  const mapHomes = useMemo(() => homes.filter(home => Number.isFinite(home.lat) && Number.isFinite(home.lng) && Number.isFinite(home.deposit) && Number.isFinite(home.rent)), [homes]);
+  const mapHomes = useMemo(() => rankedFlow ? [] : homes.filter(home => Number.isFinite(home.lat) && Number.isFinite(home.lng)
+    && Number.isFinite(home.deposit) && Number.isFinite(home.rent)), [homes, rankedFlow]);
+  const comparedFacilities = Object.fromEntries(homes.filter(home => Array.isArray(home.nearbyFacilities))
+    .map(home => [home.id, { status: "done", items: home.nearbyFacilities }]));
   const summaryItems = !selected ? [
     ["보증금 예산", conditions?.depositBudget != null ? `${conditions.depositBudget.toLocaleString()}만 원` : "미입력"],
     ["월세 예산", conditions?.rentBudget != null ? `${conditions.rentBudget.toLocaleString()}만 원` : "미입력"],
@@ -396,7 +495,7 @@ export default function MovingJourneyPage({
           <div><strong>발표 예시 · 서울에서 {demoScenario.destination}으로</strong><p>가상 1인 가구의 매물·계약·이사 과정을 체험해요. 실제 정책은 공식 공고를 참고했어요.</p></div>
           <button type="button" onClick={onExitDemo}>예시 나가기</button>
         </aside>}
-        {!embedded && (view === 1 || view === 2) && <nav className="journey-explore-tabs" aria-label="맞춤 주거 탐색">
+        {!embedded && !rankedFlow && (view === 1 || view === 2) && <nav className="journey-explore-tabs" aria-label="맞춤 주거 탐색">
           <button type="button" aria-current={view === 1 ? "page" : undefined} onClick={() => goTo(1)}>동네 찾기</button>
           <button type="button" aria-current={view === 2 ? "page" : undefined} onClick={() => goTo(2)}>주거지 비교</button>
         </nav>}
@@ -480,7 +579,7 @@ export default function MovingJourneyPage({
               <button type="button" className="journey-link-btn my-btn-own" onClick={onSupport}>주거지원 정책 모아 보기<FiChevronRight aria-hidden="true" /></button>
             </section>
           </div>
-        </> : <section className="journey-card journey-stage" data-stage={view}>
+        </> : <section className={"journey-card journey-stage" + (rankedFlow && view === 2 ? " journey-final-compare" : "")} data-stage={view}>
           {!embedded && [1, 2, 3, 6].includes(view) && <>
             <h1 className="journey-accessible-title">{journeyStages[currentStep - 1][1]}</h1>
             <aside className="journey-residence" aria-label="현재 주거지 정보">
@@ -492,7 +591,7 @@ export default function MovingJourneyPage({
           {/* 마이페이지(embedded)의 이사 준비·입주 후 관리는 마이페이지 제목이 같은 이름이라 단계 제목을 숨깁니다. */}
           {embedded && view >= 4 ? null : view === 3 ? <PageHeader title="안전한 계약" description={selected ? `${selected.title}의 계약 전 확인 사항과 서류를 검토하세요.` : "계약 전 확인 사항과 서류를 검토하세요."} /> : <PageHeader title={view === 6 ? "주거지원 맞춤 분석" : view <= 2 ? "맞춤 주거 탐색" : stageNames[view]} description={`${view === 6 ? "선택한 주거지의 정책과 신청 조건" : stageNames[view]} 내용을 확인하세요.`} />}
           <div className="journey-stage-content">
-          {view === 1 && <>
+          {view === 1 && (rankedFlow ? renderRankedListings(area.maruSearch) : <>
             {area ? <>
               <section className="journey-found-region" aria-label="마루와 정한 동네">
                 <div><span className="journey-meta">마루와 정한 동네</span><h2>{region}</h2><p>{area.conditions || "저장한 동네의 주거지를 살펴보세요."}</p></div>
@@ -502,27 +601,41 @@ export default function MovingJourneyPage({
                 <header><h2>함께 살펴본 매물</h2><span>{homes.length}곳</span></header>
                 {recommendingRegion === region ? <p className="journey-loading-note" role="status">마루와 정한 조건의 매물을 불러오는 중이에요.</p> : !homes.length ? <div className="journey-found-empty"><p>아직 저장한 매물이 없습니다.</p>{onRecommendHomes && <button type="button" onClick={onRecommendHomes}>조건에 맞는 매물 불러오기</button>}{onImportListings && <button type="button" onClick={onImportListings}>매물 검색에서 가져오기</button>}</div> : <div className="journey-found-list">{homes.map(home => <article key={home.id} className="journey-found-home" data-selected={home.id === group?.selectedId}>
                   <div className="journey-found-home-title"><h3>{home.title}</h3>{home.id === group?.selectedId && <span>희망 주거지</span>}</div>
-                  {home.source && <p className="journey-meta">{home.source}</p>}
+                  {rentalCaseNote(home) && <p className="journey-meta">{rentalCaseNote(home)}</p>}
+                  {home.sourceKind === "RENTAL_TRANSACTION" && home.lifestyleScore != null && <p className="journey-meta">검색 당시 생활환경 {home.lifestyleScore}점{home.lifestyleRank != null && ` · ${home.lifestyleRank}위`}</p>}
                   {home.address && <p>{home.address}</p>}
                   <dl><div><dt>보증금 / 월세</dt><dd>{home.deposit?.toLocaleString("ko-KR") ?? "미확인"} / {home.rent?.toLocaleString("ko-KR") ?? "미확인"}만 원</dd></div><div><dt>관리비</dt><dd>{home.maintenance != null ? `${home.maintenance}만 원` : "미확인"}</dd></div><div><dt>교통</dt><dd>{home.stationName ? `${home.stationName}${home.stationMinutes != null ? ` · 도보 ${home.stationMinutes}분` : ""}` : "미확인"}</dd></div><div><dt>전용면적</dt><dd>{home.area != null ? `${home.area}㎡` : "미확인"}</dd></div></dl>
                 </article>)}</div>}
               </section>
             </> : <section className="journey-found-empty"><h2>마루와 동네와 매물을 정해보세요.</h2><p>대화에서 정한 지역과 매물이 이 탭에 표시됩니다.</p><button className="journey-primary" type="button" onClick={onMaru}>마루와 동네 찾기</button></section>}
-          </>}
+          </>)}
           {view === 2 && <>
             {area ? <>
-              <p>{demo ? demoScenario.destination : region} · 초기 필요 자금, 월 고정 주거비, 통근 거리, 전용 면적을 비교해요.</p>
+              {rankedFlow && <h2 className="journey-final-title">매물비교 상세 및 최종선택</h2>}
+              {!rankedFlow && <p>{demo ? demoScenario.destination : region} · 초기 필요 자금, 월 고정 주거비, 통근 거리, 전용 면적을 비교해요.</p>}
               {recommendingRegion === region
                 ? <p className="journey-loading-note" role="status"><span aria-hidden="true" />마루가 {region}에서 조건에 맞는 매물과 가까운 지하철역을 찾고 있어요…</p>
-                : !homes.length && <div className="journey-import">
+                : !homes.length && (rankedFlow ? <div className="journey-import">
+                  <p>비교할 매물을 먼저 골라주세요.</p>
+                  <button type="button" className="journey-primary" onClick={() => goTo(1)}>추천 매물 다시 보기</button>
+                </div> : <div className="journey-import">
                   <div>
                     <strong>마루 추천 매물 불러오기</strong>
                     <p>동네 찾기에서 답한 예산·방 구조에 맞는 {region} 매물을 골라 담아요. "매물 추가"로 지도에서 고르거나 직접 입력할 수도 있어요.</p>
                   </div>
                   {onRecommendHomes && <button className="journey-primary" type="button" onClick={onRecommendHomes}>마루 추천 매물 불러오기</button>}
-                </div>}
-              {demo ? <DemoCompare comparison={comparison} pickedId={picked?.id} onPick={home => setPickId(home.id)} /> : <>
-
+                </div>)}
+              {demo ? <DemoCompare comparison={comparison} pickedId={picked?.id} onPick={home => setPickId(home.id)} /> : rankedFlow ? homes.length > 0 && <>
+                <RankedHomeCosts entries={comparison.perHome} pickedId={picked?.id} onPick={setPickId}
+                  onEdit={setAdding} onRemove={removeHome}
+                  reviewPreferences={area.maruSearch?.reviewPreferences ?? area.preferences?.map(item => item.label)} />
+                <ListingLifestyleComparison homes={homes} search={area.maruSearch} />
+                <section className="map-compare journey-final-table" aria-label="매물 정보와 주요시설">
+                  <h3>매물 정보와 주요시설</h3>
+                  <ListingComparisonTable selected={homes} facilitiesById={comparedFacilities}
+                    showListing={home => setPickId(home.id)} journey />
+                </section>
+              </> : (
                 <div className="journey-explore-split"><div className="journey-homes"><header className="journey-list-heading"><strong>{region}</strong><span>관심 주거지 {homes.length}곳</span></header><details className="journey-comparison-insights"><summary>비교 기준과 추천 근거 보기</summary><MaruCompareSummary comparison={comparison} /></details>
                   {comparison.perHome.map(entry => <HomeCard key={entry.home.id} entry={entry} picked={picked?.id === entry.home.id}
                     onPick={() => setPickId(entry.home.id)} onEdit={() => setAdding(entry.home.id)} onRemove={() => removeHome(entry.home)} />)}
@@ -530,7 +643,7 @@ export default function MovingJourneyPage({
                   {mapHomes.length ? <PropertyPinMap pins={mapHomes} boundsListings={mapHomes} selectedIds={picked ? [picked.id] : []} activeId={picked?.id} onPinClick={home => setPickId(home.id)} /> : <div className="journey-map-empty"><h3>지도에 표시할 위치가 없습니다.</h3><p>매물 검색에서 위치 정보가 있는 집을 가져오세요.</p>{onImportListings && <button type="button" onClick={onImportListings}>매물 검색 열기</button>}</div>}
                   <p>지도에서 선택한 집은 비교 목록에도 반영됩니다.</p>
                 </aside></div>
-              </>}
+              )}
               {adding && <HomeForm key={String(adding)} homes={homes} initial={editingHome} onImport={demo ? undefined : onImportListings} onCancel={() => setAdding(false)} onSave={home => {
                 updateGroup(current => editingHome
                   ? { ...current, homes: current.homes.map(item => item.id === home.id ? home : item) }
@@ -545,7 +658,10 @@ export default function MovingJourneyPage({
               {!demo && <PolicyCard kind="rent" region={area?.city} />}
             </>}
           </>}
-          {view === 6 && <JourneyPolicyAnalysis key={`${region}:${selected?.id || "none"}`} home={selected} area={area} conditions={conditions} onChooseHome={() => goTo(2)} onConditions={onMaru} />}
+          {view === 6 && <>
+            {selected?.sourceKind === "RENTAL_TRANSACTION" && <p className="journey-meta">선택한 주거지의 과거 계약 가격을 참고하여 주거지원을 확인해요. 실제 계약 조건은 별도 확인이 필요해요.</p>}
+            <JourneyPolicyAnalysis key={`${region}:${selected?.id || "none"}`} home={selected} area={area} conditions={conditions} onChooseHome={() => goTo(2)} onConditions={onMaru} />
+          </>}
           {view >= 3 && view <= 5 && <>
             {/* 입주 예정일 카드는 이사 준비 단계에만 둡니다(입주 후 마무리에서는 겹쳐서 뺐습니다). */}
             {view === 4 && <section className="journey-tasks journey-date-card">
@@ -597,13 +713,13 @@ export default function MovingJourneyPage({
             </>}
           </>}
           </div>
-          {view === 2 && area && <CompareFooter confirmLabel="선택한 주거지로 주거지원 맞춤 분석" hasHomes={homes.length > 0} canAdd={canAddHome} picked={picked}
-                addHint={homes.length >= MAX_COMPARE_HOMES ? `최대 ${MAX_COMPARE_HOMES}곳까지 비교할 수 있어요` : ""}
-                onAdd={() => setAdding("new")} onConfirm={() => picked && selectHome(picked)} />}
+          {view === 2 && area && <CompareFooter confirmLabel="선택한 주거지로 주거지원 맞춤 분석" hasHomes={homes.length > 0} canAdd={rankedFlow || canAddHome} picked={picked}
+                addHint={!rankedFlow && homes.length >= MAX_COMPARE_HOMES ? `최대 ${MAX_COMPARE_HOMES}곳까지 비교할 수 있어요` : ""}
+                onAdd={() => rankedFlow ? goTo(1) : setAdding("new")} onConfirm={() => picked && selectHome(picked)} />}
           {/* 집 비교하기는 하단 버튼 두 개(CompareFooter)만 두고, 단계 이동은 왼쪽 단계 목록으로 한다. */}
           {view !== 2 && !mergedChecklist && <footer className="journey-actions journey-workspace-footer">
             <button className="journey-back" type="button" onClick={() => view === 6 ? goTo(2) : view === 3 ? goTo(6) : onBack()}><FiArrowLeft aria-hidden="true" />이전 화면</button>
-            {view === 1 && <button type="button" onClick={() => goTo(2)}>주거지 비교하기</button>}
+            {view === 1 && !rankedFlow && <button type="button" onClick={() => goTo(2)}>주거지 비교하기</button>}
             {view === 6 && <button className="journey-primary" type="button" onClick={() => goTo(3)}>안전한 계약으로 이동</button>}
             {view === 3 && <><p>분석 및 체크리스트 확인은 실제 계약 체결 완료를 뜻하지 않습니다.</p><button className="journey-primary" type="button" onClick={onMyPage}>이사여정 마치고 마이페이지로</button></>}
           </footer>}

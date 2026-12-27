@@ -14,6 +14,7 @@ import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
@@ -21,8 +22,10 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -182,7 +185,11 @@ final class MolitRentClient {
             Long deposit = toWon(text(item, "deposit"));
             Long monthlyRent = toWon(text(item, "monthlyRent"));
             if (!neighborhood.isEmpty() && deposit != null && monthlyRent != null) {
-                transactions.add(new RentTransaction(neighborhood, deposit, monthlyRent));
+                transactions.add(new RentTransaction(neighborhood, deposit, monthlyRent,
+                        buildingName(item), nullableText(item, "jibun"),
+                        positiveDecimal(text(item, "excluUseAr")),
+                        integer(text(item, "floor")), positiveInteger(text(item, "buildYear")),
+                        contractDate(item), nullableText(item, "sggCd"), nullableText(item, "contractType")));
             }
         }
         return new RentPage(totalCount, items.getLength(), List.copyOf(transactions));
@@ -191,6 +198,54 @@ final class MolitRentClient {
     private static String text(Element element, String name) {
         var node = element.getElementsByTagName(name).item(0);
         return node == null ? "" : node.getTextContent().strip();
+    }
+
+    private static String nullableText(Element item, String name) {
+        String value = text(item, name);
+        return value.isEmpty() ? null : value;
+    }
+
+    private static String buildingName(Element item) {
+        // Apartment, officetel, and row-house responses use distinct name fields.
+        for (String field : List.of("aptNm", "offiNm", "mhouseNm")) {
+            String value = nullableText(item, field);
+            if (value != null) return value;
+        }
+        return null;
+    }
+
+    private static BigDecimal positiveDecimal(String value) {
+        try {
+            BigDecimal amount = new BigDecimal(value);
+            return amount.signum() > 0 ? amount : null;
+        } catch (NumberFormatException exception) {
+            return null;
+        }
+    }
+
+    private static Integer integer(String value) {
+        try {
+            return Integer.valueOf(value);
+        } catch (NumberFormatException exception) {
+            return null;
+        }
+    }
+
+    private static Integer positiveInteger(String value) {
+        Integer number = integer(value);
+        return number != null && number > 0 ? number : null;
+    }
+
+    private static LocalDate contractDate(Element item) {
+        Integer year = positiveInteger(text(item, "dealYear"));
+        Integer month = positiveInteger(text(item, "dealMonth"));
+        Integer day = positiveInteger(text(item, "dealDay"));
+        if (year == null || month == null || day == null) return null;
+        try {
+            return LocalDate.of(year, month, day);
+        } catch (DateTimeException exception) {
+            return null;
+        }
     }
 
     private static Long toWon(String manwon) {
@@ -212,6 +267,13 @@ final class MolitRentClient {
     record RentPage(int totalCount, int itemCount, List<RentTransaction> transactions) {
     }
 
-    record RentTransaction(String neighborhood, long depositWon, long monthlyRentWon) {
+    record RentTransaction(String neighborhood, long depositWon, long monthlyRentWon,
+                           String buildingName, String lotNumber, BigDecimal exclusiveAreaSquareMeters,
+                           Integer floor, Integer buildYear, LocalDate contractDate,
+                           String districtCode, String contractType) {
+        // Existing market aggregation and callers require only these three values.
+        RentTransaction(String neighborhood, long depositWon, long monthlyRentWon) {
+            this(neighborhood, depositWon, monthlyRentWon, null, null, null, null, null, null, null, null);
+        }
     }
 }

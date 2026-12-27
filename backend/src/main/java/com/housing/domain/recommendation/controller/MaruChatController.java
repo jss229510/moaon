@@ -20,6 +20,7 @@ import java.net.http.HttpResponse;
 import java.security.Principal;
 import java.time.Duration;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -107,6 +108,9 @@ public class MaruChatController {
         }
 
         String message = request.message().strip();
+        if (request.reviewContext() != null) {
+            return streamReply(emitter -> sendReviewSummary(emitter, request.reviewContext()));
+        }
         if (Boolean.TRUE.equals(request.explainRecommendation())) {
             // 설명용 요청은 추천 결과 요약 JSON만 받습니다. 다른 문장을 OpenAI로 보내는 통로가 되지 않게 합니다.
             if (!validExplanationFacts(message)) {
@@ -318,6 +322,23 @@ public class MaruChatController {
                     .build();
         }
         return ResponseEntity.ok().contentType(MediaType.TEXT_EVENT_STREAM).body(emitter);
+    }
+
+    private void sendReviewSummary(SseEmitter emitter, ReviewContext context) {
+        try {
+            var result = openAi.summarizeSampleReviews(FACTS_READER.writeValueAsString(context));
+            if (!Thread.currentThread().isInterrupted() && result.isPresent()) {
+                sendText(emitter, result.get());
+                finishStream(emitter);
+                return;
+            }
+        } catch (IOException disconnected) {
+            emitter.complete();
+            return;
+        } catch (IllegalStateException | IllegalArgumentException unavailable) {
+            LOGGER.warn("Maru sample review summary unavailable ({})", unavailable.getClass().getSimpleName());
+        }
+        emitter.complete();
     }
 
     private void sendRecommendationExplanation(SseEmitter emitter, String facts) {
@@ -533,18 +554,31 @@ public class MaruChatController {
         }
     }
 
+    public record ReviewContext(
+            @NotNull @Size(min = 1, max = 5) List<@NotBlank @Size(max = 220) String> reviews,
+            @NotNull @Size(max = 10) List<@NotBlank @Size(max = 80) String> preferences) {
+    }
+
     public record ChatRequest(@NotBlank @Size(max = 480) String message, Boolean walkingLimit,
                               Boolean explainRecommendation, @Valid HousingContext housingContext,
                               @Valid CommuteContext commuteContext,
                               Boolean interpretPreferences,
-                              @Valid MaruWorkplaceSelection workplaceSelection) {
+                              @Valid MaruWorkplaceSelection workplaceSelection,
+                              @Valid ReviewContext reviewContext) {
         public ChatRequest(String message, Boolean walkingLimit, Boolean explainRecommendation,
                            HousingContext housingContext, CommuteContext commuteContext) {
-            this(message, walkingLimit, explainRecommendation, housingContext, commuteContext, null, null);
+            this(message, walkingLimit, explainRecommendation, housingContext, commuteContext, null, null, null);
+        }
+
+        public ChatRequest(String message, Boolean walkingLimit, Boolean explainRecommendation,
+                           HousingContext housingContext, CommuteContext commuteContext,
+                           Boolean interpretPreferences, MaruWorkplaceSelection workplaceSelection) {
+            this(message, walkingLimit, explainRecommendation, housingContext, commuteContext,
+                    interpretPreferences, workplaceSelection, null);
         }
 
         public ChatRequest(String message) {
-            this(message, null, null, null, null, null, null);
+            this(message, null, null, null, null, null, null, null);
         }
     }
 }

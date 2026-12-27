@@ -18,7 +18,27 @@ export function listingToHome(listing, facilities = []) {
     id: listing.id,
     title: listing.title,
     url: "",
-    source: "매물 검색",
+    source: listing.sourceKind === "RENTAL_TRANSACTION" ? "최근 실거래 사례" : "예시 매물 · 매물 검색",
+    sourceKind: listing.sourceKind === "RENTAL_TRANSACTION" ? "RENTAL_TRANSACTION" : "SAMPLE",
+    ...(listing.sourceKind === "RENTAL_TRANSACTION" && {
+      contractDate: listing.contractDate ?? null,
+      contractType: listing.contractType ?? null,
+      matchingTransactionCount: listing.matchingTransactionCount ?? null,
+      reportedTransaction: { deposit: listing.deposit, rent: listing.rent, area: listing.area },
+      rentalAnalysisKey: listing.rentalAnalysisKey ?? null,
+      lifestyleScore: listing.lifestyleScore ?? null,
+      lifestyleRank: listing.maruRank ?? null,
+      lifestyleEvidence: (listing.lifestyleReasons ?? []).map(reason => ({
+        key: reason.key, label: reason.label, name: reason.name ?? null,
+        minutes: reason.minutes ?? null, target: reason.target ?? null,
+        score: reason.score ?? null, includedInScore: Boolean(reason.includedInScore),
+      })),
+      lifestyle: (listing.lifestyleReasons ?? []).map(reason => ({ key: reason.key, name: reason.name ?? null, walk: reason.minutes ?? null })),
+    }),
+    lease: listing.lease ?? null,
+    buildingType: listing.buildingType ?? null,
+    roomType: listing.roomType ?? null,
+    estimatedRoomType: listing.estimatedRoomType ?? null,
     address: listing.buildingAddress ?? listing.location ?? "",
     deposit: listing.deposit ?? null,
     rent: listing.rent ?? null,
@@ -34,4 +54,12 @@ export function listingToHome(listing, facilities = []) {
     available: "",
     question: "",
   };
+}
+
+export function rentalCaseNote(home) {
+  if (home.sourceKind !== "RENTAL_TRANSACTION") return home.source ?? "";
+  const reported = home.reportedTransaction;
+  const edited = reported && ["deposit", "rent", "area"].some(key => reported[key] !== home[key]);
+  const date = home.contractDate ? `${home.contractDate} 계약` : "계약일 미확인";
+  return `최근 실거래 사례 · ${date} · 현재 입주 가능 여부 미확인${edited ? " · 가격 또는 면적 직접 수정" : ""}`;
 }

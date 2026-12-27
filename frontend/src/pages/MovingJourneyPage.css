@@ -1026,3 +1026,61 @@
 .journey button.journey-open-item svg { margin-left: auto; flex: none; color: var(--journey-muted, #6a6762); }
 .journey button.journey-open-item:hover { border-color: #cfccc7; background: var(--color-surface-soft, #f7f6f4); }
 .journey .journey-open-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #d08a2e; }
+
+.journey-final-compare .journey-explore-map {
+  --ms-green: #23744c;
+  --ms-green-dark: #236849;
+}
+.journey-final-compare .journey-listing-pin { min-width: 32px; min-height: 32px; justify-content: center; }
+.journey-workspace .journey-final-compare[data-stage="2"] .journey-stage-content { display: block; overflow-y: auto; }
+.journey-workspace .journey-final-compare .journey-final-title { padding: 16px 20px 0; margin: 0 0 14px; }
+.journey-final-compare .journey-explore-split { min-height: 0; align-items: start; }
+.journey-final-compare .journey-explore-split .journey-homes { height: auto; overflow: visible; }
+.journey-final-compare .journey-explore-map { height: 290px; }
+.journey-final-compare .journey-compact-home { padding: 10px 18px; border-bottom: 1px solid var(--color-border); }
+.journey-final-compare .journey-compact-home[data-selected="true"] { background: #eef7f1; box-shadow: inset 3px 0 #23744c; }
+.journey-final-compare .journey-compact-home label { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; font-weight: 700; cursor: pointer; }
+.journey-final-compare .journey-home-letter { display: inline-grid; place-items: center; min-width: 23px; height: 23px; border-radius: 50%; background: #e3f3e9; color: #18583a; }
+.journey-final-compare .journey-compact-home p { margin: 3px 0; font-size: 12px; }
+.journey-final-compare .journey-compact-home summary { width: fit-content; margin-top: 6px; font-size: 12px; cursor: pointer; }
+.journey-final-compare .journey-final-table { margin: 14px 20px 22px; }
+.journey-final-compare .journey-final-table h3 { margin: 0 0 9px; }
+.journey-final-compare .map-compare-table { --ms-line: #e4e3e0; --ms-text: #232220; --ms-muted: #6a6762; --ms-green: #2a2826; --ms-green-soft: #f1f1ef; }
+
+@media (max-width: 800px) {
+  .journey-final-compare .journey-explore-split { align-items: stretch; flex-direction: column; }
+}
+
+.journey-ranked-map .map-search-journey-bar { position: sticky; bottom: 0; z-index: 5; background: #f1f1ef; }
+.journey-ranked-map .selected-facility-cards > li > .selected-facility-toggle { width: 100%; }
+@media (min-width: 801px) {
+  .journey-stage .journey-ranked-map .map-search-layout {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    height: clamp(350px, 50dvh, 580px);
+  }
+}
+.journey-ranked-map .map-search-panel { padding: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); overflow: hidden; }
+.journey-ranked-list, .journey-ranked-detail { min-width: 0; min-height: 0; padding: 16px; overflow: auto; }
+.journey-ranked-detail { border-left: 1px solid var(--color-border); }
+.journey-ranked-detail h3, .journey-ranked-list > h3 { margin: 0 0 10px; font-size: 17px; }
+.journey-ranked-list .selected-facility-toggle[aria-pressed="true"] { background: #edf7f1; border-color: #83af98; }
+.journey-ranked-added { color: #176044; font-weight: 700; }
+.journey-ranked-actions .journey-ranked-add { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
+.journey-ranked-map .listing-pin.active {
+  background: #236849; border-color: #236849; color: #fff; box-shadow: 0 0 0 3px #25734833;
+}
+.journey-ranked-map .listing-pin.active small { color: #e7f6ed; }
+.journey-ranked-map .listing-pin.active::after { border-color: #236849; }
+.journey-ranked-map .listing-pin.selected:not(.active) { background: #e3f3e9; color: #18583a; }
+.journey-ranked-map .listing-pin.selected:not(.active) small { color: #18583a; }
+.journey-final-compare .journey-listing-pin.active { box-shadow: 0 0 0 3px #25734833; }
+.journey-lifestyle-table .map-compare-table th small,
+.journey-lifestyle-table .map-compare-table td small { display: block; margin-top: 3px; }
+@media (max-width: 1050px) {
+  .journey-ranked-map .map-search-panel { display: block; overflow: auto; }
+  .journey-ranked-list, .journey-ranked-detail { overflow: visible; }
+  .journey-ranked-detail { border-left: 0; border-top: 1px solid var(--color-border); }
+}
+@media (max-width: 800px) {
+  .journey-ranked-map .map-search-map { height: 280px; }
+}

@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { FiCrosshair, FiMapPin, FiSearch, FiX } from "react-icons/fi";
 import { MdAccountBalance, MdDirectionsCar, MdDirectionsWalk, MdExpandMore, MdFitnessCenter, MdLocalGroceryStore, MdLocalHospital, MdLocalLaundryService, MdPark, MdSchool, MdShoppingBag, MdStore, MdSubway } from "react-icons/md";
 import PropertyPinMap from "../components/PropertyPinMap";
+import MaruSampleReviews from "../features/maru/MaruSampleReviews";
 import PageHeader from "../components/PageHeader";
 import { MAX_COMPARE, distanceMeters, formatManwon, getFallbackLocation } from "../data/mapListingData";
 import { cities, noPreference } from "../data/maruRecommendation";
@@ -11,9 +12,8 @@ import { findRegionLabel } from "../utils/kakaoRegion";
 import { loadKakaoMaps } from "../utils/loadKakaoMaps";
 import { FACILITY_TYPES, LIFESTYLE_FACILITY_TYPES, SEARCH_RADIUS, fetchNearbyFacilities, formatDistance } from "../utils/nearbyFacilities";
 import { recordRecentRegion, recordRegionComparison } from "../utils/recentRegionsStore";
-import { loadListings } from "../utils/loadListings";
+import { loadListings, loadMaruListingResults } from "../utils/loadListings";
 import { listingToHome } from "../features/journey/listingToHome";
-import { getMaruListings, rankMaruListings } from "../features/journey/recommendListings";
 import { distinctTitles } from "../features/journey/distinctTitles";
 import "./PropertyMapSearchPage.css";
 
@@ -84,6 +84,12 @@ async function getLocationPermission() {
 }
 
 const DEFAULT_QUERY = "종각역";
+const isRealRental = item => item?.sourceKind === "RENTAL_TRANSACTION";
+const hasCoordinates = item => Number.isFinite(item?.lat) && Number.isFinite(item?.lng);
+const monthlyCost = item => Number.isFinite(item.rent) && Number.isFinite(item.maintenance) ? item.rent + item.maintenance : null;
+const roomDescription = item => item.roomType ?? (item.estimatedRoomType ? `미확인 · ${item.estimatedRoomType} 추정` : "미확인");
+const formatKnown = (value, format) => value == null ? "미확인" : format(value);
+const rentalSourceLabel = item => isRealRental(item) ? `실거래 사례${item.contractDate ? " · " + item.contractDate + " 계약" : " · 계약일 미확인"}` : "예시 매물";
 
 function fallbackForQuery(query) {
   const fallback = getFallbackLocation(query);
@@ -105,23 +111,109 @@ const compareRows = [
   { label: "보증금", value: (item) => item.deposit, format: formatManwon, better: "low", bestLabel: "최저" },
   { label: "월세", value: (item) => item.rent, format: (value) => `${value}만`, better: "low", bestLabel: "최저" },
   { label: "관리비", value: (item) => item.maintenance, format: (value) => `${value}만`, better: "low", bestLabel: "최저" },
-  { label: "월 고정비", hint: "월세 + 관리비", value: (item) => item.rent + item.maintenance, format: (value) => `${value}만`, better: "low", bestLabel: "최저", emphasis: true },
+  { label: "월 고정비", hint: "월세 + 관리비", value: monthlyCost, format: (value) => `${value}만`, better: "low", bestLabel: "최저", emphasis: true },
   { label: "전용면적", value: (item) => item.area, format: (value) => `${value}㎡`, better: "high", bestLabel: "최대" },
-  { label: "방 구조", value: (item) => item.roomType },
+  { label: "방 구조", value: roomDescription },
+  { label: "출처", value: rentalSourceLabel },
   { label: "층수", value: (item) => item.floor, format: (value) => `${value}층` },
   { label: "준공", value: (item) => item.builtYear, format: (value) => `${value}년`, better: "high", bestLabel: "최신" },
   { label: "검색 위치까지", value: (item) => item.walkMinutes, format: (value) => `도보 ${value}분`, better: "low", bestLabel: "최단" },
-  { label: "예시 점수", value: (item) => item.score, format: (value) => `${value}점`, better: "high", bestLabel: "최고" },
-  { label: "옵션", value: (item) => item.options.join(" · ") },
+  { label: "예시 점수", journeyLabel: "생활환경 점수", value: (item) => item.lifestyleScore ?? (isRealRental(item) ? null : item.score), format: (value) => `${value}점`, better: "high", bestLabel: "최고" },
+  { label: "옵션", value: (item) => item.options?.length ? item.options.join(" · ") : null },
 ];
 
 function getBestValue(row, items) {
   if (!row.better || items.length < 2) return null;
   const values = items.map(row.value);
-  if (new Set(values).size < 2) return null;
+  if (values.some(value => !Number.isFinite(value)) || new Set(values).size < 2) return null;
   return row.better === "low" ? Math.min(...values) : Math.max(...values);
 }
 
+
+export function ListingComparisonTable({ selected, facilitiesById, showListing, toggleListing, journey = false }) {
+  return (
+    <div className="map-compare-scroll">
+      <table className="map-compare-table">
+        <thead>
+          <tr>
+            <th scope="col">항목</th>
+            {selected.map((item, index) => (
+              <th scope="col" key={item.id}>
+                <div className="map-compare-title">
+                  <i>{journey ? String.fromCharCode(65 + index) : index + 1}</i>
+                  <div>
+                    <button type="button" className="map-compare-name" onClick={() => showListing(item)}>{item.title}</button>
+                    <small>{item.location ?? item.address}</small>
+                  </div>
+                  {toggleListing && <button type="button" className="map-compare-remove" aria-label={`${item.title} 선택 해제`} onClick={() => toggleListing(item)}><FiX aria-hidden="true" /></button>}
+                </div>
+              </th>
+            ))}
+            {!journey && selected.length < MAX_COMPARE && <th scope="col" className="map-compare-slot"><span>+ 지도에서 핀을 더 선택해 보세요</span></th>}
+          </tr>
+        </thead>
+        <tbody>
+          {compareRows.map((row) => {
+            const best = getBestValue(row, selected);
+            return (
+              <tr key={row.label} className={row.emphasis ? "emphasis" : ""}>
+                <th scope="row">{(journey || selected.some(isRealRental)) && row.journeyLabel ? row.journeyLabel : row.label}{row.hint && <small>{row.hint}</small>}</th>
+                {selected.map((item) => {
+                  const value = row.value(item);
+                  const isBest = best !== null && value === best;
+                  return (
+                    <td key={item.id} className={isBest ? "best" : ""}>
+                      {value == null ? "미확인" : row.format ? row.format(value) : value}
+                      {isBest && <em>{row.bestLabel}</em>}
+                    </td>
+                  );
+                })}
+                {!journey && selected.length < MAX_COMPARE && <td className="map-compare-slot" />}
+              </tr>
+            );
+          })}
+          <tr className="map-compare-group">
+            <th scope="rowgroup" colSpan={1 + selected.length + (!journey && selected.length < MAX_COMPARE ? 1 : 0)}>
+              주요시설까지 거리 <small>직선거리 기준 · 도보/차량 시간은 추정치</small>
+            </th>
+          </tr>
+          {FACILITY_TYPES.map((type) => {
+            const cells = selected.map((item) => {
+              const state = facilitiesById[item.id];
+              return { item, state, place: state?.status === "done" ? state.items.find((facility) => facility.key === type.key)?.place : null };
+            });
+            const distances = cells.map((cell) => cell.place?.distance).filter((distance) => typeof distance === "number");
+            const best = cells.length >= 2 && distances.length >= 2 && new Set(distances).size > 1 ? Math.min(...distances) : null;
+            return (
+              <tr key={type.key}>
+                <th scope="row">{type.label}</th>
+                {cells.map(({ item, state, place }) => {
+                  const isBest = best !== null && place?.distance === best;
+                  return (
+                    <td key={item.id} className={`map-compare-facility${isBest ? " best" : ""}`}>
+                      {journey && !state ? <span className="muted">미확인</span>
+                          : !state || state.status === "loading" ? <span className="muted">불러오는 중…</span>
+                        : state.status === "error" ? <span className="muted">-</span>
+                        : !place ? <span className="muted">{noPlaceText}</span>
+                        : (
+                          <>
+                            <small>{place.name}</small>
+                            <span>{formatDistance(place.distance)}{isBest && <em>최단</em>}</span>
+                            <span className="map-compare-travel"><MdDirectionsWalk aria-label="도보" />{place.walk}분 <MdDirectionsCar aria-label="차량" />{place.drive}분</span>
+                          </>
+                        )}
+                    </td>
+                  );
+                })}
+                {!journey && selected.length < MAX_COMPARE && <td className="map-compare-slot" />}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
 
 /**
  * 이사 여정 "집 비교하기"에서 매물을 가져오러 왔을 때 보여 주는 상단 바.
@@ -170,7 +262,7 @@ function listingPriceText(item) {
     : "보증금 " + formatManwon(item.deposit) + " / 월세 " + item.rent + "만";
 }
 
-function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions = [], initialListingSearch, journeyImport = null, onImportToJourney, onCancelJourneyImport }) {
+function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions = [], initialListingSearch, journeyImport = null, onImportToJourney, onCancelJourneyImport, journeyRanked = false, initialChosenIds = [] }) {
   const fixedRegion = journeyImport?.region;
   const [searchText, setSearchText] = useState("");
   const [query, setQuery] = useState(fixedRegion || DEFAULT_QUERY);
@@ -180,6 +272,7 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
   const [status, setStatus] = useState("loading");
   const [mapError, setMapError] = useState("");
   const [selected, setSelected] = useState([]);
+  const initialRankedSelection = useRef(journeyRanked ? initialChosenIds : []);
   const [activeId, setActiveId] = useState(null);
   const [focusRequest, setFocusRequest] = useState(null);
   const [notice, setNotice] = useState("");
@@ -194,6 +287,7 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
   const handledSearchRegionRef = useRef("");
   const [autoComparePending, setAutoComparePending] = useState(false);
   const [listings, setListings] = useState([]);
+  const [rentalState, setRentalState] = useState({ status: "sample" });
   const [filters, setFilters] = useState({ radius: 1000, lease: "전체", roomType: "전체", maxDeposit: 30000, maxRent: 100 });
   const [appliedFilters, setAppliedFilters] = useState(filters);
   const hasUnappliedFilters = Object.keys(filters).some((key) => filters[key] !== appliedFilters[key]);
@@ -205,13 +299,30 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
   useEffect(() => {
     if (!location) {
       setListings([]);
+      setRentalState({ status: "sample" });
       return undefined;
     }
-    if (Number.isFinite(location.maruSearch?.budgetManwon) && location.maruSearch.budgetManwon > 0) {
-      // 마루 조건 샘플 매물을 만들고, 마루 분석 때 찾은 시설 핀 기준 생활환경 점수로 순위를 매긴다.
-      setListings(distinctTitles(rankMaruListings(getMaruListings(location, location.maruSearch), location.maruSearch)));
-      return undefined;
+    if (location.maruSearch) {
+      const controller = new AbortController();
+      const search = location.maruSearch;
+      setListings([]);
+      setRentalState({ status: "loading" });
+      loadMaruListingResults(location, search, controller.signal).then(result => {
+        if (controller.signal.aborted) return;
+        const results = distinctTitles(result.listings);
+        setListings(results);
+        setRentalState(result);
+        if (initialRankedSelection.current.length) {
+          const byId = new Map(results.map(item => [item.id, item]));
+          setSelected(initialRankedSelection.current.map(id => byId.get(id)).filter(Boolean));
+          initialRankedSelection.current = [];
+        }
+      }).catch(() => {
+        if (!controller.signal.aborted) setRentalState({ status: "error" });
+      });
+      return () => controller.abort();
     }
+    setRentalState({ status: "sample" });
     let cancelled = false;
     setListings([]);
     setStatus("listings");
@@ -260,11 +371,11 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
   }, []);
 
   useEffect(() => {
-    if (fixedRegion) return;
+    if (fixedRegion || journeyRanked) return;
     getLocationPermission().then((state) => {
       if (state === "granted") locateMe();
     });
-  }, [fixedRegion, locateMe]);
+  }, [fixedRegion, journeyRanked, locateMe]);
 
   useEffect(() => {
     const dialog = permissionDialogRef.current;
@@ -304,7 +415,8 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
   }, [initialCompareRegions, fixedRegion]);
 
   useEffect(() => {
-    const region = (fixedRegion || initialSearchRegion).trim();
+    const region = (fixedRegion || initialSearchRegion).trim() || (initialListingSearch
+      ? [initialListingSearch.city, initialListingSearch.neighborhood].filter(Boolean).join(" ") : "");
     const searchKey = JSON.stringify([region, initialListingSearch]);
     if (!region || handledSearchRegionRef.current === searchKey) return;
 
@@ -316,6 +428,12 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
     const nextLocation = maruLocation ?? (mapError ? fallbackForQuery(region) : null);
     setLocation(nextLocation);
     setFocusRequest(maruLocation ? { listing: maruLocation } : null);
+    if (maruLocation) {
+      const defaults = { radius: null, lease: "전체", roomType: "전체", maxDeposit: MAX_DEPOSIT_FILTER, maxRent: MAX_RENT_FILTER };
+      setFilters(defaults);
+      setAppliedFilters(defaults);
+      setPanelView("results");
+    }
     setSelected([]);
     setActiveId(null);
     setStatus(nextLocation ? "done" : mapError ? "failed" : "loading");
@@ -334,6 +452,10 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
   const loadFacilities = useCallback((listing, facilityTypes) => {
     const requestKey = `${listing.id}:${facilityTypes.map((type) => type.key).join(",")}`;
     requestedFacilitiesRef.current.add(requestKey);
+    if (!hasCoordinates(listing)) {
+      setFacilitiesById(current => ({ ...current, [listing.id]: { status: "error", message: "실거래 위치가 미확인되어 주변 시설을 조회할 수 없어요." } }));
+      return;
+    }
     setFacilitiesById((current) => ({ ...current, [listing.id]: { status: "loading" } }));
     fetchNearbyFacilities(listing, facilityTypes)
       .then((items) => setFacilitiesById((current) => ({ ...current, [listing.id]: { status: "done", items } })))
@@ -348,20 +470,22 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
     [selectedLifestyleKeys],
   );
 
+  const activeListing = (journeyRanked ? listings : selected).find(item => item.id === activeId) ?? null;
   useEffect(() => {
-    selected.forEach((listing) => {
+    const visibleHomes = journeyRanked && activeListing && !selected.some(item => item.id === activeId)
+      ? [...selected, activeListing] : selected;
+    visibleHomes.forEach((listing) => {
       const requestKey = `${listing.id}:${visibleFacilityTypes.map((type) => type.key).join(",")}`;
       if (!requestedFacilitiesRef.current.has(requestKey) && facilitiesById[listing.id]?.status !== "error") loadFacilities(listing, visibleFacilityTypes);
     });
-  }, [selected, facilitiesById, loadFacilities, visibleFacilityTypes]);
+  }, [activeId, activeListing, journeyRanked, selected, facilitiesById, loadFacilities, visibleFacilityTypes]);
 
   const maruSearch = location?.maruSearch;
-  const hasBudget = Number.isFinite(maruSearch?.budgetManwon) && maruSearch.budgetManwon > 0;
   const hasJeonse = listings.some(item => item.lease === "전세" || item.rent === 0);
   const selectedIds = useMemo(() => selected.map((item) => item.id), [selected]);
   const matchesFilters = (item, appliedFilters, location) => {
     const lease = item.lease ?? (item.rent === 0 ? "전세" : "월세");
-    const roomType = item.roomType;
+    const roomType = item.roomType ?? item.estimatedRoomType;
     const matchesOfficetel = appliedFilters.roomType === "오피스텔" && item.buildingType === "오피스텔";
     return (appliedFilters.lease === "전체" || lease === appliedFilters.lease)
       && (appliedFilters.roomType === "전체" || roomType === appliedFilters.roomType || matchesOfficetel
@@ -369,18 +493,19 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
       // 슬라이더를 끝까지 두면(보증금 3억·월세 100만) 상한 없음으로 본다. 마루 예산이 이보다 큰 매물도 숨기지 않기 위함.
       && (appliedFilters.maxDeposit >= MAX_DEPOSIT_FILTER || item.deposit <= appliedFilters.maxDeposit)
       && (appliedFilters.maxRent >= MAX_RENT_FILTER || item.rent <= appliedFilters.maxRent)
-      && (!location || distanceMeters(location, item) <= appliedFilters.radius);
+      && (!location || appliedFilters.radius == null || (hasCoordinates(item) && distanceMeters(location, item) <= appliedFilters.radius));
   };
-  const visibleListings = listings.filter(item => matchesFilters(item, appliedFilters, location));
-  const pins = useMemo(() => [...visibleListings, ...selected.filter((item) => !visibleListings.some((listing) => listing.id === item.id))], [visibleListings, selected]);
-  const activeListing = selected.find((item) => item.id === activeId) ?? null;
+  const visibleListings = journeyRanked ? listings : listings.filter(item => matchesFilters(item, appliedFilters, location));
+  const pins = useMemo(() => [...visibleListings, ...selected.filter((item) => !visibleListings.some((listing) => listing.id === item.id))].filter(hasCoordinates), [visibleListings, selected]);
+  const activeAdded = activeListing != null && selectedIds.includes(activeListing.id);
   const selectedAreas = selected.map(item => listingRegion(item.buildingAddress || item.location));
   const firstArea = selectedAreas[0];
   const sameArea = firstArea && selectedAreas.every(area => area?.city === firstArea.city && area.name === firstArea.name);
   const activeFacilities = activeListing && facilitiesById[activeListing.id]?.status === "done"
     ? facilitiesById[activeListing.id].items.filter((facility) => visibleFacilityTypes.some((type) => type.key === facility.key))
     : null;
-  const cheapest = selected.length >= 2 ? selected.reduce((best, item) => (item.rent + item.maintenance < best.rent + best.maintenance ? item : best)) : null;
+  const cheapest = selected.length >= 2 && selected.every(item => monthlyCost(item) != null)
+    ? selected.reduce((best, item) => monthlyCost(item) < monthlyCost(best) ? item : best) : null;
 
   const showNotice = (message) => {
     setNotice(message);
@@ -508,14 +633,36 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
     setSelected([...selected, listing]);
     setActiveId(listing.id);
     changePanelView("selected");
-    if (focus) setFocusRequest({ listing, requestedAt: Date.now() });
+    if (focus && hasCoordinates(listing)) setFocusRequest({ listing, requestedAt: Date.now() });
   };
 
   const showListing = (listing) => {
     setActiveId(listing.id);
-    changePanelView("selected");
-    setFocusRequest({ listing, requestedAt: Date.now() });
+    if (!journeyRanked) changePanelView("selected");
+    if (hasCoordinates(listing)) setFocusRequest({ listing, requestedAt: Date.now() });
   };
+
+  const toggleJourneySelection = () => {
+    if (!activeListing) return;
+    setSelected(current => {
+      if (current.some(item => item.id === activeListing.id)) {
+        return current.filter(item => item.id !== activeListing.id);
+      }
+      return current.length < MAX_COMPARE ? [...current, activeListing] : current;
+    });
+  };
+
+  const importJourneySelection = () => onImportToJourney(selected.map(item => {
+    const nearby = facilitiesById[item.id]?.items;
+    const home = listingToHome(item, nearby);
+    const sample = home.sourceKind === "SAMPLE";
+    return { ...home,
+      floor: item.floor ?? null, builtYear: item.builtYear ?? null, options: item.options ?? [],
+      walkMinutes: item.walkMinutes ?? null, score: item.score ?? null, nearbyFacilities: nearby ?? null,
+      ...(sample && { lifestyleRank: item.rankedBy === "lifestyle" ? item.maruRank : null,
+        lifestyleEvidence: (item.lifestyleReasons ?? []).map(reason => ({ ...reason, includedInScore: true })) }),
+    };
+  }));
 
   const clearSelection = () => {
     setSelected([]);
@@ -558,18 +705,59 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
     }
   };
   const resetFilters = () => {
-    const defaults = { radius: 1000, lease: "전체", roomType: "전체", maxDeposit: 30000, maxRent: 100 };
+    const defaults = { radius: maruSearch ? null : 1000, lease: "전체", roomType: "전체", maxDeposit: 30000, maxRent: 100 };
     setFilters(defaults);
     setAppliedFilters(defaults);
   };
 
+  const listingDetail = !journeyRanked && activeListing && (
+    <section id="selected-listing-detail" aria-label={`${activeListing.title} 상세 정보`}>
+        <div className="map-panel-detail">
+          <div role="img" aria-label="등록된 매물 사진 없음" style={{ minHeight: 110, display: "grid", placeItems: "center", marginBottom: 14, borderRadius: 10, background: "#f6f5f1", color: "#71706d", fontSize: 13 }}>
+            등록된 매물 사진이 없어요
+          </div>
+          <p className="map-sample-label">{isRealRental(activeListing) ? rentalSourceLabel(activeListing) + " · 현재 입주 가능 여부 미확인" : "예시 매물 · 실제 거래 정보가 아니에요"}</p>
+          <p className="map-panel-address">{activeListing.title + " · "}{activeListing.buildingAddress ?? activeListing.location}</p>
+          <p style={{ margin: "12px 0", color: "#2a2926", fontSize: 17, fontWeight: 700 }}>{listingPriceText(activeListing)}</p>
+          <b style={{ display: "block", marginBottom: 8, fontSize: 13 }}>매물 정보</b>
+          <dl>
+            <div><dt>관리비</dt><dd>{formatKnown(activeListing.maintenance, value => `${value}만`)}</dd></div>
+            <div><dt>면적</dt><dd>{formatKnown(activeListing.area, value => `${value}㎡`)}</dd></div>
+            <div><dt>구조</dt><dd>{roomDescription(activeListing)}</dd></div>
+            <div><dt>층수</dt><dd>{formatKnown(activeListing.floor, value => `${value}층`)}</dd></div>
+            <div><dt>준공</dt><dd>{formatKnown(activeListing.builtYear, value => `${value}년`)}</dd></div>
+            <div><dt>생활환경 점수</dt><dd>{formatKnown(activeListing.lifestyleScore ?? activeListing.score, value => `${value}점`)}</dd></div>
+          </dl>
+          <div className="map-search-info-tags">{activeListing.options.map((option) => <span key={option}>{option}</span>)}</div>
+        </div>
+        {maruSearch && isRealRental(activeListing) && (
+          <MaruSampleReviews key={activeListing.id} preferences={maruSearch.reviewPreferences
+            ?? maruSearch.preferences?.map(preference => preference.label)} />
+        )}
+        <b style={{ display: "block", padding: "12px 12px 4px", fontSize: 13 }}>주변 시설</b>
+        <FacilityList state={facilitiesById[activeListing.id]} facilityTypes={visibleFacilityTypes} onRetry={mapError ? null : () => loadFacilities(activeListing, visibleFacilityTypes)} />
+    </section>
+  );
+
   return (
-    <section className="map-search-page">
+    <section className={journeyRanked ? "map-search-page journey-ranked-map" : "map-search-page"}>
       <style>{`
         @media (min-width: 981px) {
           .map-search-page .map-search-layout { grid-template-columns: minmax(350px, 32%) minmax(0, 1fr); }
         }
       `}</style>
+
+      {journeyRanked && <style>{`
+        .journey-ranked-map .map-search-layout .map-search-panel { display: block; overflow: auto; }
+        .journey-ranked-map .map-search-layout .journey-ranked-list { overflow: visible; }
+        .journey-ranked-map .journey-ranked-list .map-search-selected-remove { width: auto; min-height: 32px; padding: 4px 8px; white-space: nowrap; }
+        @media (min-width: 801px) {
+          .journey-stage .map-search-page.journey-ranked-map .map-search-layout {
+            grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+          }
+        }
+      `}</style>}
+      {journeyRanked ? <h2>이 동네 추천 매물 보기</h2> : <>
       <PageHeader title="매물 검색" description={fixedRegion ? `${fixedRegion} 주변에서 집 비교에 담을 매물을 골라 주세요.` : "지역과 매물을 지도에서 찾고 최대 3개까지 비교할 수 있어요."}>
         {!fixedRegion && <div className="map-search-steps"><span><i>1</i> 주소 검색</span><span><i>2</i> 목록이나 지도에서 선택</span><span><i>3</i> 최대 3개 비교</span></div>}
       </PageHeader>
@@ -602,73 +790,111 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
           );
         })}
       </div>}
+      </>}
 
-      <p className="map-sample-notice"><strong>예시 매물</strong><span>매물 가격과 정보는 서비스 이용을 위한 예시이며 실제 거래 정보가 아니에요.</span></p>
+      <p className="map-sample-notice" role="status" aria-live="polite">
+        {rentalState.status === "loading" ? <><strong>실거래 조회 중</strong><span>최근 계약 사례와 건물 주변의 실제 도보 경로를 확인하고 있어요.</span></>
+          : rentalState.status === "real" ? <><strong className="rental-real-badge">최근 실거래 사례</strong><span>국토교통부에 신고된 과거 계약 사례이며 현재 입주 가능 여부와 관리비는 개별 확인이 필요해요.</span></>
+          : <><strong>예시 매물</strong><span>{rentalState.status === "empty" ? "조건에 맞는 실거래 사례가 없어 예시 매물을 보여드려요."
+            : rentalState.status === "error" || rentalState.status === "partial-empty" ? "실거래 조회를 완료하지 못해 예시 매물을 보여드려요."
+              : rentalState.status === "unavailable" ? "실거래 조회에 필요한 지역 정보가 없어 예시 매물을 보여드려요."
+                : "매물 가격과 정보는 서비스 이용을 위한 예시이며 실제 거래 정보가 아니에요."}</span></>}
+      </p>
       <div className="map-search-layout">
         <aside className="map-search-panel" ref={panelRef}>
-          <div className="map-panel-switch" aria-label="왼쪽 패널 보기" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
+          {!journeyRanked && <div className="map-panel-switch" aria-label="왼쪽 패널 보기" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
             <button type="button" className={panelView === "filters" ? "active" : ""} aria-pressed={panelView === "filters"} onClick={() => changePanelView("filters")}>검색 조건</button>
             <button type="button" ref={resultsTabRef} className={panelView === "results" ? "active" : ""} aria-pressed={panelView === "results"} onClick={() => changePanelView("results")}>검색 결과</button>
             <button type="button" className={panelView === "selected" ? "active" : ""} aria-pressed={panelView === "selected"} onClick={() => changePanelView("selected")}>선택 매물 <span>{selected.length}/{MAX_COMPARE}</span></button>
-          </div>
-          <div hidden={panelView !== "filters"}>
+          </div>}
+          {!journeyRanked && <div hidden={panelView !== "filters"}>
           <div className="map-filter-head"><h2>검색 조건</h2><button type="button" onClick={resetFilters}>초기화</button></div>
           <div className="map-filter-group"><b>기준 주소</b><div className="map-filter-address"><FiMapPin aria-hidden="true" /><span>{location?.address ?? areaLabel}</span>{!fixedRegion && <button type="button" onClick={() => document.querySelector('.map-search-form input')?.focus()}>변경</button>}</div></div>
-          <div className="map-filter-group"><b>검색 반경</b><div className="map-filter-options">{[500, 1000, 3000].map((radius) => <button type="button" key={radius} aria-pressed={filters.radius === radius} className={filters.radius === radius ? "active" : ""} onClick={() => updateFilter("radius", radius)}>{radius < 1000 ? `${radius}m` : `${radius / 1000}km`}</button>)}</div></div>
+          <div className="map-filter-group"><b>검색 반경</b><div className="map-filter-options">{(maruSearch ? [null, 500, 1000, 3000] : [500, 1000, 3000]).map((radius) => <button type="button" key={radius ?? "all"} aria-pressed={filters.radius === radius} className={filters.radius === radius ? "active" : ""} onClick={() => updateFilter("radius", radius)}>{radius == null ? "동네 전체" : radius < 1000 ? `${radius}m` : `${radius / 1000}km`}</button>)}</div></div>
           <div className="map-filter-group"><b>거래 유형</b><div className="map-filter-options">{["전체", "월세", "전세"].map((lease) => <button type="button" key={lease} aria-pressed={filters.lease === lease} className={filters.lease === lease ? "active" : ""} onClick={() => updateFilter("lease", lease)}>{lease}</button>)}</div></div>
           <div className="map-filter-group"><b>매물 유형</b><div className="map-filter-options">{["전체", "원룸", "1.5룸", "투룸", "오피스텔"].map((roomType) => <button type="button" key={roomType} aria-pressed={filters.roomType === roomType} className={filters.roomType === roomType ? "active" : ""} onClick={() => updateFilter("roomType", roomType)}>{roomType}</button>)}</div></div>
           <div className="map-filter-group"><label htmlFor="map-filter-deposit">보증금 <span>최대 {formatManwon(filters.maxDeposit)}</span></label><input id="map-filter-deposit" type="range" min="0" max="30000" step="500" value={filters.maxDeposit} onChange={(event) => updateFilter("maxDeposit", Number(event.target.value))} /></div>
           <div className="map-filter-group"><label htmlFor="map-filter-rent">월세 <span>최대 {filters.maxRent}만</span></label><input id="map-filter-rent" type="range" min="0" max="100" step="5" value={filters.maxRent} onChange={(event) => updateFilter("maxRent", Number(event.target.value))} /></div>
           <button type="button" className="map-filter-submit" onClick={applyFilters}>{hasUnappliedFilters ? "변경한 조건 적용하기" : "이 조건으로 검색"}</button>
-          </div>
-          <div hidden={panelView !== "results"}>
+          </div>}
+          <div className={journeyRanked ? "journey-ranked-list" : undefined} hidden={!journeyRanked && panelView !== "results"}>
+          {journeyRanked && <h3>마루 추천</h3>}
           <p className={`map-search-status ${status}`} role="status">
             {status === "loading" && <>'{query}' 위치를 찾는 중이에요…</>}
             {status === "listings" && <>'{query}' 주변 매물을 불러오고 있어요…</>}
             {status === "failed" && <>'{query}' 주변 매물을 찾지 못했어요. {fixedRegion ? "이전 화면에서 동네를 다시 선택해 주세요." : "시·구를 포함한 지역명으로 다시 검색해 보세요."}</>}
-            {status === "done" && <><b>{areaLabel}</b> 주변 검색 결과 {visibleListings.length}건</>}
+            {status === "done" && <><b>{areaLabel}</b> {journeyRanked ? "" : "주변 검색 결과 "} {visibleListings.length}건</>}
           </p>
-          {mapError && <p className="map-search-warning">지도를 불러오지 못했어요. {location && "기준 위치 주변의 예시 매물을 목록에서 선택할 수 있어요."}</p>}
-          {status === "done" && !visibleListings.length && <div className="map-search-status">
+          {mapError && <p className="map-search-warning">{mapError} {rentalState.status === "real" ? "실거래 사례 목록은 확인할 수 있어요." : "지도 위치를 확인하지 못했어요."}</p>}
+          {maruSearch && status === "done" && listings.length > 0 && visibleListings.length === 0 && <p className="map-search-status">이 조건에 맞는 검색 결과가 없어요. 거래 유형이나 반경, 가격 조건을 조정해 보세요.</p>}
+
+          {!maruSearch && status === "done" && !visibleListings.length && <div className="map-search-status">
             <p>{appliedFilters.lease === "전세" && !hasJeonse ? "현재 목록에는 전세 예시가 없어요. 마루에서 전세와 보증금 예산을 선택해 주세요."
               : !listings.length ? "이 지역에 표시할 예시 매물이 없어요." : "이 조건에 맞는 예시 매물이 없어요. 거래 유형이나 반경, 가격 조건을 조정해 보세요."}</p>
             {listings.length > 0 && <button type="button" onClick={resetFilters}>검색 조건 초기화</button>}
           </div>}
 
-          {status === "done" && visibleListings.length > 0 && <section aria-label="검색된 예시 매물">
-            {hasBudget ? <>
-            <div className="map-search-panel-head">
-              <h2>{maruSearch.neighborhood} 예시 매물</h2>
+          {(maruSearch || (status === "done" && visibleListings.length > 0)) && <section
+            className={maruSearch ? "rental-case-section" : undefined}
+            aria-label={maruSearch ? "마루 조건에 맞는 매물 사례" : "검색된 예시 매물"}>
+            {maruSearch && !journeyRanked && <div className="map-search-panel-head">
+              <h2>{maruSearch.neighborhood} {rentalState.status === "real" ? "최근 실거래 사례" : rentalState.status === "loading" ? "실거래 조회" : "예시 매물"}</h2>
               <b>{[maruSearch.lease, maruSearch.building, maruSearch.room]
                 .filter(value => value && value !== noPreference).join(" · ")}</b>
-            </div>
-            <p>선택한 동네와 예산 범위로 만든 샘플이에요. 매물을 고르면 지도에서 예시 위치를 볼 수 있어요.</p>
-            <p className="maru-listing-rank-note">{listings[0]?.rankedBy === "lifestyle"
-              ? "샘플 매물 기준 예시 순위 · 마루 분석에서 찾은 생활시설까지 직선거리로 추정한 도보 시간으로 점수를 매기고, 같으면 월 지출이 낮은 순이에요."
-              : "생활환경 시설 정보가 없어 월 지출이 낮은 순으로 보여줘요."}</p>
-            {maruSearch.monthlyCostLimitWon != null && <p>
+            </div>}
+            {maruSearch && !journeyRanked && (rentalState.status === "loading" ? <p role="status">국토부 계약 정보와 실제 시설 도보시간을 확인하는 중이에요.</p>
+              : rentalState.status === "real" ? <>
+                <p>선택한 동네의 최근 계약 중 확인된 주택 조건에 맞는 사례예요. 가격은 계약 당시 금액이에요.</p>
+                <p className="maru-listing-rank-note">{listings.some(item => item.maruRank != null)
+                  ? "생활환경 순위 · 실제 카카오 도보경로와 희망 도보시간 기준으로 계산했어요. 같은 점수는 충족한 시설까지의 도보시간을 비교해요."
+                  : "비교할 생활환경 데이터가 부족해 최근 계약 순으로 표시해요."}</p>
+                {rentalState.partial && <p className="map-search-warning">일부 기간의 실거래 조회에 실패했어요. 확인된 사례를 보여드려요.</p>}
+                {rentalState.excludedCriteria?.length > 0 && <p className="maru-listing-rank-note">비교 가능한 자료가 부족한 일부 생활선호는 점수에서 제외했어요.</p>}
+              </> : <>
+                <p>선택한 동네와 예산 범위로 만든 샘플이에요. 매물을 고르면 지도에서 예시 위치를 볼 수 있어요.</p>
+                <p className="maru-listing-rank-note">{listings[0]?.rankedBy === "lifestyle"
+                  ? "샘플 매물 기준 예시 순위 · 마루 분석에서 찾은 시설까지 추정한 도보시간을 사용해요."
+                  : "예시 매물은 월 지출이 낮은 순으로 보여줘요."}</p>
+              </>)}
+            {!journeyRanked && maruSearch?.monthlyCostLimitWon != null && <p>
               {maruSearch.lease === "전세" ? "월 관리비" : "관리비 포함 월 지출"} 상한 {maruSearch.monthlyCostLimitWon.toLocaleString("ko-KR")}원
             </p>}
-            </> : maruSearch ? <p>아직 예산을 입력하지 않아 동네 주변 매물을 먼저 보여드려요. 마루에서 주택 조건을 입력하면 예산에 맞춰 볼 수 있어요.</p> : null}
-            <ul className="selected-facility-cards">{visibleListings.map(item => (
-              <li key={item.id}>
-                <button type="button" className="selected-facility-toggle" aria-pressed={selectedIds.includes(item.id)}
-                  onClick={() => toggleListing(item, { focus: true })}>
+            {visibleListings.length ? <ul className="selected-facility-cards">{visibleListings.map(item => (
+              <li key={item.id} className={journeyRanked ? "selected-facility-head" : undefined}>
+                <button type="button" className="selected-facility-toggle"
+                  aria-pressed={journeyRanked ? activeId === item.id : selectedIds.includes(item.id)}
+                  onClick={() => journeyRanked ? showListing(item) : toggleListing(item, { focus: true })}>
                   <span>
-                    <b>{item.maruRank != null && <i className="maru-listing-rank">{item.maruRank}위</i>}{item.title}</b>
-                    <small>{listingPriceText(item)} · 관리비 {formatManwon(item.maintenance)} · {item.area}㎡ · {item.floor}층</small>
-                    {item.lifestyleScore != null && <small className="maru-listing-reasons">
-                      생활 {item.lifestyleScore}점 · {item.lifestyleReasons.map(reason =>
-                        reason.label + " " + reason.minutes + "분" + (reason.minutes <= reason.target ? "" : "(목표 " + reason.target + "분)")).join(" · ")}
-                    </small>}
+                    <b>{item.maruRank != null && <i className="maru-listing-rank">{item.maruRank}위</i>}{item.title}
+                      {journeyRanked && selectedIds.includes(item.id) && <small className="journey-ranked-added">비교에 담김</small>}</b>
+                    {journeyRanked ? <>
+                      <small>{listingPriceText(item)} · {item.buildingType || roomDescription(item)}</small>
+                      <small>{item.lifestyleScore == null ? "생활환경 점수 미산정" : "생활환경 " + item.lifestyleScore + "점"}
+                        {isRealRental(item) && " · " + rentalSourceLabel(item)}
+                        {!hasCoordinates(item) && " · 위치 미확인"}
+                      </small>
+                    </> : <>
+                    {isRealRental(item) && <small className="rental-case-date">{rentalSourceLabel(item)}{item.matchingTransactionCount > 1 ? ` · 같은 건물 조건 부합 ${item.matchingTransactionCount}건` : ""}</small>}
+                    <small>{listingPriceText(item)} · 관리비 {formatKnown(item.maintenance, formatManwon)} · {formatKnown(item.area, value => `${value}㎡`)} · {formatKnown(item.floor, value => `${value}층`)}</small>
+                    {isRealRental(item) && <small>{item.buildingType} · 방 구조 {roomDescription(item)}{!hasCoordinates(item) && " · 위치 미확인"}</small>}
+                    {isRealRental(item) && item.housingStatus === "NEEDS_REVIEW" && <small>일부 주택조건 확인 필요</small>}
+                    {item.lifestyleScore != null ? <small className="maru-listing-reasons">
+                      생활환경 {item.lifestyleScore}점{item.lifestyleReasons.filter(reason => !isRealRental(item) || reason.includedInScore).map(reason =>
+                        " · " + reason.label + " " + reason.minutes + "분" + (reason.minutes <= reason.target ? "" : "(목표 " + reason.target + "분)"))}
+                    </small> : isRealRental(item) && <small>생활환경 점수 미산정</small>}
+                    </>}
                   </span>
                 </button>
+                {journeyRanked && selectedIds.includes(item.id) && <button type="button" className="map-search-selected-remove"
+                  aria-label={item.title + " 비교에서 빼기"} onClick={() => setSelected(current => current.filter(listing => listing.id !== item.id))}>
+                  비교에서 빼기
+                </button>}
               </li>
-            ))}</ul>
+            ))}</ul> : rentalState.status !== "loading" && <p>이 조건에 맞는 검색 결과가 없어요. 예산이나 주택 조건을 조정해 보세요.</p>}
           </section>}
           </div>
 
-          <div hidden={panelView !== "selected"}>
+          {!journeyRanked && <div hidden={panelView !== "selected"}>
           <div className="map-search-panel-head">
             <b>선택한 매물과 주변 시설</b>
             <span>{selected.length}/{MAX_COMPARE}</span>
@@ -692,7 +918,8 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
                         <i>{index + 1}</i>
                         <span>
                           <b>{item.title}</b>
-                          <small>{listingPriceText(item)} · {item.roomType}</small>
+                          <small>{listingPriceText(item)} · {roomDescription(item)}</small>
+                          {isRealRental(item) && <small className="rental-case-date">{rentalSourceLabel(item)}</small>}
                           {!isOpen && (
                             <em>
                               {!state || state.status === "loading" ? "주변 시설 불러오는 중…" : state.status === "error" ? "주변 시설을 불러오지 못했어요" : subway?.place ? `${subway.place.name} ${formatDistance(subway.place.distance)} · 도보 ${subway.place.walk}분` : `지하철역 ${noPlaceText}`}
@@ -703,28 +930,7 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
                       </button>
                       <button type="button" className="map-search-selected-remove" aria-label={`${item.title} 선택 해제`} onClick={() => toggleListing(item)}><FiX aria-hidden="true" /></button>
                     </div>
-          {isOpen && <section id="selected-listing-detail" aria-label={`${activeListing.title} 상세 정보`}>
-                      <div className="map-panel-detail">
-                        <div role="img" aria-label="등록된 매물 사진 없음" style={{ minHeight: 110, display: "grid", placeItems: "center", marginBottom: 14, borderRadius: 10, background: "#f6f5f1", color: "#71706d", fontSize: 13 }}>
-                          등록된 매물 사진이 없어요
-                        </div>
-                        <p className="map-sample-label">예시 매물 · 실제 거래 정보가 아니에요</p>
-                        <p className="map-panel-address">{activeListing.title} · {activeListing.buildingAddress ?? activeListing.location}</p>
-                        <p style={{ margin: "12px 0", color: "#2a2926", fontSize: 17, fontWeight: 700 }}>{listingPriceText(activeListing)}</p>
-                        <b style={{ display: "block", marginBottom: 8, fontSize: 13 }}>매물 정보</b>
-                        <dl>
-                          <div><dt>관리비</dt><dd>{activeListing.maintenance}만</dd></div>
-                          <div><dt>면적</dt><dd>{activeListing.area}㎡</dd></div>
-                          <div><dt>구조</dt><dd>{activeListing.roomType}</dd></div>
-                          <div><dt>층수</dt><dd>{activeListing.floor}층</dd></div>
-                          <div><dt>준공</dt><dd>{activeListing.builtYear}년</dd></div>
-                          <div><dt>예시 점수</dt><dd>{activeListing.score}점</dd></div>
-                        </dl>
-                        <div className="map-search-info-tags">{activeListing.options.map((option) => <span key={option}>{option}</span>)}</div>
-                      </div>
-                      <b style={{ display: "block", padding: "12px 12px 4px", fontSize: 13 }}>주변 시설</b>
-                      <FacilityList state={facilitiesById[activeListing.id]} facilityTypes={visibleFacilityTypes} onRetry={mapError ? null : () => loadFacilities(activeListing, visibleFacilityTypes)} />
-          </section>}
+                    {isOpen && listingDetail}
                   </li>
                 );
               })}
@@ -740,25 +946,25 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
             </button>
             : <p className="facility-note">이사계획에는 표시된 지역이 같은 매물끼리 담을 수 있어요. 주소와 선택 목록을 확인해 주세요.</p>)}
           {selected.length >= 2 && <button type="button" className="map-search-compare-link" onClick={scrollToCompare}>{selected.length}개 매물 비교표 보기</button>}
-          </div>
+          </div>}
         </aside>
 
         <div className="map-search-map">
           <PropertyPinMap
             facilities={activeFacilities}
-            facilityOrigin={activeListing}
+            facilityOrigin={hasCoordinates(activeListing) ? activeListing : null}
             searchQuery={mapError ? "" : mapQuery}
             pins={pins}
-            boundsListings={visibleListings}
+            boundsListings={visibleListings.filter(hasCoordinates)}
             selectedIds={selectedIds}
             activeId={activeId}
             focusRequest={focusRequest}
             onLocate={handleLocate}
             onError={handleMapError}
-            onPinClick={(listing) => toggleListing(listing)}
-            onMapClick={fixedRegion ? undefined : handleMapClick}
+            onPinClick={journeyRanked ? showListing : (listing) => toggleListing(listing)}
+            onMapClick={journeyRanked || fixedRegion ? undefined : handleMapClick}
           />
-          {!fixedRegion && <button
+          {!journeyRanked && !fixedRegion && <button
             type="button"
             className={`map-search-map-badge ${myLocation.status}`}
             onClick={goToMyLocation}
@@ -771,17 +977,31 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
             {myLocation.status === "done" && <><small>현재 내 주변</small>{myLocation.label ?? "알 수 없음"}</>}
             {myLocation.status === "error" && <>현재 내 주변 <small>· {myLocation.message}</small></>}
           </button>}
-          <div className="map-search-map-actions">
+          {!journeyRanked && <div className="map-search-map-actions">
             <span>선택 {selected.length}/{MAX_COMPARE}</span>
             <button type="button" onClick={clearSelection} disabled={!selected.length}>모두 선택 해제</button>
-          </div>
+          </div>}
           {notice && <p className="map-search-notice" role="status">{notice}</p>}
 
         </div>
       </div>
 
+      {journeyRanked && journeyImport && <div className="map-search-journey-bar journey-ranked-actions" aria-label="집 비교에 담을 매물">
+        <div className="journey-ranked-add">
+          <span role="status">비교에 담긴 매물 <strong>{selected.length}/{MAX_COMPARE}</strong></span>
+          <button type="button" disabled={!activeListing || (!activeAdded && selected.length >= MAX_COMPARE)}
+            onClick={toggleJourneySelection}>
+            {activeAdded ? "선택한 매물 비교에서 빼기" : "선택한 매물 비교에 담기"}
+          </button>
+          {selected.length > 0 && <button type="button" onClick={clearSelection}>모두 선택 해제</button>}
+        </div>
+        <button type="button" className="journey-primary" disabled={!selected.length} onClick={importJourneySelection}>
+          선택한 매물 상세 비교로 이동
+        </button>
+      </div>}
+      {!journeyRanked && <>
       <div className="map-selection-bar" aria-label="선택한 매물 비교">
-        <div><h2>선택한 매물 비교 <small>{selected.length} / {MAX_COMPARE}</small></h2><p>{selected.length === 1 ? "매물을 하나 더 선택하면 비교할 수 있어요." : selected.length >= 2 ? "비교하기를 누르면 항목별 차이를 볼 수 있어요." : "지도에서 예시 매물을 2개 이상 선택해 주세요."}</p></div>
+        <div><h2>선택한 매물 비교 <small>{selected.length} / {MAX_COMPARE}</small></h2><p>{selected.length === 1 ? "매물을 하나 더 선택하면 비교할 수 있어요." : selected.length >= 2 ? "비교하기를 누르면 항목별 차이를 볼 수 있어요." : "목록이나 지도에서 매물을 2개 이상 선택해 주세요."}</p></div>
         <div className="map-selection-slots">{Array.from({ length: MAX_COMPARE }, (_, index) => {
           const item = selected[index];
           return <div className="map-selection-slot" key={index}>{item ? <><button type="button" onClick={() => showListing(item)} title={item.title}><b>{item.title}</b><small>{listingPriceText(item)}</small></button><button type="button" className="remove" onClick={() => toggleListing(item)} aria-label={`${item.title} 선택 해제`}><FiX /></button></> : <span><b>＋</b>매물 {index + 1}</span>}</div>;
@@ -824,7 +1044,7 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
         <div className="map-compare-head">
           <div>
             <h2 id="map-compare-title">선택한 매물 비교</h2>
-            <p>{selected.length >= 2 ? <>예시 매물 중 월 고정비가 가장 낮은 매물은 <b>{cheapest.title}</b>이에요.</> : "예시 매물 핀을 2개 이상 선택하면 항목별로 비교해 드려요."}</p>
+            <p>{cheapest ? <>월 고정비가 가장 낮은 매물은 <b>{cheapest.title}</b>이에요.</> : selected.length >= 2 ? "관리비 등 확인되지 않은 항목은 미확인으로 표시해요." : "매물을 2개 이상 선택하면 항목별로 비교해 드려요."}</p>
           </div>
           {selected.length > 0 && <button type="button" onClick={clearSelection}>모두 선택 해제</button>}
         </div>
@@ -835,87 +1055,10 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
             <p>아직 선택한 매물이 없어요.<br />지도에서 가격이 적힌 핀을 눌러 매물을 선택해 보세요.</p>
           </div>
         ) : (
-          <div className="map-compare-scroll">
-            <table className="map-compare-table">
-              <thead>
-                <tr>
-                  <th scope="col">항목</th>
-                  {selected.map((item, index) => (
-                    <th scope="col" key={item.id}>
-                      <div className="map-compare-title">
-                        <i>{index + 1}</i>
-                        <div>
-                          <button type="button" className="map-compare-name" onClick={() => showListing(item)}>{item.title}</button>
-                          <small>{item.location}</small>
-                        </div>
-                        <button type="button" className="map-compare-remove" aria-label={`${item.title} 선택 해제`} onClick={() => toggleListing(item)}><FiX aria-hidden="true" /></button>
-                      </div>
-                    </th>
-                  ))}
-                  {selected.length < MAX_COMPARE && <th scope="col" className="map-compare-slot"><span>+ 지도에서 핀을 더 선택해 보세요</span></th>}
-                </tr>
-              </thead>
-              <tbody>
-                {compareRows.map((row) => {
-                  const best = getBestValue(row, selected);
-                  return (
-                    <tr key={row.label} className={row.emphasis ? "emphasis" : ""}>
-                      <th scope="row">{row.label}{row.hint && <small>{row.hint}</small>}</th>
-                      {selected.map((item) => {
-                        const value = row.value(item);
-                        const isBest = best !== null && value === best;
-                        return (
-                          <td key={item.id} className={isBest ? "best" : ""}>
-                            {row.format ? row.format(value) : value}
-                            {isBest && <em>{row.bestLabel}</em>}
-                          </td>
-                        );
-                      })}
-                      {selected.length < MAX_COMPARE && <td className="map-compare-slot" />}
-                    </tr>
-                  );
-                })}
-                <tr className="map-compare-group">
-                  <th scope="rowgroup" colSpan={1 + selected.length + (selected.length < MAX_COMPARE ? 1 : 0)}>
-                    주요시설까지 거리 <small>직선거리 기준 · 도보/차량 시간은 추정치</small>
-                  </th>
-                </tr>
-                {FACILITY_TYPES.map((type) => {
-                  const cells = selected.map((item) => {
-                    const state = facilitiesById[item.id];
-                    return { item, state, place: state?.status === "done" ? state.items.find((facility) => facility.key === type.key)?.place : null };
-                  });
-                  const distances = cells.map((cell) => cell.place?.distance).filter((distance) => typeof distance === "number");
-                  const best = cells.length >= 2 && distances.length >= 2 && new Set(distances).size > 1 ? Math.min(...distances) : null;
-                  return (
-                    <tr key={type.key}>
-                      <th scope="row">{type.label}</th>
-                      {cells.map(({ item, state, place }) => {
-                        const isBest = best !== null && place?.distance === best;
-                        return (
-                          <td key={item.id} className={`map-compare-facility${isBest ? " best" : ""}`}>
-                            {!state || state.status === "loading" ? <span className="muted">불러오는 중…</span>
-                              : state.status === "error" ? <span className="muted">-</span>
-                              : !place ? <span className="muted">{noPlaceText}</span>
-                              : (
-                                <>
-                                  <small>{place.name}</small>
-                                  <span>{formatDistance(place.distance)}{isBest && <em>최단</em>}</span>
-                                  <span className="map-compare-travel"><MdDirectionsWalk aria-label="도보" />{place.walk}분 <MdDirectionsCar aria-label="차량" />{place.drive}분</span>
-                                </>
-                              )}
-                          </td>
-                        );
-                      })}
-                      {selected.length < MAX_COMPARE && <td className="map-compare-slot" />}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <ListingComparisonTable selected={selected} facilitiesById={facilitiesById} showListing={showListing} toggleListing={toggleListing} />
         )}
       </section>
+      </>}
     </section>
   );
 }

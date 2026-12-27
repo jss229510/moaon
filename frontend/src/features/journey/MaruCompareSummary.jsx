@@ -25,9 +25,10 @@ export default function MaruCompareSummary({ comparison }) {
         {comparison.perHome.map(({ home, metrics, badge, lifestyleBadge, advantages, lifestyle = [] }) => (
           <article key={home.id}>
             <h3>{home.title}</h3>
+            {home.sourceKind === "RENTAL_TRANSACTION" && <p className="journey-meta">실거래 사례 · {home.contractDate ?? "계약일 미확인"}{home.lifestyleScore != null ? ` · 검색 당시 ${home.lifestyleScore}점` : ""}</p>}
             <CompareBadge badge={badge} extra={lifestyleBadge} />
             <ul className="journey-glance-facts" aria-label={home.title + " 핵심 수치"}>
-              <li><span>월 고정</span><b>{metrics.monthly.total == null ? "정보 없음" : "월 " + formatManwon(metrics.monthly.total)}</b></li>
+              <li><span>월 고정</span><b>{metrics.monthly.total == null || (home.sourceKind === "RENTAL_TRANSACTION" && metrics.monthly.incomplete) ? "미확인" : "월 " + formatManwon(metrics.monthly.total)}</b></li>
               <li><span>초기 자금</span><b>{formatManwon(metrics.initial.total)}</b></li>
               <li><span>역</span><b>{formatStation(metrics.station)}</b></li>
               <li><span>면적</span><b>{metrics.area.sqm == null ? "정보 없음" : numberFormat.format(metrics.area.sqm) + "㎡"}</b></li>
@@ -45,8 +46,8 @@ export default function MaruCompareSummary({ comparison }) {
                     <span className="journey-lifestyle-name"><small>{item.rank}순위</small> {item.label}</span>
                     <span className="journey-lifestyle-value">
                       {item.status === "pending" ? "확인 중…" : item.status === "nolocation" ? "위치 정보 없음"
-                        : item.minutes == null ? "1.5km 안에 없음"
-                          : "도보 " + numberFormat.format(item.minutes) + "분"}
+                        : item.minutes == null ? (item.actualRoute ? "실제 도보시간 미확인" : "1.5km 안에 없음")
+                          : (item.actualRoute ? "실제 도보 " : "도보 ") + numberFormat.format(item.minutes) + "분"}
                       {LIFESTYLE_LABEL[item.status] && <em>{LIFESTYLE_LABEL[item.status]}</em>}
                     </span>
                     {item.name && <small className="journey-lifestyle-place">{item.name}</small>}
@@ -58,7 +59,7 @@ export default function MaruCompareSummary({ comparison }) {
         ))}
       </div>
       {preferences.length > 0 && <p className="journey-meta">
-        생활선호 도보 시간은 매물 위치에서 가장 가까운 곳까지의 직선거리로 추정했어요. 장소 검색: 카카오맵
+        실거래 사례의 생활선호는 검색 당시 카카오 도보경로 결과를 보여줘요. 예시 매물 등은 직선거리 기반 도보 추정시간을 사용해요.
       </p>}
     </section>
   );
