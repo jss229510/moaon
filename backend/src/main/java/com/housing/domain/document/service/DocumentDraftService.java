@@ -1,5 +1,6 @@
 package com.housing.domain.document.service;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.housing.domain.document.dto.DocumentClassificationDto;
 import com.housing.domain.document.enums.*;
 import jakarta.annotation.PreDestroy;
@@ -36,6 +37,7 @@ public class DocumentDraftService {
         return thread;
     });
     private final ObjectMapper mapper;
+    private final DocumentClassificationService classifier = new DocumentClassificationService();
     private final Path script;
 
     public DocumentDraftService(ObjectMapper mapper, @Value("${app.document.ocr-script:}") String path) {
@@ -58,8 +60,38 @@ public class DocumentDraftService {
         Session(String owner, String fingerprint) { this.owner = owner; this.fingerprint = fingerprint; }
     }
 
+    // 미확인 문구는 검토 세션에서만 사용한다. 응답, 저장 필드, 분석 요청에 포함하지 않는다.
+    public record Observation(int page, int line, String text) {}
     public record Draft(String id, int retryCount, String itemId, DocumentClassificationDto classification,
-                        Map<String,String> fields, byte[] pdf) {}
+                        Map<String,String> fields, byte[] pdf, @JsonIgnore List<Observation> observations) {
+        public Draft(String id, int retryCount, String itemId, DocumentClassificationDto classification,
+                     Map<String,String> fields, byte[] pdf) {
+            this(id, retryCount, itemId, classification, fields, pdf, List.of());
+        }
+    }
+
+    private static final Pattern REGISTER_TEXT = Pattern.compile(
+            "소유권이전|소유권보존|가압류|압류|가처분|강제경매개시결정|임의경매개시결정|근저당권설정|전세권설정|임차권등기|신탁등기|"
+            + "설정등기말소|등기말소|말소등기|채권최고액(?::?금?(?:[1-9][0-9]{0,2}(?:,[0-9]{3}){1,3}|[1-9][0-9]{3,11})원)?");
+    private static final Pattern BUILDING_TEXT = Pattern.compile(
+            "위반건축물(?:표시해제|지정|해제)?|시정완료|무단(?:증축|대수선|용도변경)|주용도|건축면적|전유부분|건축물현황|사용승인일|"
+            + "(?:제[12]종)?근린생활시설|단독주택|공동주택|다가구주택|다세대주택|다중주택|연립주택|아파트|오피스텔|업무시설|숙박시설");
+
+    private static List<Observation> observations(JsonNode raw, DocumentType type) {
+        if (type != DocumentType.REAL_ESTATE_REGISTER && type != DocumentType.BUILDING_REGISTER) return List.of();
+        var permitted = type == DocumentType.REAL_ESTATE_REGISTER ? REGISTER_TEXT : BUILDING_TEXT;
+        var entries = raw.path("observations");
+        if (!entries.isArray() || entries.size() > 500) return List.of();
+        var result = new ArrayList<Observation>();
+        for (var entry : entries) {
+            int page = entry.path("page").asInt(0), line = entry.path("line").asInt(0);
+            String text = entry.path("text").stringValue("");
+            if (page < 1 || page > 10 || line < 1 || line > 80000 || text.length() > 40) continue;
+            if (permitted.matcher(text).matches()) result.add(new Observation(page, line, text));
+        }
+        return List.copyOf(result);
+    }
+
     public record Confirmation(String id, int retryCount, boolean confirmed, Map<String,String> fields,
                                String previousFileId) {}
 
@@ -115,7 +147,9 @@ public class DocumentDraftService {
                 if (!first) s.retries++;
                 try {
                     var raw = recognize(bytes, s.retries);
-                    var result = classify(raw.path("text").stringValue(""));
+                    // 구버전 외부 판독기만 text를 반환한다. 새 판독기의 보류 결과를 재분류하지 않는다.
+                    var result = raw.has("classification") ? classifier.classify(raw.path("classification"))
+                            : classify(raw.path("text").stringValue(""));
                     var masked = Base64.getDecoder().decode(raw.path("pdf").stringValue(""));
                     if (masked.length < 5 || masked.length > MAX_BYTES || masked[0] != '%') throw invalid("마스킹 실패");
                     var fields = new LinkedHashMap<String,String>();
@@ -124,7 +158,8 @@ public class DocumentDraftService {
                         try { fields.put(key, checked(key,value)); }
                         catch (ResponseStatusException rejected) { fields.put(key,""); }
                     }
-                    s.current = new Draft(id,s.retries,itemId,result,Map.copyOf(fields),masked);
+                    s.current = new Draft(id,s.retries,itemId,result,Map.copyOf(fields),masked,
+                            observations(raw, result.documentTypeCode()));
                     return s.current;
                 } catch (RuntimeException failure) {
                     if (first) sessions.remove(id,s);

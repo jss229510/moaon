@@ -1,3 +1,6 @@
+import {flattenPhoto,sparseScale,openHeaderBoxes} from './photo.mjs';
+import {classify} from './classify.mjs';
+import {propertyText} from './property-text.mjs';
 import {confirmsPrice} from './price-check.mjs';
 import {compactLeaseDates} from './date-layout.mjs';
 import {cleanRules} from './preprocess.mjs';
@@ -22,7 +25,7 @@ const pages = source?.numPages ?? 1;
 if (pages > 10) throw Error("pages");
 const output = await PDFDocument.create();
 let worker;
-const lines = [];
+const pageTexts = [];
 const clauses = [];
 const fields = {};
 const font = GlobalFonts.has("Malgun Gothic") ? "Malgun Gothic" : "sans-serif";
@@ -38,9 +41,9 @@ function extract(s, raster) {
   }
   clauses.push(...numbered(s, raster));
 }
-async function recognize(image) {
+async function recognize(image, mode) {
   worker ??= await createWorker("kor", 1, { langPath: korean.langPath, gzip: true, cacheMethod: "none" });
-  await worker.setParameters({ tessedit_pageseg_mode: [PSM.AUTO, PSM.SPARSE_TEXT, PSM.SINGLE_BLOCK, PSM.AUTO][attempt] });
+  await worker.setParameters({ tessedit_pageseg_mode: mode ?? [PSM.AUTO, PSM.SPARSE_TEXT, PSM.SINGLE_BLOCK, PSM.AUTO][attempt] });
   const { data } = await worker.recognize(image, {}, { blocks: true });
   return (data.blocks ?? []).flatMap(block => block.paragraphs.flatMap(p => p.lines.map(line => ({
     x: line.bbox.x0, y: line.bbox.y1, h: line.bbox.y1-line.bbox.y0,
@@ -61,6 +64,7 @@ function group(items) {
 }
 let appendix = false;
 for (let n=1; n<=pages; n++) {
+  const lines = [];
   const page = source && await source.getPage(n);
   if (!page && !(input[0]===0xff && input[1]===0xd8 || input.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex"))))
     throw Error("format");
@@ -84,9 +88,24 @@ for (let n=1; n<=pages; n++) {
     ctx.fillStyle="white";ctx.fillRect(0,0,width,height);
     if (page) await page.render({canvasContext:ctx,viewport:view}).promise;
     else ctx.drawImage(image,0,0,width,height);
-    const ruleCount=cleanRules(ctx,width,height);
+    let boxed=false;
+    if (attempt===0) {
+      flattenPhoto(ctx,width,height);
+      if (width>height) boxed=openHeaderBoxes(ctx,width,height);
+    }
+    const factor=attempt===0 && sparseScale(ctx,width,height);
+    const mode=factor ? PSM.SINGLE_BLOCK : boxed ? PSM.SPARSE_TEXT : undefined;
+    const ruleCount=!factor && cleanRules(ctx,width,height);
     if(ruleCount && attempt===0)compactLeaseDates(ctx,width,height);
-    items = await recognize(render.toBuffer("image/png"));
+    if (factor && factor<1) {
+      const small=createCanvas(Math.round(width*factor),Math.round(height*factor));
+      small.getContext("2d").drawImage(render,0,0,small.width,small.height);
+      items=await recognize(small.toBuffer("image/png"),mode);
+      for(const box of items) {
+        box.x*=width/small.width; box.w*=width/small.width;
+        box.y*=height/small.height; box.h*=height/small.height;
+      }
+    } else items = await recognize(render.toBuffer("image/png"),mode);
   }
   if (!items.length) throw Error("unreadable");
   const clean = createCanvas(width,height), c=clean.getContext("2d");
@@ -131,6 +150,7 @@ for (let n=1; n<=pages; n++) {
   const png = await output.embedPng(clean.toBuffer("image/png"));
   const dst = output.addPage([width/2,height/2]);
   dst.drawImage(png,{x:0,y:0,width:width/2,height:height/2});
+  pageTexts.push(lines.join("\n").slice(0,80000));
   page?.cleanup();
 }
 await worker?.terminate();
@@ -140,5 +160,10 @@ if (fields.monthlyRentWon && Number(fields.monthlyRentWon)>0) fields.leaseType="
 else if(fields.monthlyRentWon==="0" && Number(fields.depositWon)>0) fields.leaseType="JEONSE";
 const pdfBytes = await output.save();
 if (pdfBytes.length > 10485760) throw Error("large");
-process.stdout.write(JSON.stringify({ text:lines.join("\n").slice(0,80000), fields,
+const classification=classify(pageTexts);
+const observations=propertyText(pageTexts,classification);
+// Do not forward lease clause guesses from other forms.
+const values = classification.documentTypeCode==="TRANSFER_RECEIPT" ? {transferWon:fields.transferWon}
+  : ["LEASE_CONTRACT","UNKNOWN"].includes(classification.documentTypeCode) ? fields : {};
+process.stdout.write(JSON.stringify({ classification, observations, fields:values,
   pdf:Buffer.from(pdfBytes).toString("base64") }));
