@@ -23,7 +23,7 @@ from app.orchestration.errors import CoordinationError
 from app.orchestration.gateway import Principal, SpringGateway
 from app.orchestration.first_stage import FirstStagePreparation, prepare_first_stage
 from app.orchestration.interpreter import HybridInterpreter, OpenAIInterpreter, RuleInterpreter
-from app.orchestration.models import Agent, Reply, Turn
+from app.orchestration.models import Agent, Reply, SavedHomePolicies, SavedHomeSelection, Turn
 from app.orchestration.service import Orchestrator
 from app.orchestration.store import StateStore
 from app.graph.workflow import graph
@@ -237,10 +237,14 @@ def create_app(orchestrator=None, *, service_token=None, testing=False, property
             interpreter = HybridInterpreter(OpenAIInterpreter(os.environ["OPENAI_API_KEY"], os.environ.get("MOAON_OPENAI_MODEL", "gpt-4.1-mini"))) if os.environ.get("OPENAI_API_KEY") else RuleInterpreter()
             try:
                 agents = property_agents if property_agents is not None else property_registry()
-                if property_agents is None and os.getenv("MARU_POLICY_ENABLED") == "1":
+                if os.getenv("MARU_POLICY_ENABLED") == "1":
                     from policy_agent.matching import region_from_address
                     from policy_agent.service import policy_adapter
-                    agents.adapters[Agent.POLICY] = policy_adapter(spring)
+                    if Agent.POLICY not in agents.adapters:
+                        from app.orchestration.policy_integration import register_policy_agent
+                        adapter = policy_adapter(spring)
+                        agents = register_policy_agent(agents, adapter.call, version=adapter.version,
+                                                       retry_safe=adapter.retry_safe)
                     gateway = SpringGateway(spring, address_region=region_from_address)
                 else:
                     gateway = SpringGateway(spring)
@@ -279,6 +283,12 @@ def create_app(orchestrator=None, *, service_token=None, testing=False, property
         return {"conversation_id": state.id, "revision": state.revision, "condition_version": state.condition_version,
                 "stage": state.stage, "conditions": state.conditions.model_dump(mode="json", exclude_none=True),
                 "pending_confirmation": state.pending_conditions is not None}
+
+    @application.post("/internal/ai/v1/policies/selected-home", response_model=SavedHomePolicies)
+    async def selected_home_policies(body: SavedHomeSelection, response: Response, who: Principal = Depends(principal),
+                                     service=Depends(coordinator)):
+        response.headers["Cache-Control"] = "no-store"
+        return await service.saved_home_policies(who, body.selected_id)
 
     @application.get("/internal/ai/v1/first-stage-preparation", response_model=FirstStagePreparation)
     async def first_stage_preparation(response: Response, who: Principal = Depends(principal), service=Depends(coordinator)):

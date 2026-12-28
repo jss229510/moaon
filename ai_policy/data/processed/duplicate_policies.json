@@ -508,7 +508,7 @@
         "plcyNm": "세종형 청년 주거 임대료 지원（월세지원）",
         "original_file": "housing.json",
         "duplicate_file": "monthly_rent.json",
-        "same_content": false
+        "same_content": true
     },
     {
         "plcyNo": "20260923005400113576",
@@ -1537,7 +1537,7 @@
         "plcyNm": "세종형 청년 주거 임대료 지원（월세지원）",
         "original_file": "housing.json",
         "duplicate_file": "youth.json",
-        "same_content": false
+        "same_content": true
     },
     {
         "plcyNo": "20260930005400213706",

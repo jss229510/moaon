@@ -64,7 +64,7 @@ export function rentalCaseNote(home) {
   return `최근 실거래 사례 · ${date} · 현재 입주 가능 여부 미확인${edited ? " · 가격 또는 면적 직접 수정" : ""}`;
 }
 
-// 현재 계약 가능 여부가 확인되지 않은 예시·과거 거래는 최종 매물로 확정하지 않는다.
-export function requiresActualListing(home) {
-  return ["SAMPLE", "RENTAL_TRANSACTION"].includes(home?.sourceKind);
+// 직접 등록한 집과 실거래 사례는 정책을 검토할 수 있다. 예시 데이터는 체험 화면에서만 쓴다.
+export function canReviewHousingPolicy(sourceKind) {
+  return sourceKind == null || sourceKind === "RENTAL_TRANSACTION";
 }

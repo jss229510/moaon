@@ -113,6 +113,7 @@ function App() {
   const journeyChoice = useRef(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const loadedJourney = useRef(null);
+  const [serverJourney, setServerJourney] = useState(null);
   const saveQueue = useRef(Promise.resolve());
   const [demoPlan, setDemoPlan] = useState(getStoredDemoPlan);
   const [authUser, setAuthUser] = useState(getCurrentUser);
@@ -122,6 +123,7 @@ function App() {
   useEffect(() => {
     let active = true;
     setIsJourneyStateHydrated(false);
+    setServerJourney(null);
     setJourneyError(null);
     if (authUser) {
       hydrateRecentRegionState();
@@ -132,6 +134,7 @@ function App() {
           const draft = getPendingJourney(authUser.userId);
           const saved = value?.regions && value?.dates ? value : { area: null, regions: {}, dates: {} };
           loadedJourney.current = draft ?? saved;
+          setServerJourney(saved);
           setJourneyPlan(loadedJourney.current);
           if (draft) setJourneyError("save");
           setIsJourneyStateHydrated(true);
@@ -236,6 +239,7 @@ function App() {
       }
       if (!active) return;
       loadedJourney.current = journeyPlan;
+      setServerJourney(journeyPlan);
       try {
         window.sessionStorage.removeItem(pendingJourneyKey);
       } catch {
@@ -594,6 +598,7 @@ function App() {
             onRecommendHomes={demoMode ? undefined : () => journeyPlan.area && recommendHomes(journeyPlan.area)}
             onExitDemo={() => openJourney(-1)}
             plan={demoMode ? demoPlan : journeyPlan}
+            policySavePending={serverJourney !== journeyPlan}
             onUpdate={demoMode ? setDemoPlan : setJourneyPlan}
             onMaru={() => startJourneyAnalysis(Boolean(demoMode))}
             onSupport={() => openJourney(6)}
@@ -631,7 +636,7 @@ function App() {
         {step === "notifications" && <NotificationsPage />}
         {!waitingForPlan && step === "mypage" && <MyPage
           journeyPlan={journeyPlan} authUser={authUser} onOpenJourney={openJourney} onUpdateJourney={setJourneyPlan}
-          journeyPanel={(view, stageExtra) => <MovingJourneyPage embedded view={view} stageExtra={stageExtra} plan={journeyPlan} onUpdate={setJourneyPlan}
+          journeyPanel={(view, stageExtra) => <MovingJourneyPage embedded view={view} stageExtra={stageExtra} plan={journeyPlan} policySavePending={serverJourney !== journeyPlan} onUpdate={setJourneyPlan}
             onViewChange={openJourney} onBack={() => navigate("mypage", { section: "dashboard" })}
             onMaru={() => startJourneyAnalysis(false)} onSupport={() => openJourney(6)}
             onDocuments={() => setStep("journey-documents")} onMyPage={() => navigate("mypage", { section: "dashboard" })} />}

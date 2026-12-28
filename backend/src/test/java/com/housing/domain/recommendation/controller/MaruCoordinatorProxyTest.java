@@ -75,6 +75,39 @@ class MaruCoordinatorProxyTest {
     }
 
     @Test
+    void forwardsOnlySavedHomeIdAndAuthenticatedOwner() throws Exception {
+        mvc.perform(post("/api/my/maru/policies/selected-home")
+                        .principal(() -> "user-a").header("Authorization", "Bearer user-token")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"selectedId\":\"sewon\"}"))
+                .andExpect(status().isOk());
+        var captured = ArgumentCaptor.forClass(HttpRequest.class);
+        verify(client).send(captured.capture(), any());
+        assertEquals("/internal/ai/v1/policies/selected-home", captured.getValue().uri().getPath());
+        assertEquals("{\"selected_id\":\"sewon\"}", body(captured.getValue()));
+        assertEquals("user-a", captured.getValue().headers().firstValue("X-Authenticated-User").orElseThrow());
+    }
+
+    @Test
+    void forwardsJourneySelectionWithSearchReferenceAndOwner() throws Exception {
+        var offerId = UUID.randomUUID();
+        var requestId = UUID.randomUUID();
+        mvc.perform(post("/api/my/maru/conversations/" + conversation + "/journey")
+                        .principal(() -> "user-a").header("Authorization", "Bearer user-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"selectedId":"second","requestId":"%s","offerRequestId":"%s","expectedRevision":1}
+                                """.formatted(requestId, offerId)))
+                .andExpect(status().isOk());
+        var captured = ArgumentCaptor.forClass(HttpRequest.class);
+        verify(client).send(captured.capture(), any());
+        assertEquals("/internal/ai/v1/conversations/" + conversation + "/turns", captured.getValue().uri().getPath());
+        var payload = new tools.jackson.databind.ObjectMapper().readTree(body(captured.getValue()));
+        assertEquals(offerId.toString(), payload.at("/journey/offer_request_id").asString());
+        assertEquals("second", payload.at("/journey/selected_id").asString());
+        assertEquals("user-a", captured.getValue().headers().firstValue("X-Authenticated-User").orElseThrow());
+    }
+
+    @Test
     void forwardsCurrentWorkplaceAndRevisionWithoutChangingCoordinates() throws Exception {
         mvc.perform(post("/api/my/maru/conversations/" + conversation + "/turns")
                         .principal(() -> "user-a").header("Authorization", "Bearer user-token")

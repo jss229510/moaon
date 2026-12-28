@@ -5,16 +5,17 @@ import json
 import logging
 import time
 from datetime import date
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from pydantic import ValidationError
 
 from ocr_agent.service import analyze_document, document_inputs
 
+from .first_stage import prepare_first_stage
 from .agents import AgentRegistry
 from .errors import CoordinationError
 from .gateway import Principal, SpringGateway
-from .models import Agent, AgentCall, CachedResult, CommuteConditions, CommuteRecommendationRequest, Conditions, Context, Intent, PolicyResult, Reply, Turn
+from .models import Agent, AgentCall, CachedResult, CommuteConditions, CommuteRecommendationRequest, Conditions, Context, Intent, PolicyResult, Recommendation, Reply, SavedHomePolicies, Turn
 from .neighborhood import SpringCommuteClient
 from .store import SavedReply
 
@@ -91,6 +92,35 @@ class Orchestrator:
                 state.pending_conditions = None
         return state
 
+    async def saved_home_policies(self, principal, selected_id):
+        # 지도에서 담은 집에는 검색 대화 ID가 없다. 서버에 저장된 본인의 현재 선택과 조건만 사용한다.
+        def inputs(context):
+            matches = [home for home in context.properties if home.id == selected_id]
+            if context.selected_property_id != selected_id or len(matches) != 1:
+                raise CoordinationError("SELECTED_HOME_CHANGED", 409)
+            home = matches[0]
+            if home.source_kind == "SAMPLE":
+                raise CoordinationError("SAMPLE_HOME", 422)
+            criteria = Conditions.model_validate(
+                context.conditions.model_dump(include=DEPENDENCIES[Agent.POLICY]))
+            criteria.region = home.region
+            return home, criteria, context.income_consent
+
+        home, criteria, consent = inputs(await self._context(principal))
+        if Agent.POLICY not in self.agents.adapters:
+            raise CoordinationError("AGENT_UNAVAILABLE", 503)
+        if not home.region:
+            raise CoordinationError("SELECTED_HOME_REGION_REQUIRED", 422)
+        # 독립 조회의 추적 ID는 하위 에이전트 계약에만 사용하고 대화·선택 상태는 변경하지 않는다.
+        call = AgentCall(request_id=uuid4(), conversation_id=uuid4(), condition_version=0,
+                         agent=Agent.POLICY, intent=Intent.POLICY, conditions=criteria, property=home)
+        reply = await self.agents.execute(call)
+        if inputs(await self._context(principal)) != (home, criteria, consent):
+            raise CoordinationError("SELECTED_HOME_CHANGED", 409)
+        if reply.status not in ("ok", "empty"):
+            raise CoordinationError("POLICY_INPUT_REQUIRED", 422)
+        return SavedHomePolicies(selected_property=home, policies=reply.data.get("policies", []))
+
     def _receipt_context(self, context):
         return fingerprint({"snapshot": context.model_dump(mode="json"),
                             "adapters": {agent.value: self.agents.version(agent) for agent in Agent}})
@@ -154,6 +184,13 @@ class Orchestrator:
             context = await self._context(principal)
             self._sync(state, context)
             reply = claimed.reply
+            if turn.journey is not None:
+                # 재전송에도 새 검색이나 분석을 시작하지 않고, 동일 사용자·리비전·유효기간을 재검사한다.
+                if (reply.revision == state.revision and claimed.context_fingerprint == self._receipt_context(context)
+                        and claimed.started is not None and 0 <= time.time() - claimed.started < 300
+                        and (reply.status not in ("ok", "empty") or self._offers_current(state, context))):
+                    return reply
+                return self._reply(state, turn, reply.intent, "stale", "지역과 매물을 다시 확인해 주세요.")
             property_replay = reply.intent == Intent.PROPERTY_SEARCH and reply.status == "ok"
             cached_property = state.result_cache.get(Agent.PROPERTY.value) if property_replay else None
             property_valid = (not property_replay or (cached_property is not None
@@ -187,11 +224,22 @@ class Orchestrator:
                 context = Context.model_validate(context.model_dump(mode="json"))
                 receipt_context = self._receipt_context(context)
                 self._sync(state, context)
-                result = await self._execute(state, context, turn)
+                if turn.journey is None:
+                    result = await self._execute(state, context, turn)
+                else:
+                    result = await self._journey_turn(state, context, turn)
                 # 처리 중 매물, 문서 또는 관련 조건이 바뀌었다면 늦게 도착한 결과를 거부한다.
                 latest = await self.gateway.snapshot(principal)
                 # 처리 도중 선택 매물이나 조건이 바뀌면 오래된 계산 결과를 공개하지 않는다.
-                if fingerprint(context) != fingerprint(latest):
+                if turn.journey is not None:
+                    # 화면이 방금 고른 매물을 Spring 여정에 저장하는 동안에도 분석할 수 있다.
+                    # 검색은 온보딩 입력, 정책은 그 입력과 동의·자격 조건의 변경을 확인한다.
+                    changed = self._journey_inputs(context, turn) != self._journey_inputs(latest, turn)
+                else:
+                    changed = fingerprint(context) != fingerprint(latest)
+                if changed:
+                    if turn.journey is not None:
+                        state.journey_offers = None
                     self._sync(state, latest)
                     result = self._reply(state, turn, Intent.UNCLEAR, "stale", "주거 조건이나 선택한 자료가 변경됐어요. 최신 정보로 다시 요청해 주세요.", error_code="CONTEXT_CHANGED", retryable=True)
         except TimeoutError:
@@ -443,7 +491,8 @@ class Orchestrator:
         # 정책은 선택 매물을 기준으로 하므로 매물이 없으면 호출하지 않는다.
         if agent == Agent.POLICY and selected is None:
             missing.append("selected_property")
-        elif agent == Agent.POLICY and selected.source_kind in ("SAMPLE", "RENTAL_TRANSACTION"):
+        # 실거래 가격은 정책 사전 검토의 입력으로 쓸 수 있다. 계약 서류 검토는 별도로 검증한다.
+        elif agent == Agent.POLICY and selected.source_kind == "SAMPLE":
             missing.append("selected_property_verified")
         # 선택 매물의 실제 지역이 확인되지 않으면 지역별 정책 판단을 보류한다.
         elif agent == Agent.POLICY and selected.region is None:
@@ -557,6 +606,68 @@ class Orchestrator:
         return self._reply(
             state, turn, Intent.NEIGHBORHOOD, status, message, data=result.model_dump(mode="json"),
         )
+
+    @staticmethod
+    def _journey_inputs(context, turn):
+        preparation = prepare_first_stage(context)
+        if turn.journey.selected_id is None:
+            return preparation
+        fields = DEPENDENCIES[Agent.POLICY] - {"region"}
+        return preparation, context.income_consent, context.conditions.model_dump(include=fields)
+
+    def _offers_current(self, state, context):
+        batch = state.journey_offers
+        prepared = prepare_first_stage(context)
+        if not prepared.candidates or batch is None or not self._cache_current(batch):
+            return False
+        candidate = prepared.candidates[0]
+        region = " ".join(filter(None, (candidate.sido, candidate.sigungu)))
+        return batch.fingerprint == fingerprint(prepared) and self._property_cache_valid(region, batch.data)
+
+    async def _journey_turn(self, state, context, turn):
+        preparation = prepare_first_stage(context)
+        selected_id = turn.journey.selected_id
+        if selected_id is None:
+            state.journey_offers = None
+        if not preparation.candidates:
+            return self._reply(state, turn, Intent.PROPERTY_SEARCH, "needs_input",
+                               "기본정보에서 근무 지역을 입력해 주세요.", missing_fields=["work_region"])
+        broad = preparation.candidates[0]
+        region = " ".join(filter(None, (broad.sido, broad.sigungu)))
+        if selected_id is None:
+            housing = preparation.housing_conditions
+            rooms = {"원룸": "ONE_ROOM", "1.5룸": "ONE_AND_HALF_ROOM", "투룸": "TWO_ROOM"}
+            criteria = Conditions(region=region, lease_type=housing.lease_type, deposit_won=housing.deposit_won,
+                                  monthly_rent_won=housing.monthly_rent_won,
+                                  room_type=rooms[housing.room_types[0]] if len(housing.room_types) == 1 else None)
+            call = AgentCall(request_id=turn.request_id, conversation_id=state.id, condition_version=state.condition_version,
+                             agent=Agent.PROPERTY, intent=Intent.PROPERTY_SEARCH, conditions=criteria, preparation=preparation)
+            reply = await self.agents.execute(call)
+            if reply.status in ("ok", "empty"):
+                data = reply.data if reply.status == "ok" else {"candidates": []}
+                if not self._property_cache_valid(region, data):
+                    raise CoordinationError("PROPERTY_REGION_UNVERIFIED", 502)
+                state.journey_search_id = turn.request_id
+                state.journey_offers = CachedResult(agent=Agent.PROPERTY, data=data, fingerprint=fingerprint(preparation),
+                                                    adapter_versions=self._adapter_versions(Agent.PROPERTY), created_at=time.time())
+            message = ("추가로 확인할 조건: " + ", ".join(reply.missing_fields)
+                       if reply.status == "needs_input" else "근무 지역 기준 매물 검색 결과입니다.")
+            return self._reply(state, turn, call.intent, reply.status, message,
+                               data=reply.data, missing_fields=reply.missing_fields)
+        if turn.journey.offer_request_id != state.journey_search_id or not self._offers_current(state, context):
+            return self._reply(state, turn, Intent.POLICY, "stale", "기본정보나 매물 목록이 변경되었어요. 다시 검색해 주세요.")
+        offers = Recommendation.model_validate(state.journey_offers.data)
+        home = next((h for c in offers.candidates for h in c.properties if h.id == selected_id), None)
+        if not home or home.source_kind == "SAMPLE":
+            return self._reply(state, turn, Intent.POLICY, "waiting", QUESTIONS["selected_property_verified"],
+                               missing_fields=["selected_property_verified"])
+        criteria = Conditions.model_validate({k: getattr(state.conditions, k) for k in DEPENDENCIES[Agent.POLICY]})
+        criteria.region = home.region
+        call = AgentCall(request_id=turn.request_id, conversation_id=state.id, condition_version=state.condition_version,
+                         agent=Agent.POLICY, intent=Intent.POLICY, conditions=criteria, property=home)
+        reply = await self.agents.execute(call)
+        return self._reply(state, turn, call.intent, reply.status, "선택한 매물 기준 정책 분석 결과입니다.",
+                           data={**reply.data, "selected_property": home.model_dump(mode="json")}, missing_fields=reply.missing_fields)
 
     def _adapter_versions(self, agent):
         dependencies = (agent, Agent.OCR) if agent == Agent.DOCUMENT else (agent,)

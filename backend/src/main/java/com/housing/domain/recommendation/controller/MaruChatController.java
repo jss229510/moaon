@@ -177,6 +177,44 @@ public class MaruChatController {
         }
     }
 
+    public record SavedHomeSelection(@NotBlank @Size(max = 128) String selectedId) {}
+
+    @PostMapping("/api/my/maru/policies/selected-home")
+    public ResponseEntity<byte[]> savedHomePolicies(@Valid @RequestBody SavedHomeSelection selection,
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization, Principal principal) {
+        try {
+            byte[] body = FACTS_READER.writeValueAsBytes(Map.of("selected_id", selection.selectedId()));
+            return forwardCoordinator("/internal/ai/v1/policies/selected-home", body, authorization, principal);
+        } catch (JacksonException failure) {
+            return ResponseEntity.badRequest().build();
+        }
+    }
+
+    @GetMapping("/api/my/maru/first-stage-preparation")
+    public ResponseEntity<byte[]> firstStagePreparation(@RequestHeader(HttpHeaders.AUTHORIZATION) String authorization,
+                                                         Principal principal) {
+        return forwardCoordinator("/internal/ai/v1/first-stage-preparation", null, authorization, principal);
+    }
+
+    public record JourneyTurn(@NotNull UUID requestId, @NotNull @PositiveOrZero Long expectedRevision,
+                              @Size(min = 1, max = 128) String selectedId, UUID offerRequestId) {}
+
+    @PostMapping("/api/my/maru/conversations/{conversationId}/journey")
+    public ResponseEntity<byte[]> journeyTurn(@PathVariable UUID conversationId, @Valid @RequestBody JourneyTurn input,
+                                              @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization, Principal principal) {
+        boolean searching = input.selectedId() == null;
+        if (searching != (input.offerRequestId() == null)) return ResponseEntity.badRequest().build();
+        try {
+            byte[] body = FACTS_READER.writeValueAsBytes(Map.of(
+                    "request_id", input.requestId(), "expected_revision", input.expectedRevision(),
+                    "message", searching ? "매물 검색" : "정책 분석",
+                    "journey", searching ? Map.of() : Map.of("selected_id", input.selectedId(), "offer_request_id", input.offerRequestId())));
+            return forwardCoordinator("/internal/ai/v1/conversations/" + conversationId + "/turns", body, authorization, principal);
+        } catch (JacksonException failure) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+        }
+    }
+
     @PostMapping(path = "/api/my/maru/ranking", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<byte[]> startMaruRanking(@RequestBody byte[] body,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization, Principal principal) {

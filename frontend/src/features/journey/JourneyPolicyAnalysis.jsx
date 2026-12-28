@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { filterPolicies, safeExternalUrl } from "../../data/policyLibraryUtils";
+import { analyzeJourneyOffer, analyzeSavedHome } from "./journeyOfferClient.js";
 import { askPolicyQuestion, policyNoticeId, policyRagErrorMessage } from "./policyRagClient.js";
 import "./JourneyPolicyAnalysis.css";
 
@@ -73,7 +74,7 @@ function PolicyQuestionPanel({ policy }) {
   </section>;
 }
 
-export default function JourneyPolicyAnalysis({ home, area, conditions, onChooseHome, onConditions }) {
+export default function JourneyPolicyAnalysis({ home, area, conditions, demo, savePending, onChooseHome, onConditions }) {
   const [preview, setPreview] = useState(false);
   const [request, setRequest] = useState(0);
   const [state, setState] = useState({ loading: Boolean(home), items: [], error: "" });
@@ -81,13 +82,27 @@ export default function JourneyPolicyAnalysis({ home, area, conditions, onChoose
   const [filter, setFilter] = useState("전체");
   const [message, setMessage] = useState("");
   const [comparisons, setComparisons] = useState([]);
+  const personalized = Boolean(home && !demo && home.sourceKind !== "SAMPLE");
+  const waitingForSave = personalized && !home.agentOffer && savePending;
 
   useEffect(() => {
     if (!home || preview) return;
+    if (waitingForSave) {
+      setState({ loading: true, items: [], error: "" });
+      return;
+    }
     const controller = new AbortController();
     let active = true;
     const timeout = setTimeout(() => controller.abort(), 30000);
     setState({ loading: true, items: [], error: "" });
+    if (personalized) {
+      const analyze = home.agentOffer ? analyzeJourneyOffer : analyzeSavedHome;
+      analyze(home, controller.signal)
+        .then(items => { if (active) setState({ loading: false, items, error: "" }); })
+        .catch(error => { if (active) setState({ loading: false, items: [], error: error.message }); })
+        .finally(() => clearTimeout(timeout));
+      return () => { active = false; clearTimeout(timeout); controller.abort(); };
+    }
     fetch("/api/housing-policies/library", { signal: controller.signal, headers: { Accept: "application/json" } })
       .then(async response => {
         if (!response.ok) throw new Error("response");
@@ -100,7 +115,7 @@ export default function JourneyPolicyAnalysis({ home, area, conditions, onChoose
       .catch(() => { if (active) setState({ loading: false, items: [], error: "정책 자료를 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요." }); })
       .finally(() => clearTimeout(timeout));
     return () => { active = false; clearTimeout(timeout); controller.abort(); };
-  }, [home, area?.city, request, preview]);
+  }, [home, area?.city, request, preview, personalized, waitingForSave]);
 
   const items = preview ? examples : state.items;
   const selected = items.filter(item => chosen.includes(item.id));
@@ -140,19 +155,20 @@ export default function JourneyPolicyAnalysis({ home, area, conditions, onChoose
   return <section className="jpa" aria-label="선택한 주거지 정책 분석">
     <div className="jpa-intro"><div><span className="jpa-eyebrow">내 집에 맞는 지원 조합</span><h2>이 집에서 받을 수 있는 지원</h2><p>나와 선택한 집의 조건을 함께 확인하고, 받을 수 있는 지원을 조합해 보세요.</p></div><button type="button" onClick={changePreview}>{preview ? "실제 자료로 돌아가기" : "지원 조합 예시 보기"}</button></div>
     {preview && <div className="jpa-banner" role="status"><strong>화면 체험용 가상 시나리오</strong><span>정책 A~D와 지원액·자격·중복 수급 조건은 모두 가상입니다. 월세 50만 원 + 관리비 8만 원을 가정하며, 선택한 매물의 실제 분석 결과가 아닙니다.</span></div>}
-    {!preview && ["SAMPLE", "RENTAL_TRANSACTION"].includes(home?.sourceKind) && <div className="jpa-banner" role="status"><strong>주거지 확인 필요</strong><span>이 정보는 {home.sourceKind === "SAMPLE" ? "예시 매물" : "과거 계약 사례"}입니다. 현재 계약할 수 있는 매물이 확인되기 전에는 실제 주거지원 분석에 사용할 수 없어요.</span></div>}
+    {!preview && home?.sourceKind === "RENTAL_TRANSACTION" && <div className="jpa-banner" role="status"><strong>과거 실거래 사례</strong><span>{personalized ? "기록된 보증금과 월세로 정책 조건을 미리 검토해요." : "선택한 집의 지역에 해당하는 정책 공고를 보여드려요."} 현재 입주 가능 여부와 실제 계약 금액은 별도로 확인해 주세요.</span></div>}
+    {!preview && home?.sourceKind === "SAMPLE" && <div className="jpa-banner" role="status"><strong>예시 매물</strong><span>정책을 확인하려면 실거래 사례나 직접 등록한 매물을 선택해 주세요.</span></div>}
     <div className="jpa-inputs"><dl>{inputRows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl><div><button type="button" onClick={onConditions}>마루와 조건 확인</button></div></div>
     <div className="jpa-layout">
       <div className="jpa-results">
-        <header className="jpa-results-heading"><div><h3>{preview ? "지원 조합 시뮬레이션" : "내 주거지 지원 분석"}</h3><p>{preview ? "정책을 여러 개 선택해 비용 변화를 살펴보세요." : "선택한 주거지의 지역 정책을 모아, 지원 조건을 함께 확인합니다."}</p></div>{!preview && home && <button type="button" disabled={state.loading} onClick={() => { setChosen([]); setRequest(value => value + 1); }}>{state.loading ? "불러오는 중…" : "자료 다시 확인"}</button>}</header>
+        <header className="jpa-results-heading"><div><h3>{preview ? "지원 조합 시뮬레이션" : "내 주거지 지원 분석"}</h3><p>{preview ? "정책을 여러 개 선택해 비용 변화를 살펴보세요." : personalized ? "선택한 집과 내 기본정보를 공고에 명시된 조건과 비교한 결과예요." : "선택한 주거지의 지역 정책을 모아, 지원 조건을 함께 확인합니다."}</p></div>{!preview && home && <button type="button" disabled={state.loading} onClick={() => { setChosen([]); setRequest(value => value + 1); }}>{state.loading ? "불러오는 중…" : "자료 다시 확인"}</button>}</header>
         <div className="jpa-tabs" role="group" aria-label="정책 확인 상태">{["전체", "추가 확인"].map(value => <button type="button" key={value} aria-pressed={filter === value} onClick={() => setFilter(value)}>{value}<span>{value === "전체" ? items.length : preview ? items.filter(item => item.status === "추가 확인").length : items.length}</span></button>)}</div>
-        {!home && !preview ? <div className="jpa-empty"><h3>먼저 분석할 집을 선택해 주세요</h3><p>1단계에서 선택한 매물의 보증금·월세와 나의 조건을 함께 분석합니다.</p><button type="button" onClick={onChooseHome}>주거지 비교로 이동</button></div> : !preview && state.loading ? <div className="jpa-empty" role="status"><h3>주거지의 지역 정책을 불러오고 있어요</h3><p>자료가 도착하면 개인별 자격 확인이 필요한 항목을 살펴볼 수 있어요.</p></div> : !preview && (state.error || !items.length) ? <div className="jpa-empty" role={state.error ? "alert" : "status"}><span className="jpa-eyebrow">분석 결과 대기</span><h3>{state.error ? "자료 연결을 확인해 주세요" : "아직 도착한 정책 분석이 없어요"}</h3><p>{state.error || "주거지의 지원 자격과 중복 수급 조건을 확인할 결과가 아직 없습니다. 결과가 준비되면 근거와 예상 지원액을 함께 보여드릴게요."}</p><button type="button" onClick={changePreview}>지원 조합 예시 살펴보기</button></div> : visible.map(item => {
+        {!home && !preview ? <div className="jpa-empty"><h3>먼저 분석할 집을 선택해 주세요</h3><p>1단계에서 선택한 매물의 보증금·월세와 나의 조건을 함께 분석합니다.</p><button type="button" onClick={onChooseHome}>주거지 비교로 이동</button></div> : !preview && state.loading ? <div className="jpa-empty" role="status"><h3>{waitingForSave ? "선택한 집을 저장하고 있어요" : personalized ? "정책 에이전트가 공고 조건을 비교하고 있어요" : "주거지의 지역 정책을 불러오고 있어요"}</h3><p>자료가 도착하면 개인별 자격 확인이 필요한 항목을 살펴볼 수 있어요.</p></div> : !preview && (state.error || !items.length) ? <div className="jpa-empty" role={state.error ? "alert" : "status"}><span className="jpa-eyebrow">분석 결과 대기</span><h3>{state.error ? "자료 연결을 확인해 주세요" : personalized ? "조건에 맞는 정책 후보가 없어요" : "아직 도착한 정책 분석이 없어요"}</h3><p>{state.error || (personalized ? "현재 수집한 공고에서 지역·접수 일정과 공식 근거를 확인할 수 있는 후보를 찾지 못했어요." : "현재 확인할 수 있는 지역 공고가 없어요.")}</p><button type="button" onClick={changePreview}>지원 조합 예시 살펴보기</button></div> : visible.map(item => {
           const needsCheck = !preview || item.status === "추가 확인";
           const url = safeExternalUrl(item.originalUrl);
           return <article className="jpa-policy" key={item.id} data-selected={chosen.includes(item.id)}>
-            <div className="jpa-policy-meta"><span>{item.category || "주거 지원"}</span><span>{preview ? item.status : "자격·중복 수급 확인 필요"}</span></div>
+            <div className="jpa-policy-meta"><span>{item.category || "주거 지원"}</span><span>{preview || personalized ? item.status : "자격·중복 수급 확인 필요"}</span></div>
             <div className="jpa-policy-title"><h3>{item.title}</h3><strong>{item.benefit || "지원 내용 확인 필요"}</strong></div>
-            <p>{preview ? item.eligibility : "지역 기준으로 불러온 후보 자료입니다. 선택한 매물과 사용자에 대한 지원 자격은 아직 판정되지 않았습니다."}</p>
+            <p>{preview || personalized ? item.eligibility : "지역 기준으로 불러온 후보 자료입니다. 선택한 매물과 사용자에 대한 지원 자격은 아직 판정되지 않았습니다."}</p>
             <div className="jpa-policy-actions"><details><summary>조건과 판단 근거</summary><dl>{[["지원 대상", item.eligibility], ["지원 내용", item.benefit], ["함께 받을 수 있는지", preview ? item.evidence : "중복 수급 판정 결과 없음"], ["신청 기간", item.period], ["필요 서류", item.documents]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || (preview ? "가상 시나리오" : "공고 확인 필요")}</dd></div>)}</dl>{url && <a href={url} target="_blank" rel="noopener noreferrer">공식 공고 원문 보기</a>}</details><label className="jpa-policy-choice" data-selected={chosen.includes(item.id)} data-disabled={preview && needsCheck}><input type="checkbox" aria-label={`${item.title} ${preview ? "조합 선택" : "검토 선택"}`} checked={chosen.includes(item.id)} disabled={preview && needsCheck} onChange={() => toggle(item)} /><span>{preview && needsCheck ? "정보 확인 필요" : chosen.includes(item.id) ? "선택됨" : preview ? "조합에 포함" : "검토에 포함"}</span></label></div>
             {!preview && chosen.includes(item.id) && (policyNoticeId(item.id)
               ? <PolicyQuestionPanel key={`${home?.id}:${item.id}`} policy={item} />

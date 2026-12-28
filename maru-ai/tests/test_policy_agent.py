@@ -143,7 +143,8 @@ def test_local_program_outside_home_district(region, home, changes):
 
 
 @pytest.mark.parametrize("address,expected", [("서울시 노원구 공릉로 123", "ok"), ("", "waiting")])
-def test_opt_in_v1_turn_with_owner_snapshot(monkeypatch, tmp_path, address, expected):
+@pytest.mark.parametrize("inject_property", [False, True])
+def test_opt_in_v1_turn_with_owner_snapshot(monkeypatch, tmp_path, address, expected, inject_property):
     monkeypatch.setenv("MARU_STATE_DB", str(tmp_path / "state.db"))
     monkeypatch.setenv("MARU_SPRING_ORIGIN", "http://localhost:8080")
     monkeypatch.setenv("MARU_POLICY_ENABLED", "1")
@@ -164,7 +165,11 @@ def test_opt_in_v1_turn_with_owner_snapshot(monkeypatch, tmp_path, address, expe
     monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: client(**(kw | {"transport": httpx.MockTransport(handler)})))
     headers = {"Authorization": "Bearer " + "s"*32, "X-Authenticated-User": "alice",
                "X-User-Authorization": "Bearer test"}
-    http = TestClient(create_app(service_token="s"*32))
+    from app.orchestration.property_integration import property_registry
+    async def no_property_call(call):
+        raise AssertionError("Policy matching must not call property search")
+    prop = property_registry(no_property_call, version="local") if inject_property else None
+    http = TestClient(create_app(service_token="s"*32, property_agents=prop))
     path = "/internal/ai/v1/conversations"
     cid = http.post(path, headers=headers).json()["conversation_id"]
     response = http.post(f"{path}/{cid}/turns", headers=headers,

@@ -285,7 +285,28 @@ class WorkplaceSelection(Schema):
 
 
 # 사용자 요청과 에이전트 간 입출력 형식을 정의한다.
+class JourneyHandoff(Schema):
+    # 선택 요청은 ID만 받는다. 금액과 지역은 저장된 1단계 응답에서 복원한다.
+    selected_id: Text | None = None
+    offer_request_id: UUID | None = None
+
+    @model_validator(mode="after")
+    def require_offer_reference(self):
+        if (self.selected_id is None) != (self.offer_request_id is None):
+            raise ValueError("Select a listing from a specific search")
+        return self
+
+
+class SavedHomeSelection(Schema):
+    selected_id: Text
+
+
+class SavedHomePolicies(PolicyResult):
+    selected_property: Property
+
+
 class Turn(Schema):
+    journey: JourneyHandoff | None = Field(default=None, exclude_if=lambda value: value is None)
     request_id: UUID
     expected_revision: Annotated[int, Field(strict=True, ge=0)]
     message: Annotated[str, StringConstraints(min_length=1, max_length=2000, strip_whitespace=True)]
@@ -309,7 +330,25 @@ class Turn(Schema):
 
 
 # 총괄이 하위 에이전트에 보내는 최소 조건과 선택 자료의 공통 계약이다.
+class FirstStageHousingConditions(Schema):
+    deposit_won: Money | None = None
+    monthly_rent_won: Money | None = None
+    lease_type: Literal["MONTHLY", "JEONSE"] | None = None
+    room_types: Annotated[list[Literal["원룸", "1.5룸", "투룸"]], Field(max_length=3)] = Field(default_factory=list)
+    target_regions: Annotated[list[BroadRegion], Field(max_length=5)] = Field(default_factory=list)
+
+
+class FirstStagePreparation(Schema):
+    status: Literal["ready", "needs_input"]
+    # 근무 지역 자체만 출발 후보로 사용한다. 인접성·통근 적합성은 추측하지 않는다.
+    candidates: Annotated[list[BroadRegion], Field(max_length=1)]
+    candidate_basis: Literal["work_region"] = "work_region"
+    housing_conditions: FirstStageHousingConditions
+    missing_fields: list[Literal["work_region"]]
+
+
 class AgentCall(Schema):
+    preparation: FirstStagePreparation | None = Field(default=None, exclude_if=lambda value: value is None)
     request_id: UUID
     conversation_id: UUID
     condition_version: int
@@ -379,5 +418,7 @@ class Conversation(Schema):
     pending_property_ids: Annotated[list[Text], Field(max_length=3)] = Field(default_factory=list)
     pending_missing_fields: Annotated[list[Text], Field(max_length=15)] = Field(default_factory=list)
     pending_refresh: bool = False
+    journey_search_id: UUID | None = None
+    journey_offers: CachedResult | None = None
     result_cache: dict[str, CachedResult] = Field(default_factory=dict)
     summary: Annotated[str, Field(max_length=1000)] = ""

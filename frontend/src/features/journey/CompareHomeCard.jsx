@@ -73,7 +73,7 @@ export function CompareFooter({ hasHomes, canAdd, addHint, picked, onAdd, onConf
         </button>
       </div>
       <p id="journey-compare-hint" className="journey-meta" role="status">
-        {confirmDisabled ? "예시 매물과 과거 계약 사례는 현재 계약 가능한 주거지가 아닙니다. 실제 매물을 추가해 주세요." : picked ? "선택한 매물 · " + picked.title : "비교한 매물 중 하나를 선택해 주세요."}
+        {confirmDisabled ? "정책을 확인하려면 실거래 사례나 직접 등록한 매물을 선택해 주세요." : picked ? "선택한 매물 · " + picked.title : "비교한 매물 중 하나를 선택해 주세요."}
         {addHint && " · " + addHint}
       </p>
     </div>

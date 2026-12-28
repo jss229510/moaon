@@ -2,12 +2,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { homeMetrics, formatStation } from "./compareHomes.js";
-import { listingToHome, stationNameOf, requiresActualListing } from "./listingToHome.js";
+import { listingToHome, stationNameOf, canReviewHousingPolicy } from "./listingToHome.js";
 
-test("예시와 과거 거래는 실제 계약 매물 확정 전에 확인이 필요하다", () => {
-  assert.equal(requiresActualListing({ sourceKind: "SAMPLE" }), true);
-  assert.equal(requiresActualListing({ sourceKind: "RENTAL_TRANSACTION" }), true);
-  assert.equal(requiresActualListing({ title: "직접 등록" }), false);
+test("직접 등록한 집과 실거래 사례는 정책 검토가 가능하다", () => {
+  assert.equal(canReviewHousingPolicy("SAMPLE"), false);
+  assert.equal(canReviewHousingPolicy("RENTAL_TRANSACTION"), true);
+  assert.equal(canReviewHousingPolicy(undefined), true);
+  assert.equal(canReviewHousingPolicy("UNKNOWN"), false);
 });
 
 const listing = { id: "listing-x-0", title: "덕진동 조용한 원룸", location: "전주 덕진구 덕진동", deposit: 500, rent: 38, maintenance: 6, area: 21 };

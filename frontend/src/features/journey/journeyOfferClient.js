@@ -1,0 +1,63 @@
+import { apiRequest } from "../../utils/apiClient.js";
+
+const base = "/api/my/maru/conversations";
+
+async function journeyTurn(conversation, revision, selection, signal, request) {
+  const requestId = crypto.randomUUID();
+  const reply = await request(base + "/" + encodeURIComponent(conversation) + "/journey", {
+    method: "POST", signal, body: JSON.stringify({ requestId, expectedRevision: revision, ...selection }),
+  });
+  if (reply.conversation_id !== conversation || reply.request_id !== requestId || reply.revision !== revision + 1)
+    throw new Error("대화 상태가 변경됐어요. 다시 확인해 주세요.");
+  if (!["ok", "empty"].includes(reply.status))
+    throw new Error(reply.error_code === "AGENT_UNAVAILABLE" ? "매물 또는 정책 에이전트가 아직 연결되지 않았어요." : reply.message);
+  return reply;
+}
+
+export async function searchJourneyOffers(sessionRef, signal, request = apiRequest) {
+  const preparation = await request("/api/my/maru/first-stage-preparation", { signal });
+  if (preparation.status !== "ready") throw new Error("기본정보에서 근무 지역을 먼저 입력해 주세요.");
+  const session = sessionRef.current ? await request(base + "/" + sessionRef.current, { signal }) :
+    await request(base, { method: "POST", body: "{}", signal });
+  sessionRef.current = session.conversation_id;
+  const reply = await journeyTurn(session.conversation_id, session.revision, {}, signal, request);
+  return { conversation: session.conversation_id, search: reply.request_id,
+    homes: (reply.data.candidates ?? []).flatMap(candidate => candidate.properties) };
+}
+
+export async function analyzeJourneyOffer(home, signal, request = apiRequest) {
+  const { conversation, search } = home.agentOffer;
+  const session = await request(base + "/" + encodeURIComponent(conversation), { signal });
+  const reply = await journeyTurn(conversation, session.revision, { selectedId: home.id, offerRequestId: search }, signal, request);
+  return policyItems(home, { ...reply.data, policies: reply.data.policies ?? [] });
+}
+
+export async function analyzeSavedHome(home, signal, request = apiRequest) {
+  try {
+    const data = await request("/api/my/maru/policies/selected-home", {
+      method: "POST", signal, body: JSON.stringify({ selectedId: home.id }),
+    });
+    return policyItems(home, data);
+  } catch (error) {
+    const messages = {
+      SELECTED_HOME_CHANGED: "저장된 주거지가 변경됐어요. 선택한 집을 확인하고 다시 시도해 주세요.",
+      SELECTED_HOME_REGION_REQUIRED: "선택한 집의 주소에서 시도와 시군구를 확인할 수 없어요.",
+      AGENT_UNAVAILABLE: "정책 에이전트가 연결되지 않았어요.",
+    };
+    if (messages[error.code]) throw new Error(messages[error.code]);
+    throw error;
+  }
+}
+
+function policyItems(home, data) {
+  const original = data.selected_property;
+  if (!original || original.id !== home.id || (home.agentOffer && original.region !== home.agentRegion) ||
+      original.deposit_won !== (home.deposit == null ? null : Math.round(home.deposit * 10000)) ||
+      original.monthly_rent_won !== (home.rent == null ? null : Math.round(home.rent * 10000)))
+    throw new Error("선택한 매물 정보가 달라졌어요. 1단계에서 다시 선택해 주세요.");
+  return data.policies.map(policy => ({
+    id: policy.id, title: policy.title, status: { eligible: "조건 충족", needs_check: "추가 확인", ineligible: "조건 미충족" }[policy.eligibility],
+    eligibility: policy.checks.join(" · "), benefit: policy.monthly_support_won != null ? "월 " + policy.monthly_support_won.toLocaleString() + "원" : null,
+    originalUrl: policy.evidence[0]?.url,
+  }));
+}

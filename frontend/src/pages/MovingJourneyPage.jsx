@@ -8,11 +8,12 @@ import PropertyPinMap from "../components/PropertyPinMap";
 import { ListingComparisonTable } from "./PropertyMapSearchPage";
 import MaruSampleReviews from "../features/maru/MaruSampleReviews";
 import DocumentsPage from "./DocumentsPage";
+import JourneyOfferSearch from "../features/journey/JourneyOfferSearch";
 import JourneyPolicyAnalysis from "../features/journey/JourneyPolicyAnalysis";
 import PageHeader from "../components/PageHeader";
 import ScheduleCalendarModal, { ScheduleCalendar, findMoveSchedule, withMoveDate, withSchedules } from "../features/mypage/ScheduleCalendarModal";
 import { compareHomes } from "../features/journey/compareHomes";
-import { rentalCaseNote, requiresActualListing } from "../features/journey/listingToHome";
+import { rentalCaseNote, canReviewHousingPolicy } from "../features/journey/listingToHome";
 import CompareHomeCard, { CompareFooter } from "../features/journey/CompareHomeCard";
 import JourneyWelcome from "../features/journey/JourneyWelcome";
 import MaruCompareSummary from "../features/journey/MaruCompareSummary";
@@ -330,7 +331,7 @@ function HomeCard({ entry, picked, onPick, onEdit, onRemove }) {
 }
 
 export default function MovingJourneyPage({
-  view, onViewChange, onBack, plan, onUpdate, onMaru, onSupport, onDocuments,
+  view, onViewChange, onBack, plan, onUpdate, onMaru, onSupport, onDocuments, policySavePending,
   demo, onStart, onExitDemo, onImportListings, recommendingRegion, onRecommendHomes, renderRankedListings, embedded = false, onMyPage,
   // 마이페이지에 넣었을 때 안내 카드 바로 위에 끼워 넣을 내용 (예: 입주 후 관리의 이사 체크리스트)
   stageExtra = null,
@@ -359,7 +360,7 @@ export default function MovingJourneyPage({
   const [pickId, setPickId] = useState(null);
   // 입주 예정일 카드의 "날짜 등록/일정 수정"으로 여는 캘린더(입주 예정일 체크가 켜진 입력 창까지 함께 엽니다).
   const [moveCalendar, setMoveCalendar] = useState(null);
-  const picked = homes.find(home => home.id === (pickId ?? group?.selectedId));
+  const picked = homes.find(home => home.id === pickId) ?? selected ?? (homes.length === 1 ? homes[0] : null);
   const editingHome = homes.find(home => home.id === adding);
   const canAddHome = !adding && homes.length < MAX_COMPARE_HOMES;
   const dates = plan.dates;
@@ -439,6 +440,29 @@ export default function MovingJourneyPage({
       const existing = current.regions[region] ?? { homes: [], progress: {} };
       return { ...current, regions: { ...current.regions, [region]: change(existing) } };
     });
+  }
+  function selectAgentHome(offer, batch) {
+    const [city, ...district] = offer.region.split(" ");
+    const name = district.join(" ");
+    const key = city + " " + name;
+    const home = { id: offer.id, title: offer.title, address: offer.region, agentRegion: offer.region,
+      sourceKind: offer.source_kind, contractDate: offer.contract_date,
+      deposit: offer.deposit_won == null ? null : offer.deposit_won / 10000,
+      rent: offer.monthly_rent_won == null ? null : offer.monthly_rent_won / 10000,
+      maintenance: offer.maintenance_won == null ? null : offer.maintenance_won / 10000, area: offer.area_square_meters,
+      agentOffer: { conversation: batch.conversation, search: batch.search } };
+    const previous = plan.regions[key];
+    if (previous?.homes.length >= MAX_COMPARE_HOMES && !previous.homes.some(item => item.id === home.id)) {
+      window.alert("집 비교 목록에서 자리를 비운 뒤 선택해 주세요.");
+      return;
+    }
+    onUpdate(current => {
+      const old = current.regions[key] ?? { homes: [], progress: {} };
+      return { ...current, area: current.area?.city === city && current.area?.name === name ? current.area : { city, name },
+        regions: { ...current.regions, [key]: { ...old, selectedId: home.id,
+          homes: [...old.homes.filter(item => item.id !== home.id), home] } } };
+    });
+    goTo(6);
   }
   function selectHome(home) {
     updateGroup(current => ({ ...current, selectedId: home.id }));
@@ -591,6 +615,7 @@ export default function MovingJourneyPage({
           {/* 마이페이지(embedded)의 이사 준비·입주 후 관리는 마이페이지 제목이 같은 이름이라 단계 제목을 숨깁니다. */}
           {embedded && view >= 4 ? null : view === 3 ? <PageHeader title="안전한 계약" description={selected ? `${selected.title}의 계약 전 확인 사항과 서류를 검토하세요.` : "계약 전 확인 사항과 서류를 검토하세요."} /> : <PageHeader title={view === 6 ? "주거지원 맞춤 분석" : view <= 2 ? "맞춤 주거 탐색" : stageNames[view]} description={`${view === 6 ? "선택한 주거지의 정책과 신청 조건" : stageNames[view]} 내용을 확인하세요.`} />}
           <div className="journey-stage-content">
+          {view === 1 && !demo && !embedded && <JourneyOfferSearch onPick={selectAgentHome} />}
           {view === 1 && (rankedFlow ? renderRankedListings(area.maruSearch) : <>
             {area ? <>
               <section className="journey-found-region" aria-label="마루와 정한 동네">
@@ -659,8 +684,7 @@ export default function MovingJourneyPage({
             </>}
           </>}
           {view === 6 && <>
-            {selected?.sourceKind === "RENTAL_TRANSACTION" && <p className="journey-meta">선택한 주거지의 과거 계약 가격을 참고하여 주거지원을 확인해요. 실제 계약 조건은 별도 확인이 필요해요.</p>}
-            <JourneyPolicyAnalysis key={`${region}:${selected?.id || "none"}`} home={selected} area={area} conditions={conditions} onChooseHome={() => goTo(2)} onConditions={onMaru} />
+            <JourneyPolicyAnalysis key={`${region}:${selected?.id || "none"}`} home={selected} area={area} conditions={conditions} demo={demo} savePending={policySavePending} onChooseHome={() => goTo(2)} onConditions={onMaru} />
           </>}
           {view >= 3 && view <= 5 && <>
             {/* 입주 예정일 카드는 이사 준비 단계에만 둡니다(입주 후 마무리에서는 겹쳐서 뺐습니다). */}
@@ -714,7 +738,7 @@ export default function MovingJourneyPage({
           </>}
           </div>
           {view === 2 && area && <CompareFooter confirmLabel="선택한 주거지로 주거지원 맞춤 분석" hasHomes={homes.length > 0} canAdd={canAddHome} picked={picked}
-                confirmDisabled={!demo && requiresActualListing(picked)}
+                confirmDisabled={!demo && picked && !canReviewHousingPolicy(picked.sourceKind)}
                 addHint={homes.length >= MAX_COMPARE_HOMES ? `최대 ${MAX_COMPARE_HOMES}곳까지 비교할 수 있어요` : ""}
                 onAdd={() => setAdding("new")} onConfirm={() => picked && selectHome(picked)} />}
           {/* 집 비교하기는 하단 버튼 두 개(CompareFooter)만 두고, 단계 이동은 왼쪽 단계 목록으로 한다. */}

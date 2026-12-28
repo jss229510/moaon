@@ -69,7 +69,7 @@ def response(call, data=None, **overrides):
 
 
 @pytest.mark.parametrize("source", ["SAMPLE", "RENTAL_TRANSACTION"])
-def test_unverified_listing_source_cannot_start_policy_analysis(tmp_path, source):
+def test_selected_property_source_for_policy_review(tmp_path, source):
     calls = []
     async def policy(call):
         calls.append(call)
@@ -78,8 +78,43 @@ def test_unverified_listing_source_cannot_start_policy_analysis(tmp_path, source
     context.properties[0].source_kind = source
     service, _, state = setup(tmp_path, context=context, handlers={Agent.POLICY: Adapter(policy, test_only=True)})
     reply = execute(service, state)
-    assert reply.status == "waiting" and "selected_property_verified" in reply.missing_fields
-    assert calls == []
+    if source == "SAMPLE":
+        assert reply.status == "waiting" and "selected_property_verified" in reply.missing_fields
+        assert calls == []
+    else:
+        assert reply.status in ("ok", "empty")
+        assert len(calls) == 1 and calls[0].property == context.properties[0]
+
+
+@pytest.mark.parametrize("case", ["selected", "other_id", "price_changed", "consent_changed"])
+def test_map_selection_policy_uses_current_owner_snapshot(tmp_path, case):
+    context = owned_context()
+    home = context.properties[0]
+    home.region, home.source_kind = "인천 부평구", "RENTAL_TRANSACTION"
+    home.deposit_won, home.monthly_rent_won = 3_000_000, 300_000
+    context.conditions.age_years, context.conditions.homeless = 26, "yes"
+    calls = []
+
+    async def policy(call):
+        calls.append(call)
+        if case == "price_changed":
+            home.monthly_rent_won += 10_000
+        if case == "consent_changed":
+            context.income_consent = not context.income_consent
+        return response(call, {"policies": []})
+
+    service, _, _ = setup(tmp_path, context=context, handlers={Agent.POLICY: Adapter(policy, test_only=True)})
+    read = service.saved_home_policies(Principal("owner", "Bearer test"), "another" if case == "other_id" else home.id)
+    if case != "selected":
+        with pytest.raises(CoordinationError) as failure:
+            asyncio.run(read)
+        assert failure.value.code == "SELECTED_HOME_CHANGED"
+        assert len(calls) == (0 if case == "other_id" else 1)
+    else:
+        assert asyncio.run(read).selected_property == home
+        assert calls[0].conditions.region == home.region
+        assert calls[0].conditions.age_years == 26 and calls[0].conditions.homeless == "yes"
+        assert calls[0].property == home
 
 
 @pytest.mark.parametrize("source", ["SAMPLE", "RENTAL_TRANSACTION"])
