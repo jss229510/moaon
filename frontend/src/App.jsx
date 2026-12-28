@@ -109,6 +109,7 @@ function App() {
   journeyPlanRef.current = journeyPlan;
   const [isJourneyStateHydrated, setIsJourneyStateHydrated] = useState(false);
   const [journeyError, setJourneyError] = useState(null);
+  const journeyChoice = useRef(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const loadedJourney = useRef(null);
   const saveQueue = useRef(Promise.resolve());
@@ -266,7 +267,18 @@ function App() {
       return;
     }
     const { area, regions } = journeyPlan;
-    if (!area) return openJourney();
+    if (!area && !navigationRef.current.maruFlow?.started) return startJourneyAnalysis(false);
+    journeyChoice.current?.showModal();
+  };
+
+  const continueSavedJourney = () => {
+    journeyChoice.current?.close();
+    const { area, regions } = journeyPlan;
+    if (!area) {
+      navigate("journey-analysis", { demoMode: false });
+      window.scrollTo(0, 0);
+      return;
+    }
     const group = regions[area.city + " " + area.name];
     const selected = group?.homes?.some(home => home.id === group.selectedId);
     openJourney(selected ? 6 : 2);
@@ -535,6 +547,16 @@ function App() {
 
   return (
     <div className="housing-app">
+      <dialog ref={journeyChoice} aria-labelledby="journey-choice-title">
+        <h2 id="journey-choice-title">이사 여정을 어떻게 시작할까요?</h2>
+        <p>진행하던 여정을 이어가거나 동네 찾기부터 다시 시작할 수 있어요.</p>
+        <button type="button" onClick={continueSavedJourney}>이어서 진행하기</button>
+        <button type="button" onClick={() => {
+          journeyChoice.current?.close();
+          startJourneyAnalysis(false);
+        }}>1단계부터 새로 시작하기</button>
+        <button type="button" onClick={() => journeyChoice.current?.close()}>취소</button>
+      </dialog>
       {!isStandalonePage && <Header activeStep={headerStep} onOpenJourney={resumeJourney} onNavigate={setStep} onNotify={notify} user={authUser} onLogout={logout} />}
       <main className={step === "landing" ? "container landing-container" : isOnboardingLayout ? "onboarding-container" : isMaruAnalysis ? "maru-analysis-container" : isAuthPage ? "auth-container" : step === "moving-journey" ? "journey-container" : "container"}>
         <Suspense fallback={<p role="status">화면을 불러오고 있어요.</p>}>
