@@ -177,8 +177,26 @@ public class MaruChatController {
         }
     }
 
+    @PostMapping(path = "/api/my/maru/ranking", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<byte[]> startMaruRanking(@RequestBody byte[] body,
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization, Principal principal) {
+        return forwardCoordinator("/internal/ai/v1/journey/ranking", body, authorization, principal, true);
+    }
+
+    @PostMapping(path = "/api/my/maru/ranking/{runId}/answer", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<byte[]> answerMaruRanking(@PathVariable UUID runId, @RequestBody byte[] body,
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization, Principal principal) {
+        return forwardCoordinator("/internal/ai/v1/journey/ranking/" + runId + "/answer",
+                body, authorization, principal, true);
+    }
+
     private ResponseEntity<byte[]> forwardCoordinator(String path, byte[] body,
             String userAuthorization, Principal principal) {
+        return forwardCoordinator(path, body, userAuthorization, principal, false);
+    }
+
+    private ResponseEntity<byte[]> forwardCoordinator(String path, byte[] body,
+            String userAuthorization, Principal principal, boolean specialistRanking) {
         if (principal == null || userAuthorization == null || !userAuthorization.startsWith("Bearer ")) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
@@ -194,11 +212,16 @@ public class MaruChatController {
 
         try {
             URI destination = URI.create("http://127.0.0.1:" + coordinatorPort + path);
-            HttpRequest.Builder forwarded = HttpRequest.newBuilder(destination).timeout(Duration.ofSeconds(30))
+            if (specialistRanking && body != null && body.length > 16 * 1024) {
+                return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).build();
+            }
+            HttpRequest.Builder forwarded = HttpRequest.newBuilder(destination)
+                    .timeout(Duration.ofSeconds(specialistRanking ? 105 : 30))
                     .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + coordinatorToken)
                     .header("X-Authenticated-User", principal.getName())
                     .header("X-User-Authorization", userAuthorization);
+            if (specialistRanking) forwarded.version(HttpClient.Version.HTTP_1_1);
             if (body == null) forwarded.GET();
             else forwarded.POST(HttpRequest.BodyPublishers.ofByteArray(body));
             var response = coordinatorClient.send(forwarded.build(), HttpResponse.BodyHandlers.ofByteArray());
@@ -387,13 +410,7 @@ public class MaruChatController {
     }
 
     private void sendPreferenceReply(SseEmitter emitter, String message) {
-        Optional<MaruOpenAiClient.PreferenceSuggestion> suggestion;
-        try {
-            suggestion = openAi.interpretPreferences(message);
-        } catch (IllegalStateException | IllegalArgumentException unavailable) {
-            LOGGER.warn("Maru preference interpretation failed ({})", unavailable.getClass().getSimpleName());
-            suggestion = Optional.empty();
-        }
+        var suggestion = interpretJourneyPreferences(message);
         if (Thread.currentThread().isInterrupted()) return;
         try {
             if (suggestion.isPresent()) {
@@ -402,6 +419,37 @@ public class MaruChatController {
             finishStream(emitter);
         } catch (IOException | IllegalStateException disconnected) {
             emitter.complete();
+        }
+    }
+
+    private Optional<MaruOpenAiClient.PreferenceSuggestion> interpretJourneyPreferences(String message) {
+        if (coordinatorToken == null || coordinatorToken.length() < 32
+                || coordinatorPort < 1 || coordinatorPort > 65535) {
+            LOGGER.warn("Maru preference service is not configured");
+            return Optional.empty();
+        }
+
+        try {
+            URI destination = URI.create("http://127.0.0.1:" + coordinatorPort
+                    + "/internal/ai/v1/journey/preferences");
+            byte[] body = FACTS_READER.writeValueAsBytes(Map.of("message", message));
+            HttpRequest request = HttpRequest.newBuilder(destination).version(HttpClient.Version.HTTP_1_1).timeout(Duration.ofSeconds(11))
+                    .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + coordinatorToken)
+                    .POST(HttpRequest.BodyPublishers.ofByteArray(body)).build();
+            var response = coordinatorClient.send(request, HttpResponse.BodyHandlers.ofByteArray());
+            if (response.statusCode() != 200 || response.body().length > 16 * 1024) {
+                LOGGER.warn("Maru preference service returned an unusable response (status {})", response.statusCode());
+                return Optional.empty();
+            }
+            var suggestion = FACTS_READER.readValue(response.body(), MaruOpenAiClient.PreferenceSuggestion.class);
+            return Optional.ofNullable(suggestion).filter(result -> result.cards() != null);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            return Optional.empty();
+        } catch (IOException | IllegalArgumentException | JacksonException failure) {
+            LOGGER.warn("Maru preference service failed ({})", failure.getClass().getSimpleName());
+            return Optional.empty();
         }
     }
 

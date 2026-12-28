@@ -9,6 +9,9 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.orchestration.property_integration import PropertyRegistry, property_registry
+from journey_agent.preference_routes import create_preference_router
+from journey_agent.ranking_routes import create_ranking_router
+
 from app.orchestration.agents import AgentRegistry
 from app.orchestration.errors import CoordinationError
 from app.orchestration.gateway import Principal, SpringGateway
@@ -50,6 +53,7 @@ def create_app(orchestrator=None, *, service_token=None, testing=False, property
         if Agent.PROPERTY in property_agents.adapters and not isinstance(property_agents, PropertyRegistry):
             raise ValueError("Property agents require region validation")
     application.state.coordinator = orchestrator
+    application.include_router(create_preference_router(token))
 
     @application.middleware("http")
     async def limit_request(request: Request, call_next):
@@ -104,6 +108,8 @@ def create_app(orchestrator=None, *, service_token=None, testing=False, property
         if not x_authenticated_user or len(x_authenticated_user) > 128 or any(ord(char) < 32 for char in x_authenticated_user):
             raise CoordinationError("USER_CONTEXT_REQUIRED", 401)
         return Principal(x_authenticated_user, x_user_authorization)
+
+    application.include_router(create_ranking_router(principal))
 
     def coordinator():
         # 첫 요청에서 저장소와 Spring 클라이언트를 준비하고 이후에는 재사용한다.

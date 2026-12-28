@@ -888,6 +888,61 @@ function isDemoCandidate(row) {
   return row.source === "DEMO" || row.housing?.source === "DEMO";
 }
 
+function rankingResult(request, payload, graph) {
+  const rows = payload.candidates.map(candidate => ({
+    regionCode: candidate.regionCode,
+    name: candidate.name,
+    at: [candidate.latitude, candidate.longitude],
+    status: candidate.status,
+    rank: candidate.rank,
+    totalScore: candidate.totalScore,
+    referenceRank: candidate.referenceRank,
+    referenceScore: candidate.referenceScore,
+    commute: candidate.commute?.minutes ?? null,
+    distance: candidate.commute?.straightLineDistanceMeters,
+    transfers: candidate.commute?.transfers,
+    source: candidate.commute?.source,
+    commuteLookupStatus: candidate.commute?.lookupStatus,
+    housing: candidate.housing,
+    majorRoadProximity: candidate.majorRoadProximity,
+    nightWalk: candidate.nightWalk ?? null,
+    conditionChecks: candidate.conditionChecks,
+    scoreReasons: candidate.scoreReasons ?? [],
+    walkingEvidence: payload.walkingEvidenceByRegion?.[candidate.regionCode] ?? {},
+    facilities: Array.isArray(candidate.facilities) ? candidate.facilities : [],
+    failures: candidate.conditionChecks
+      .filter(check => check.status === "NOT_MATCHED")
+      .map(check => check.explanation),
+    reviews: candidate.conditionChecks
+      .filter(check => check.status === "NEEDS_REVIEW")
+      .map(check => check.explanation),
+  }));
+  return {
+    request, status: "ready", rows,
+    excludedConfirmed: payload.excludedConfirmedCriteria ?? [],
+    excludedReference: payload.excludedReferenceCriteria ?? [],
+    graphExplanation: graph?.explanation,
+    walkLimits: graph?.walk_limits,
+  };
+}
+
+const maruRankingPath = "/api/my/maru/ranking";
+
+async function submitMaruRanking(path, body, token, signal) {
+  const response = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+    body: JSON.stringify(body),
+    signal,
+  });
+  if (!response.ok) throw new Error("마루 순위 분석 요청 실패");
+  const payload = await response.json();
+  if (payload.status === "question" && payload.run_id && Array.isArray(payload.question?.choices)) return payload;
+  if (payload.status === "ready" && payload.ranking?.stage === "FINAL"
+      && Array.isArray(payload.ranking.candidates)) return payload;
+  throw new Error("마루 순위 분석 응답 형식 오류");
+}
+
 // 통근 조건이 같으면 후속 질문 중에는 1차 후보 요청을 유지합니다.
 function useNeighborhoodCandidates(enabled, city, range, mode, final) {
   const { unit, value } = range ?? {};
@@ -914,11 +969,29 @@ function useNeighborhoodCandidates(enabled, city, range, mode, final) {
   }, [analysisId, commute, final]);
   const [result, setResult] = useState(null);
   const [attempt, setAttempt] = useState(0);
+  const graphRequest = useRef(null);
 
   useEffect(() => {
     if (!request) return;
     const controller = new AbortController();
     const streaming = request.stage === "FINAL";
+    const token = streaming ? getMaruAccessToken() : null;
+    if (token) {
+      graphRequest.current = controller;
+      submitMaruRanking(maruRankingPath, { request }, token, controller.signal).then(payload => {
+        if (controller.signal.aborted) return;
+        setResult(payload.status === "question"
+          ? { request, status: "question", rows: emptyCandidates, pending: payload }
+          : rankingResult(request, payload.ranking, payload));
+      }).catch(() => {
+        if (!controller.signal.aborted) setResult({ request, status: "error", rows: emptyCandidates });
+      });
+      return () => {
+        controller.abort();
+        graphRequest.current?.abort();
+        graphRequest.current = null;
+      };
+    }
     fetch("/api/recommendations/neighborhoods" + (streaming ? "/stream" : ""), {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: streaming ? "text/event-stream" : "application/json" },
@@ -954,39 +1027,7 @@ function useNeighborhoodCandidates(enabled, city, range, mode, final) {
       if (payload?.stage !== request.stage || !Array.isArray(payload.candidates)) {
         throw new Error("통근 후보 응답 형식 오류");
       }
-      const rows = payload.candidates.map(candidate => ({
-        regionCode: candidate.regionCode,
-        name: candidate.name,
-        at: [candidate.latitude, candidate.longitude],
-        status: candidate.status,
-        rank: candidate.rank,
-        totalScore: candidate.totalScore,
-        referenceRank: candidate.referenceRank,
-        referenceScore: candidate.referenceScore,
-        commute: candidate.commute?.minutes ?? null,
-        distance: candidate.commute?.straightLineDistanceMeters,
-        transfers: candidate.commute?.transfers,
-        source: candidate.commute?.source,
-        commuteLookupStatus: candidate.commute?.lookupStatus,
-        housing: candidate.housing,
-        majorRoadProximity: candidate.majorRoadProximity,
-        nightWalk: candidate.nightWalk ?? null,
-        conditionChecks: candidate.conditionChecks,
-        scoreReasons: candidate.scoreReasons ?? [],
-        walkingEvidence: payload.walkingEvidenceByRegion?.[candidate.regionCode] ?? {},
-        facilities: Array.isArray(candidate.facilities) ? candidate.facilities : [],
-        failures: candidate.conditionChecks
-          .filter(check => check.status === "NOT_MATCHED")
-          .map(check => check.explanation),
-        reviews: candidate.conditionChecks
-          .filter(check => check.status === "NEEDS_REVIEW")
-          .map(check => check.explanation),
-      }));
-      if (!controller.signal.aborted) setResult({
-        request, status: "ready", rows,
-        excludedConfirmed: payload.excludedConfirmedCriteria ?? [],
-        excludedReference: payload.excludedReferenceCriteria ?? [],
-      });
+      if (!controller.signal.aborted) setResult(rankingResult(request, payload));
     }).catch(() => {
       if (!controller.signal.aborted) setResult({ request, status: "error", rows: emptyCandidates });
     });
@@ -997,6 +1038,22 @@ function useNeighborhoodCandidates(enabled, city, range, mode, final) {
   if (result?.request !== request) return { status: "loading", rows: emptyCandidates };
   return {
     ...result,
+    answer: async answer => {
+      const pending = result.pending;
+      const token = getMaruAccessToken();
+      if (!pending || !token || result.status !== "question") return;
+      const controller = new AbortController();
+      graphRequest.current?.abort();
+      graphRequest.current = controller;
+      setResult({ request, status: "loading", rows: emptyCandidates });
+      try {
+        const payload = await submitMaruRanking(maruRankingPath + "/" + encodeURIComponent(pending.run_id)
+          + "/answer", { answer }, token, controller.signal);
+        if (!controller.signal.aborted) setResult(rankingResult(request, payload.ranking, payload));
+      } catch {
+        if (!controller.signal.aborted) setResult({ request, status: "error", rows: emptyCandidates });
+      }
+    },
     retry: () => {
       setResult(null);
       setAttempt(previous => previous + 1);
@@ -1067,7 +1124,7 @@ function explanationFacts(base, criteria) {
   return "";
 }
 
-function ServerRecommendationReason({ rows, environmentOrder, onRetry, onEdit }) {
+function ServerRecommendationReason({ rows, environmentOrder, onRetry, onEdit, graphExplanation }) {
   const ranked = rows.filter(row => row.status === "MATCHED" && row.rank != null);
   const leader = ranked.find(row => row.rank === 1);
   const leaders = ranked.filter(row => row.rank === 1);
@@ -1095,7 +1152,7 @@ function ServerRecommendationReason({ rows, environmentOrder, onRetry, onEdit })
   }))) : "";
   const [aiExplanation, setAiExplanation] = useState(null);
   useEffect(() => {
-    if (!facts || !getMaruAccessToken()) return;
+    if (graphExplanation != null || !facts || !getMaruAccessToken()) return;
     const controller = new AbortController();
     // Defer the request so StrictMode's setup and cleanup do not start a duplicate stream.
     const start = window.setTimeout(async () => {
@@ -1118,11 +1175,11 @@ function ServerRecommendationReason({ rows, environmentOrder, onRetry, onEdit })
       window.clearTimeout(start);
       controller.abort();
     };
-  }, [facts]);
+  }, [facts, graphExplanation]);
   const currentExplanation = aiExplanation?.facts === facts ? aiExplanation : null;
-  const explanation = currentExplanation?.text.trim() ? currentExplanation.text : "";
+  const explanation = graphExplanation ?? (currentExplanation?.text.trim() ? currentExplanation.text : "");
   const explanationLabel = explanation
-    ? currentExplanation.complete ? "AI 순위 설명" : "AI 순위 설명 작성 중"
+    ? graphExplanation != null || currentExplanation.complete ? "AI 순위 설명" : "AI 순위 설명 작성 중"
     : "기본 순위 안내";
 
   if (!leader) {
@@ -1169,7 +1226,7 @@ function ServerRecommendationReason({ rows, environmentOrder, onRetry, onEdit })
       </div>
       <strong className="maru-result-score">{leader.totalScore}점</strong>
     </header>
-    <div className="maru-explanation" aria-live="polite" aria-busy={Boolean(explanation && !currentExplanation.complete)}>
+    <div className="maru-explanation" aria-live="polite" aria-busy={Boolean(explanation && graphExplanation == null && !currentExplanation?.complete)}>
       <small className="maru-reply-source">{explanationLabel}</small>
       <p>{explanation || fallback}</p>
     </div>
@@ -2574,7 +2631,7 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
       choices: ["10만 원", "15만 원", "20만 원"],
     };
   }
-  const final = useMemo(
+  const requestedFinal = useMemo(
     () => centumOnly && done
       ? finalConditions(answers, environmentPreferenceOrder, environmentPreferenceDetails, monthlyCostLimitWon)
       : undefined,
@@ -2585,11 +2642,12 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
       loadKakaoMaps().catch(() => {});
     }
   }, [started, centumOnly, isPreferenceQuestion, done]);
+  const finalResult = useNeighborhoodCandidates(started && centumOnly && done, city, range, mode, requestedFinal);
+  const final = finalResult.walkLimits && requestedFinal
+    ? { ...requestedFinal, maxWalkMinutes: finalResult.walkLimits } : requestedFinal;
   const showQuietReference = final?.preferences.includes("AWAY_FROM_MAJOR_ROADS") ?? false;
   const unscoredEnvironmentCards = environmentPreferenceOrder.filter(card =>
     !cityReferencePreferences.has(card.id) && !rankingPreference(card));
-  // First-stage COMMUTE is owned by the coordinator; this existing hook now only handles FINAL/SSE.
-  const finalResult = useNeighborhoodCandidates(started && centumOnly && done, city, range, mode, final);
   const result = done ? finalResult : {
     ...coordinator, status: coordinator.status === "ready" ? "ready"
       : coordinator.status === "loading" ? "loading" : ["error", "stale"].includes(coordinator.status) ? "error" : "idle",
@@ -3209,6 +3267,11 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
       const known = knownPreferenceDetails(card, note);
       return (asksForRoute && !known.contextAnswer) || (/도보|걸어서/.test(note) && known.maxWalkMinutes == null);
     };
+    if (centumOnly && getMaruAccessToken()) {
+      // The graph probes the ranking before asking about any remaining walking limit.
+      advancePreferenceFollowups({ order: [], allOrder, replies: [] });
+      return;
+    }
     const walkingPriority = allOrder.find(card => card.ranked && measuredPreference(card));
     const followupOrder = allOrder.filter(card => needsClarification(card)
       || (card === walkingPriority && measuredPreference(card) !== "CONVENIENCE_STORE"
@@ -3474,17 +3537,26 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
           {centumOnly ? <>
             {/* 결론(마루의 분석 요약)을 먼저 보여주고 그 아래에 근거가 되는 후보 목록을 둡니다. */}
             {result.status === "ready" && <ServerRecommendationReason rows={rows} environmentOrder={environmentPreferenceOrder}
-              onRetry={result.retry} onEdit={() => edit(step.range)} />}
+              onRetry={result.retry} onEdit={() => edit(step.range)} graphExplanation={result.graphExplanation} />}
+            {result.status === "question" && <section className="maru-question maru-chat-bubble" aria-label="마루 후속질문">
+              <small>마루 · 생활환경</small>
+              <h2>{result.pending.question.question}</h2>
+              <div className="maru-actions maru-choices">
+                {result.pending.question.choices.map(minutes => <button type="button" key={minutes}
+                  onClick={() => result.answer(minutes)}>{minutes}분 이내</button>)}
+                <button type="button" onClick={() => result.answer("skip")}>건너뛰기</button>
+              </div>
+            </section>}
             {unscoredEnvironmentCards.length > 0 &&
               <p role="status">현재 점수 미반영 · {unscoredEnvironmentCards.map(card => card.label).join(", ")}. 동네별 비교 자료가 필요한 항목이에요.</p>}
-            <FinalCandidateList result={result} type={type} selected={selectedRow?.name} onSelect={name => {
+            {result.status !== "question" && <FinalCandidateList result={result} type={type} selected={selectedRow?.name} onSelect={name => {
               select(name);
               if (window.matchMedia("(max-width: 820px)").matches) {
                 requestAnimationFrame(() => document.getElementById("maru-result-detail")?.scrollIntoView({ block: "start" }));
               }
             }} environmentOrder={environmentPreferenceOrder}
               onEditPreferences={() => edit(step.environment)}
-              onEdit={() => edit(!supportedRoom(answers[step.room]) ? step.room : final === null ? step.environment : step.range)} />
+              onEdit={() => edit(!supportedRoom(answers[step.room]) ? step.room : final === null ? step.environment : step.range)} />}
             {result.status === "ready" && <section className="maru-result-summary maru-preference-edit-panel" aria-label="생활조건 수정 및 추가">
               <header>
                 <div><h2>생활조건 수정·추가</h2><p>조건을 바꾸면 통근·주택 조건은 유지하고 동네 순위를 다시 분석해요.</p></div>
