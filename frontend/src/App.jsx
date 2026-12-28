@@ -22,7 +22,6 @@ const CustomerCenterPage = lazy(() => import("./pages/CustomerCenterPage"));
 const DocumentsPage = lazy(() => import("./pages/DocumentsPage"));
 const CommunityQnaPage = lazy(() => import("./pages/CommunityQnaPage"));
 const ContractsPage = lazy(() => import("./pages/ContractsPage"));
-const GuidePage = lazy(() => import("./pages/GuidePage"));
 const MyPage = lazy(() => import("./pages/MyPage"));
 const NotificationsPage = lazy(() => import("./pages/NotificationsPage"));
 const MovingJourneyPage = lazy(() => import("./pages/MovingJourneyPage"));
@@ -31,7 +30,7 @@ const PropertyMapSearchPage = lazy(() => import("./pages/PropertyMapSearchPage")
 const SupportPage = lazy(() => import("./pages/SupportPage"));
 const OnboardingPage = lazy(() => import("./pages/OnboardingPage"));
 
-const availableSteps = new Set(["landing", "login", "signup", "onboarding", "conditions-edit", "custom-analysis", "property-recommendations", "property-compare", "property-detail", "property-map-search", "support", "documents", "contracts", "mypage", "notifications", "guide", "customer-center", "community-qna", "moving-journey", "journey-analysis", "journey-support", "journey-documents"]);
+const availableSteps = new Set(["landing", "login", "signup", "onboarding", "conditions-edit", "custom-analysis", "property-recommendations", "property-compare", "property-detail", "property-map-search", "support", "documents", "contracts", "mypage", "notifications", "customer-center", "community-qna", "moving-journey", "journey-analysis", "journey-support", "journey-documents"]);
 const journeyStorageKey = "passMovingJourney";
 const demoStorageKey = "passMovingJourneyBusanDemo";
 
@@ -60,6 +59,7 @@ const legacyStepMap = {
   recommend: "property-map-search",
   compare: "property-map-search",
   detail: "property-detail",
+  guide: "customer-center",
 };
 
 function getStoredStep() {
@@ -76,7 +76,8 @@ function getStoredProperty() {
 const navigationKey = "passNavigation";
 
 function getNavigationEntry(state) {
-  const entry = state?.[navigationKey];
+  const stored = state?.[navigationKey];
+  const entry = stored?.step === "guide" ? { ...stored, step: "customer-center" } : stored;
   // 발표 예시 모드는 없앴으므로, 예전 탭에 남은 예시 상태(demoMode)는 복원하지 않는다.
   if (!entry || !availableSteps.has(entry.step)) return null;
   const managementSection = entry.step === "moving-journey" && { 0: "journey-dashboard", 4: "moving", 5: "move-in" }[entry.journeyView];
@@ -166,6 +167,7 @@ function App() {
   }, []);
 
   function navigate(nextStep, changes = {}, replace = false) {
+    if (nextStep === "guide") nextStep = "customer-center";
     const current = navigationRef.current;
     const next = {
       ...current,
@@ -637,7 +639,6 @@ function App() {
           onNavigate={setStep} onCompareRegions={openRegionComparison} onOpenRegionSearch={openRegionSearch}
           onEditCondition={stepId => navigate("conditions-edit", { editStep: stepId })} onNotify={notify}
         />}
-        {step === "guide" && <GuidePage onNavigate={setStep} />}
         {step === "customer-center" && <CustomerCenterPage onNavigate={setStep} onNotify={notify} />}
         {step === "community-qna" && <CommunityQnaPage onNavigate={setStep} onNotify={notify} />}
         </Suspense>

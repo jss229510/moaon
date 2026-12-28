@@ -79,3 +79,18 @@ html { scrollbar-gutter: stable; }
 @media (max-width: 760px) {
   .housing-app > .header { min-height: 56px; height: 56px; }
 }
+
+/* 로그인 만료 시각: 기존 닉네임 바로 옆, 좁은 화면에서는 아래 줄에 표시 */
+.housing-app > .header .header-user-session { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.housing-app > .header .header-session-expiry { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 6px; background: var(--color-surface-soft); color: var(--color-text-muted); font-size: 11px; font-weight: 600; line-height: 1.4; white-space: nowrap; }
+.housing-app > .header .header-session-expiry time { color: var(--color-primary-strong); font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.housing-app > .header .header-session-expiry.is-expiring time { color: #b33d33; }
+@media (max-width: 1100px) {
+  .housing-app > .header .header-user-session { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .housing-app > .header .header-user-session .mypage-link { min-height: 0; padding: 0; line-height: 1.2; }
+  .housing-app > .header .header-session-expiry { padding: 2px 5px; font-size: 10px; gap: 3px; }
+  .housing-app > .header .header-session-expiry time { font-size: 11px; }
+}
+@media (max-width: 400px) {
+  .housing-app > .header .header-session-label { display: none; }
+}
