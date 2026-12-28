@@ -971,8 +971,12 @@
 .map-search-info footer .primary:hover { background: var(--ms-green-dark); }
 
 /* ───────── 비교표 ───────── */
-.map-compare {
-  margin-top: 28px;
+dialog.map-compare {
+  margin: auto;
+  width: min(1060px, 94vw);
+  max-height: 86dvh;
+  color: inherit;
+  overscroll-behavior: contain;
   padding: 24px;
   border: 1px solid var(--ms-line);
   border-radius: 17px;
@@ -1017,30 +1021,6 @@
 .map-compare-head > button:hover {
   background: #e5484d;
   color: #fff;
-}
-
-.map-compare-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  padding: 36px 20px;
-  border: 1px dashed #d3d1cc;
-  border-radius: 13px;
-  color: var(--ms-muted);
-  text-align: center;
-}
-
-.map-compare-empty svg {
-  width: 26px;
-  height: 26px;
-  color: #d3d1cc;
-}
-
-.map-compare-empty p {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.6;
 }
 
 .map-compare-scroll { overflow-x: auto; }
@@ -1238,7 +1218,7 @@
   .map-search-info dl { grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .map-search-panel { padding: 14px; }
   .map-compare { padding: 18px; }
-  .map-compare-head { flex-direction: column; }
+  .map-compare-head { gap: 10px; }
 }
 
 /* 이사 여정 · 집 비교에 매물 담기 */
@@ -1316,22 +1296,8 @@
 .map-filter-options button.active { border-color: #363532; background: #f2f0ec; color: #363532; }
 .map-filter-group input[type="range"] { width: 100%; accent-color: #363532; }
 .map-filter-submit { width: 100%; margin: 24px 0 18px; padding: 14px; border: 0; border-radius: 11px; background: #363532; color: #fff; font-weight: 800; }
-.map-search-map { border-radius: 20px; }
-.map-selection-bar { position: relative; z-index: 8; display: grid; grid-template-columns: 1fr auto 150px; align-items: center; gap: 26px; margin: 16px 0 48px; padding: 24px 28px; border: 1px solid var(--ms-line); border-radius: 20px; background: var(--surface-card); box-shadow: 0 18px 36px #23222014; }
-.map-selection-bar h2 { margin: 0; font-size: 22px; }
-.map-selection-bar h2 small { margin-left: 6px; padding: 3px 7px; border-radius: 7px; background: #f4f2ee; font-size: 13px; }
-.map-selection-bar p { margin: 5px 0 0; color: var(--ms-muted); font-size: 13px; }
-.map-selection-slots { display: flex; gap: 10px; }
-.map-selection-slot { position: relative; display: grid; place-items: center; width: 112px; height: 74px; border: 1px dashed #d2d0cd; border-radius: 12px; text-align: center; }
-.map-selection-slot > span { display: grid; gap: 2px; color: #6a6762; font-size: 12px; }
-.map-selection-slot > span b { font-size: 20px; font-weight: 400; }
-.map-selection-slot > button:not(.remove) { display: grid; width: 100%; padding: 10px; border: 0; background: none; text-align: left; }
-.map-selection-slot > button b, .map-selection-slot > button small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.map-selection-slot > button b { font-size: 12px; }
-.map-selection-slot > button small { color: #363532; font-size: 11px; }
-.map-selection-slot .remove { position: absolute; top: 2px; right: 2px; border: 0; background: var(--color-surface); }
-.map-selection-compare { height: 50px; border: 0; border-radius: 11px; background: #363532; color: #fff; font-weight: 800; }
-.map-selection-compare:disabled { background: #e0dfdb; cursor: default; }
+.map-search-map { isolation: isolate; border-radius: 20px; }
+
 @media (min-width: 1101px) {
   .map-search-page { max-width: 1600px; }
   .map-search-form { height: 60px; border-radius: 14px; }
@@ -1347,20 +1313,14 @@
   .map-filter-address { padding: 10px; }
   .map-filter-options button { padding: 8px 12px; }
   .map-filter-submit { position: sticky; bottom: 8px; z-index: 2; flex-shrink: 0; margin: 18px 0 14px; box-shadow: 0 0 0 8px #fafaf8; }
-  .map-selection-bar { grid-template-columns: minmax(170px, .75fr) minmax(0, 2fr) 140px; gap: 20px; padding: 20px 24px; }
-  .map-selection-slots { min-width: 0; }
-  .map-selection-slot { flex: 1; width: auto; min-width: 0; height: 78px; }
-  .map-selection-slot > button:not(.remove) { min-width: 0; padding: 10px 26px 10px 12px; }
-  .map-selection-slot > button b { font-size: 14px; }
-  .map-selection-slot > button small { margin-top: 4px; font-size: 12px; }
-  .map-selection-slot .remove { top: 6px; right: 6px; }
+
 }
 .map-search-chips button, .map-search-extra-filters button, .map-filter-options button, .map-filter-submit { transition: background-color .18s ease, border-color .18s ease, color .18s ease; }
 .map-filter-options button:hover:not(.active), .map-search-extra-filters button:hover:not(.active) { border-color: #b3b2af; background: #f8f8f7; color: #2a2826; }
 .map-search-page button:focus-visible, .map-search-page input:focus-visible { outline: 2px solid #363532; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .map-search-chips button, .map-search-extra-filters button, .map-filter-options button, .map-filter-submit { transition: none; } }
-@media (max-width: 1100px) { .map-search-steps { display: none; } .map-selection-bar { grid-template-columns: 1fr auto; } .map-selection-compare { grid-column: 2; } }
-@media (max-width: 800px) { .map-search-layout { grid-template-columns: 1fr; height: auto; } .map-search-panel { order: 1; } .map-search-map { order: 0; height: 480px; } .map-selection-bar { grid-template-columns: 1fr; margin: 18px 0 38px; } .map-selection-compare { grid-column: auto; } .map-selection-slots { justify-content: space-between; } .map-selection-slot { flex: 1; } }
+@media (max-width: 1100px) { .map-search-steps { display: none; } }
+@media (max-width: 800px) { .map-search-layout { grid-template-columns: 1fr; height: auto; } .map-search-panel { order: 1; } .map-search-map { order: 0; height: 480px; } }
 
 /* 마루 매물 찾기: 샘플 매물 생활환경 순위 */
 .maru-listing-rank-note { font-size: 12px; color: var(--color-text-muted, #747370); }
@@ -1370,3 +1330,232 @@
   vertical-align: 1px;
 }
 .selected-facility-toggle small.maru-listing-reasons { display: block; margin-top: 2px; color: #1f7a4d; font-weight: 600; }
+
+.map-compare::backdrop { background: rgb(28 27 24 / 44%); }
+dialog.map-compare[open] { display: flex; flex-direction: column; }
+dialog.map-compare .map-compare-scroll { overflow: auto; }
+dialog.map-compare .map-compare-head > button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  padding: 0;
+  background: #f1f0ed;
+  color: #292825;
+  border-color: var(--ms-line);
+  font-size: 19px;
+}
+dialog.map-compare .map-compare-head > button:hover { background: #e4e2dc; }
+
+.map-picks {
+  position: absolute;
+  z-index: 7;
+  inset: auto 6px 24px;
+  pointer-events: none;
+  container-type: inline-size;
+}
+.map-pick {
+  position: absolute;
+  left: 50%;
+  bottom: min(48px, calc((var(--count) - 1) * 48px));
+  width: min(216px, calc(100% / var(--count)));
+  padding: 0 4px;
+  box-sizing: border-box;
+  transform: translateX(calc((var(--offset) - .5) * 100%));
+  transition: transform 380ms cubic-bezier(.2,.8,.2,1), width 380ms cubic-bezier(.2,.8,.2,1), bottom 300ms ease;
+  animation: map-pick-rise 360ms cubic-bezier(.17,.85,.26,1.1);
+}
+.map-pick:not([inert]) { pointer-events: auto; }
+.map-pick[inert] { animation: map-pick-drop 240ms ease-in forwards; z-index: -1; }
+.map-pick-info {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 12px 14px;
+  text-align: left;
+  color: #292825;
+  background: white;
+  border: 1px solid #e2dfd8;
+  border-radius: 17px;
+  box-shadow: 0 6px 22px #28231926;
+}
+.map-pick-info:hover { border-color: #b59a61; }
+.map-pick-info span { color: #82632a; font-size: 12px; line-height: 22px; font-weight: 800; }
+.map-pick-info b, .map-pick-info small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  line-height: 21px;
+}
+.map-pick-info small { color: #605d56; font-size: 13px; }
+.map-pick-remove {
+  position: absolute;
+  top: 6px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 10px;
+  background: #f4f3f0;
+  color: #383733;
+}
+.map-pick-remove:hover { background: #fbe5e2; color: #a72a25; }
+.map-pick-compare {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  white-space: nowrap;
+  border: none;
+  border-radius: 12px;
+  background: #35342f;
+  box-shadow: 0 4px 12px #28231926;
+  color: white;
+  padding: 10px 22px;
+  font-size: 14px;
+  font-weight: 700;
+  animation: map-pick-rise 300ms ease-out;
+}
+.map-pick-compare:hover { background: #171612; }
+@container (max-width: 480px) {
+  .map-pick { padding: 0 2px; }
+  .map-pick-info { padding: 8px; border-radius: 13px; }
+  .map-pick-info b { font-size: 13px; }
+  .map-pick-info small { font-size: 11px; }
+  .map-pick-remove { right: 5px; top: 4px; width: 30px; height: 30px; }
+}
+@keyframes map-pick-rise {
+  from { translate: 0 180px; opacity: 0; }
+  to { translate: 0 0; opacity: 1; }
+}
+@keyframes map-pick-drop {
+  to { translate: 0 190px; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .map-picks .map-pick, .map-picks .map-pick-compare { animation-duration: 1ms; transition: none; }
+}
+
+/* 스크롤 입력은 유지하고 패널과 비교 창의 막대만 숨긴다. */
+.map-search-panel, dialog.map-compare, dialog.map-compare .map-compare-scroll {
+  scrollbar-width: none;
+}
+.map-search-panel::-webkit-scrollbar,
+dialog.map-compare::-webkit-scrollbar,
+dialog.map-compare .map-compare-scroll::-webkit-scrollbar { display: none; }
+
+/* 이사 여정에 공유되는 비교표에는 적용하지 않는다. */
+dialog.map-compare {
+  --paper: #FAEDDC;
+  --copper: #C99A80;
+  --graphite: #3F3E44;
+  --slate: #6F6F79;
+  --rule: #6f6f7966;
+  --ms-text: var(--paper);
+  --ms-muted: var(--paper);
+  --ms-green: var(--paper);
+  color: var(--paper);
+  background: var(--graphite);
+  border-color: var(--slate);
+  font-family: "Pretendard Variable", Pretendard, "Noto Sans KR", sans-serif;
+  font-weight: 400;
+  letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 24px 90px #17151f55;
+}
+dialog.map-compare .map-compare-head h2 {
+  font-size: 25px;
+  font-weight: 900;
+  letter-spacing: -.045em;
+}
+dialog.map-compare .map-compare-head p { font-weight: 400; }
+dialog.map-compare .map-compare-head p b { font-weight: 800; }
+dialog.map-compare .map-compare-head > button,
+dialog.map-compare .map-compare-remove {
+  color: var(--paper);
+  background: transparent;
+  border: 0;
+}
+dialog.map-compare .map-compare-head > button:hover,
+dialog.map-compare .map-compare-remove:hover {
+  background: var(--copper);
+  color: #242328;
+}
+dialog.map-compare .map-compare-scroll {
+  min-height: 0;
+  overscroll-behavior: contain;
+  border-radius: 12px;
+}
+dialog.map-compare .map-compare-table :is(th, td) {
+  color: var(--paper);
+  border-color: var(--rule);
+  line-height: 1.5;
+}
+dialog.map-compare .map-compare-table th { font-size: 14px; font-weight: 680; }
+dialog.map-compare .map-compare-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #515058;
+  border-bottom: 2px solid var(--copper);
+}
+dialog.map-compare .map-compare-title > i {
+  background: var(--copper);
+  color: #242328;
+  font-weight: 900;
+}
+dialog.map-compare .map-compare-name,
+dialog.map-compare .map-compare-table td.best {
+  font-weight: 900;
+  letter-spacing: -.035em;
+}
+dialog.map-compare .map-compare-table :is(small, .muted, .map-compare-travel) {
+  color: var(--paper);
+  font-weight: 380;
+  opacity: .88;
+}
+dialog.map-compare .map-compare-table tr.emphasis > * { background: #c99a801c; }
+dialog.map-compare .map-compare-table tr.emphasis th { box-shadow: inset 3px 0 var(--copper); }
+dialog.map-compare .map-compare-table tr.map-compare-group th {
+  background: #515058;
+  font-weight: 900;
+  font-size: 16px;
+  padding-block: 14px;
+  border-bottom: 1px solid var(--slate);
+}
+dialog.map-compare .map-compare-table td em {
+  display: inline-block;
+  white-space: nowrap;
+  background: var(--slate);
+  color: var(--paper);
+  font-size: 11px;
+  font-weight: 720;
+  border-radius: 6px;
+}
+dialog.map-compare td.best em:is([data-award="최고"], [data-award="최대"]) { background: #BE2341; }
+dialog.map-compare td.best em:is([data-award="최저"], [data-award="최단"]) { background: #475EC8; }
+dialog.map-compare td.best em[data-award="최신"] { background: #FFE464; color: var(--graphite); }
+dialog.map-compare .map-compare-facility .map-compare-travel { opacity: 1; }
+dialog.map-compare .map-compare-travel svg { color: var(--paper); }
+dialog.map-compare .map-compare-travel svg[aria-label="차량"] {
+  color: #475EC8;
+  background: var(--paper);
+  padding: 1px;
+  border-radius: 4px;
+  font-size: 17px;
+}
+@media (max-width: 760px) {
+  dialog.map-compare { padding: 14px; }
+  dialog.map-compare .map-compare-table { min-width: 660px; }
+  dialog.map-compare .map-compare-table :is(th, td) { padding: 10px; }
+  dialog.map-compare .map-compare-table tr:not(.map-compare-group) > th:first-child {
+    position: sticky;
+    left: 0;
+    width: 92px;
+    background: #49484f;
+    z-index: 1;
+  }
+  dialog.map-compare .map-compare-table thead tr > th:first-child { z-index: 2; }
+}

@@ -149,7 +149,6 @@ export function ListingComparisonTable({ selected, facilitiesById, showListing, 
                 </div>
               </th>
             ))}
-            {!journey && selected.length < MAX_COMPARE && <th scope="col" className="map-compare-slot"><span>+ 지도에서 핀을 더 선택해 보세요</span></th>}
           </tr>
         </thead>
         <tbody>
@@ -164,16 +163,15 @@ export function ListingComparisonTable({ selected, facilitiesById, showListing, 
                   return (
                     <td key={item.id} className={isBest ? "best" : ""}>
                       {value == null ? "미확인" : row.format ? row.format(value) : value}
-                      {isBest && <em>{row.bestLabel}</em>}
+                      {isBest && <em data-award={row.bestLabel}>{row.bestLabel}</em>}
                     </td>
                   );
                 })}
-                {!journey && selected.length < MAX_COMPARE && <td className="map-compare-slot" />}
               </tr>
             );
           })}
           <tr className="map-compare-group">
-            <th scope="rowgroup" colSpan={1 + selected.length + (!journey && selected.length < MAX_COMPARE ? 1 : 0)}>
+            <th scope="rowgroup" colSpan={1 + selected.length}>
               주요시설까지 거리 <small>직선거리 기준 · 도보/차량 시간은 추정치</small>
             </th>
           </tr>
@@ -198,14 +196,13 @@ export function ListingComparisonTable({ selected, facilitiesById, showListing, 
                         : (
                           <>
                             <small>{place.name}</small>
-                            <span>{formatDistance(place.distance)}{isBest && <em>최단</em>}</span>
+                            <span>{formatDistance(place.distance)}{isBest && <em data-award="최단">최단</em>}</span>
                             <span className="map-compare-travel"><MdDirectionsWalk aria-label="도보" />{place.walk}분 <MdDirectionsCar aria-label="차량" />{place.drive}분</span>
                           </>
                         )}
                     </td>
                   );
                 })}
-                {!journey && selected.length < MAX_COMPARE && <td className="map-compare-slot" />}
               </tr>
             );
           })}
@@ -260,6 +257,57 @@ function getMaruLocation(query, search) {
 function listingPriceText(item) {
   return item.lease === "전세" ? "전세 " + formatManwon(item.deposit)
     : "보증금 " + formatManwon(item.deposit) + " / 월세 " + item.rent + "만";
+}
+
+// Keep departing cards in their old slots until their exit animation ends.
+function MapComparisonCards({ selected, showListing, toggleListing, openCompare }) {
+  const anchor = useRef(null);
+  const previousCount = useRef(0);
+  useEffect(() => {
+    if (selected.length > previousCount.current) {
+      const map = anchor.current?.parentElement;
+      if (map && map.getBoundingClientRect().bottom > window.innerHeight) {
+        map.scrollIntoView({ block: "end", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+      }
+    }
+    previousCount.current = selected.length;
+  }, [selected.length]);
+
+  const [layout, setLayout] = useState({ items: [], cards: [] });
+  if (layout.items !== selected) {
+    const remaining = layout.cards.filter(card => !selected.some(item => item.id === card.item.id));
+    const cards = selected.map((item, index) => ({ item, index, count: selected.length }));
+    setLayout({ items: selected, cards: [...cards, ...remaining.map(card => ({ ...card, leaving: true }))] });
+  }
+
+  const finishExit = id => setLayout(current => ({
+    ...current,
+    cards: current.cards.filter(card => card.item.id !== id || !card.leaving),
+  }));
+
+  if (!layout.cards.length) return null;
+  return (
+    <div ref={anchor} className="map-picks" role="group" aria-label="매물 비교" aria-live="polite">
+      {layout.cards.map(({ item, index, count, leaving }) => (
+        <div key={item.id} className="map-pick" inert={!!leaving}
+          style={{ "--offset": index - (count - 1) / 2, "--count": count }}
+          onAnimationEnd={event => {
+            if (event.animationName === "map-pick-drop") finishExit(item.id);
+          }}>
+          <button type="button" className="map-pick-info" onClick={() => showListing(item)} title={item.title}>
+            <span>매물 {index + 1}</span>
+            <b>{item.title}</b>
+            <small title={listingPriceText(item)}>{item.lease === "전세" ? listingPriceText(item) : ("월세 " + item.rent + "만 · 보증금 " + formatManwon(item.deposit))}</small>
+          </button>
+          <button type="button" className="map-pick-remove" onClick={() => toggleListing(item)}
+            aria-label={item.title + " 선택 해제"}><FiX aria-hidden="true" /></button>
+        </div>
+      ))}
+      {selected.length >= 2 && <button type="button" className="map-pick-compare" onClick={openCompare}>
+        {selected.length}개 매물 비교하기
+      </button>}
+    </div>
+  );
 }
 
 function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions = [], initialListingSearch, journeyImport = null, onImportToJourney, onCancelJourneyImport, journeyRanked = false, initialChosenIds = [] }) {
@@ -442,7 +490,7 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
   useEffect(() => {
     if (!autoComparePending || selected.length < 2) return;
     const timer = window.setTimeout(() => {
-      compareRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      compareRef.current?.showModal();
       setAutoComparePending(false);
     }, 150);
     return () => window.clearTimeout(timer);
@@ -483,7 +531,7 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
   const maruSearch = location?.maruSearch;
   const hasJeonse = listings.some(item => item.lease === "전세" || item.rent === 0);
   const selectedIds = useMemo(() => selected.map((item) => item.id), [selected]);
-  const matchesFilters = (item, appliedFilters, location) => {
+  const matchesFilters = useCallback((item, appliedFilters, location) => {
     const lease = item.lease ?? (item.rent === 0 ? "전세" : "월세");
     const roomType = item.roomType ?? item.estimatedRoomType;
     const matchesOfficetel = appliedFilters.roomType === "오피스텔" && item.buildingType === "오피스텔";
@@ -494,8 +542,13 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
       && (appliedFilters.maxDeposit >= MAX_DEPOSIT_FILTER || item.deposit <= appliedFilters.maxDeposit)
       && (appliedFilters.maxRent >= MAX_RENT_FILTER || item.rent <= appliedFilters.maxRent)
       && (!location || appliedFilters.radius == null || (hasCoordinates(item) && distanceMeters(location, item) <= appliedFilters.radius));
-  };
-  const visibleListings = journeyRanked ? listings : listings.filter(item => matchesFilters(item, appliedFilters, location));
+  }, []);
+  // 카드 선택과 시설 로딩으로 지도의 검색 범위가 초기화되지 않도록 유지한다.
+  const visibleListings = useMemo(
+    () => journeyRanked ? listings : listings.filter(item => matchesFilters(item, appliedFilters, location)),
+    [journeyRanked, listings, appliedFilters, location, matchesFilters],
+  );
+  const boundsListings = useMemo(() => visibleListings.filter(hasCoordinates), [visibleListings]);
   const pins = useMemo(() => [...visibleListings, ...selected.filter((item) => !visibleListings.some((listing) => listing.id === item.id))].filter(hasCoordinates), [visibleListings, selected]);
   const activeAdded = activeListing != null && selectedIds.includes(activeListing.id);
   const selectedAreas = selected.map(item => listingRegion(item.buildingAddress || item.location));
@@ -613,7 +666,7 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
     changePanelView("results");
   };
 
-  const toggleListing = (listing, { focus = false } = {}) => {
+  const toggleListing = (listing) => {
     if (selectedIds.includes(listing.id)) {
       const rest = selected.filter((item) => item.id !== listing.id);
       setSelected(rest);
@@ -633,13 +686,13 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
     setSelected([...selected, listing]);
     setActiveId(listing.id);
     changePanelView("selected");
-    if (focus && hasCoordinates(listing)) setFocusRequest({ listing, requestedAt: Date.now() });
+    if (hasCoordinates(listing)) setFocusRequest({ listing, gentle: true });
   };
 
   const showListing = (listing) => {
     setActiveId(listing.id);
     if (!journeyRanked) changePanelView("selected");
-    if (hasCoordinates(listing)) setFocusRequest({ listing, requestedAt: Date.now() });
+    if (hasCoordinates(listing)) setFocusRequest({ listing });
   };
 
   const toggleJourneySelection = () => {
@@ -675,11 +728,15 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
       : [...current, key]);
   };
 
-  const scrollToCompare = () => {
+  useEffect(() => {
+    if (selected.length < 2) compareRef.current?.close();
+  }, [selected.length]);
+
+  const openCompare = () => {
     if (selected.length >= 2) {
       recordRegionComparison(selected.map(({ title, location, rent, maintenance, area, score }) => ({ title, location, rent, maintenance, area, score })));
     }
-    compareRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    compareRef.current?.showModal();
   };
 
   const changePanelView = (view) => {
@@ -863,7 +920,7 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
               <li key={item.id} className={journeyRanked ? "selected-facility-head" : undefined}>
                 <button type="button" className="selected-facility-toggle"
                   aria-pressed={journeyRanked ? activeId === item.id : selectedIds.includes(item.id)}
-                  onClick={() => journeyRanked ? showListing(item) : toggleListing(item, { focus: true })}>
+                  onClick={() => journeyRanked ? showListing(item) : toggleListing(item)}>
                   <span>
                     <b>{item.maruRank != null && <i className="maru-listing-rank">{item.maruRank}위</i>}{item.title}
                       {journeyRanked && selectedIds.includes(item.id) && <small className="journey-ranked-added">비교에 담김</small>}</b>
@@ -945,7 +1002,7 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
               {firstArea.city} {firstArea.name} 이사계획에 {selected.length}곳 담기
             </button>
             : <p className="facility-note">이사계획에는 표시된 지역이 같은 매물끼리 담을 수 있어요. 주소와 선택 목록을 확인해 주세요.</p>)}
-          {selected.length >= 2 && <button type="button" className="map-search-compare-link" onClick={scrollToCompare}>{selected.length}개 매물 비교표 보기</button>}
+          {selected.length >= 2 && <button type="button" className="map-search-compare-link" onClick={openCompare}>{selected.length}개 매물 비교표 보기</button>}
           </div>}
         </aside>
 
@@ -955,7 +1012,7 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
             facilityOrigin={hasCoordinates(activeListing) ? activeListing : null}
             searchQuery={mapError ? "" : mapQuery}
             pins={pins}
-            boundsListings={visibleListings.filter(hasCoordinates)}
+            boundsListings={boundsListings}
             selectedIds={selectedIds}
             activeId={activeId}
             focusRequest={focusRequest}
@@ -977,7 +1034,9 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
             {myLocation.status === "done" && <><small>현재 내 주변</small>{myLocation.label ?? "알 수 없음"}</>}
             {myLocation.status === "error" && <>현재 내 주변 <small>· {myLocation.message}</small></>}
           </button>}
-          {!journeyRanked && <div className="map-search-map-actions">
+          {!journeyRanked && <MapComparisonCards selected={selected} showListing={showListing}
+            toggleListing={toggleListing} openCompare={openCompare} />}
+          {!journeyRanked && selected.length > 0 && <div className="map-search-map-actions">
             <span>선택 {selected.length}/{MAX_COMPARE}</span>
             <button type="button" onClick={clearSelection} disabled={!selected.length}>모두 선택 해제</button>
           </div>}
@@ -1000,15 +1059,6 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
         </button>
       </div>}
       {!journeyRanked && <>
-      <div className="map-selection-bar" aria-label="선택한 매물 비교">
-        <div><h2>선택한 매물 비교 <small>{selected.length} / {MAX_COMPARE}</small></h2><p>{selected.length === 1 ? "매물을 하나 더 선택하면 비교할 수 있어요." : selected.length >= 2 ? "비교하기를 누르면 항목별 차이를 볼 수 있어요." : "목록이나 지도에서 매물을 2개 이상 선택해 주세요."}</p></div>
-        <div className="map-selection-slots">{Array.from({ length: MAX_COMPARE }, (_, index) => {
-          const item = selected[index];
-          return <div className="map-selection-slot" key={index}>{item ? <><button type="button" onClick={() => showListing(item)} title={item.title}><b>{item.title}</b><small>{listingPriceText(item)}</small></button><button type="button" className="remove" onClick={() => toggleListing(item)} aria-label={`${item.title} 선택 해제`}><FiX /></button></> : <span><b>＋</b>매물 {index + 1}</span>}</div>;
-        })}</div>
-        <button type="button" className="map-selection-compare" disabled={selected.length < 2} onClick={scrollToCompare}>비교하기</button>
-      </div>
-
       <dialog
         ref={permissionDialogRef}
         className="location-permission-dialog"
@@ -1040,24 +1090,17 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
         )}
       </dialog>
 
-      <section className="map-compare" ref={compareRef} aria-labelledby="map-compare-title">
+      <dialog className="map-compare" ref={compareRef} aria-labelledby="map-compare-title">
         <div className="map-compare-head">
           <div>
-            <h2 id="map-compare-title">선택한 매물 비교</h2>
-            <p>{cheapest ? <>월 고정비가 가장 낮은 매물은 <b>{cheapest.title}</b>이에요.</> : selected.length >= 2 ? "관리비 등 확인되지 않은 항목은 미확인으로 표시해요." : "매물을 2개 이상 선택하면 항목별로 비교해 드려요."}</p>
+            <h2 id="map-compare-title">매물 비교</h2>
+            <p>{cheapest ? <>월 고정비가 가장 낮은 매물은 <b>{cheapest.title}</b>이에요.</> : "관리비 등 확인되지 않은 항목은 미확인으로 표시해요."}</p>
           </div>
-          {selected.length > 0 && <button type="button" onClick={clearSelection}>모두 선택 해제</button>}
+          <button type="button" aria-label="비교표 닫기" onClick={() => compareRef.current.close()}><FiX /></button>
         </div>
-
-        {selected.length === 0 ? (
-          <div className="map-compare-empty">
-            <FiMapPin aria-hidden="true" />
-            <p>아직 선택한 매물이 없어요.<br />지도에서 가격이 적힌 핀을 눌러 매물을 선택해 보세요.</p>
-          </div>
-        ) : (
-          <ListingComparisonTable selected={selected} facilitiesById={facilitiesById} showListing={showListing} toggleListing={toggleListing} />
-        )}
-      </section>
+        {selected.length >= 2 && <ListingComparisonTable selected={selected} facilitiesById={facilitiesById}
+          showListing={item => { compareRef.current.close(); showListing(item); }} toggleListing={toggleListing} />}
+      </dialog>
       </>}
     </section>
   );

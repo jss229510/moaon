@@ -180,7 +180,32 @@ function PropertyPinMap({ searchQuery, pins, boundsListings, selectedIds, active
   useEffect(() => {
     if (!isReady || !focusRequest) return;
     const { kakao } = window;
-    mapRef.current.panTo(new kakao.maps.LatLng(focusRequest.listing.lat, focusRequest.listing.lng));
+    const map = mapRef.current;
+    const { listing, gentle } = focusRequest;
+    const target = new kakao.maps.LatLng(listing.lat, listing.lng);
+    if (!gentle) {
+      map.panTo(target);
+      return;
+    }
+
+    // 핀이 중앙 근처에 있으면 그대로 두고, 가장자리에서는 카드 위 여백까지 부드럽게 이동한다.
+    const { clientWidth: width, clientHeight: height } = mapElementRef.current;
+    const projection = map.getProjection();
+    const point = projection.containerPointFromCoords(target);
+    const dx = point.x - width / 2;
+    const dy = point.y - (height - 110) / 2;
+    const shift = (delta, limit) => {
+      if (Math.abs(delta) < 24) return 0;
+      return delta - Math.sign(delta) * Math.min(Math.abs(delta) * 0.55, limit);
+    };
+    const x = shift(dx, width * 0.23);
+    const y = shift(dy, Math.max(30, (height - 340) / 2));
+    if (!x && !y) return;
+    const destination = projection.coordsFromContainerPoint(
+      new kakao.maps.Point(width / 2 + x, height / 2 + y),
+    );
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) map.setCenter(destination);
+    else map.panTo(destination, { duration: 420, timingFunc: "easeOut" });
   }, [isReady, focusRequest]);
 
   if (error) return <div className="kakao-map-error">{error}</div>;

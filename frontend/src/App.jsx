@@ -117,7 +117,15 @@ function App() {
   const saveQueue = useRef(Promise.resolve());
   const [demoPlan, setDemoPlan] = useState(getStoredDemoPlan);
   const [authUser, setAuthUser] = useState(getCurrentUser);
-  const [toast, setToast] = useState("");
+  const [toast, setToast] = useState(null);
+  const toastSequence = useRef(0);
+  const notify = (message) => setToast({ id: ++toastSequence.current, message });
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 2400);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
   const [recommendingRegion, setRecommendingRegion] = useState(null);
 
   useEffect(() => {
@@ -150,8 +158,7 @@ function App() {
     const expireSession = () => {
       setAuthUser(null);
       navigate("login", {}, true);
-      setToast("로그인이 만료되었습니다. 다시 로그인해 주세요.");
-      window.setTimeout(() => setToast(""), 2400);
+      notify("로그인이 만료되었습니다. 다시 로그인해 주세요.");
     };
     window.addEventListener("housing:session-expired", expireSession);
     return () => window.removeEventListener("housing:session-expired", expireSession);
@@ -479,11 +486,6 @@ function App() {
     }
   }, [isJourneyStateHydrated, journeyPlan]);
 
-  const notify = (message) => {
-    setToast(message);
-    window.setTimeout(() => setToast(""), 2400);
-  };
-
   const openPropertyDetail = (property) => {
     navigate("property-detail", { propertyId: property.id, section: null });
   };
@@ -653,7 +655,7 @@ function App() {
         <button type="button" onClick={() => journeyError === "load" ? setLoadAttempt(n => n + 1) : setJourneyPlan(plan => ({ ...plan }))}>
           {journeyError === "load" ? "다시 불러오기" : "다시 저장"}
         </button>
-      </div> : toast && <div className="toast" role="status">{toast}</div>}
+      </div> : toast && <div key={toast.id} className="toast" role="status">{toast.message}</div>}
     </div>
   );
 }

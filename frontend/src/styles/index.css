@@ -94,3 +94,19 @@ html { scrollbar-gutter: stable; }
 @media (max-width: 400px) {
   .housing-app > .header .header-session-label { display: none; }
 }
+
+/* 지도 오버레이보다 앞에 표시하고, 일시적인 안내만 마지막 0.5초 동안 지운다. */
+.housing-app > .toast {
+  z-index: 10000;
+  max-width: calc(100vw - 44px);
+  word-break: keep-all;
+  box-shadow: 0 6px 18px #23222026;
+}
+.housing-app > .toast[role="status"] {
+  pointer-events: none;
+  animation: housing-toast-fade 500ms ease-out 1900ms forwards;
+}
+@keyframes housing-toast-fade { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .housing-app > .toast[role="status"] { animation: none; }
+}
