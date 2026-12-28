@@ -1,5 +1,47 @@
 # 마루 총괄 AI
 
+## 2단계: 정책 후보 선택 후 LH 공고 질문
+
+기존 이사 여정의 지역별 정책 후보 목록을 유지한다. LH 후보를 `검토에 포함`하면 공고 질문
+입력창이 열린다. 이 목록은 개인별 수급 자격 판정 결과가 아니며, RAG 답변으로 지원액이나
+중복 수급을 확정하지 않는다. 온통청년 후보와 가상 조합 예시에는 LH 문서 질문을 연결하지 않는다.
+
+호출 경로:
+
+`JourneyPolicyAnalysis` → `POST /api/my/maru/policies/questions` (Spring 사용자 JWT)
+→ `POST /internal/ai/v1/policies/questions` (서비스 토큰과 Spring 사용자 재검증)
+→ `answer_policy_question` (동일 FastAPI 프로세스의 제한된 작업 스레드).
+
+FastAPI를 시작하는 프로세스에는 기존 `MARU_SERVICE_TOKEN`, `MARU_SPRING_ORIGIN` 외에
+`MARU_ELASTIC_PASSWORD`가 필요하다. 비밀번호는 서버 환경변수에만 두며 요청 JSON이나
+프론트 `VITE_` 변수에 넣지 않는다. Spring과 Python은 코드 변경 후 재시작해야 한다.
+
+Spring 요청 예시: `{"panId":"2015122300021142","question":"대학생 제출 서류는 무엇인가요?"}`.
+Swagger의 Python 경로에서는 `panId` 대신 `pan_id`를 사용하며 기존 내부 인증 헤더가 필요하다.
+요청에는 공고 번호와 질문만 허용하고 저장된 검색 계획, 파일 경로, 비밀번호를 받지 않는다.
+
+현재 RAG 모듈의 실제 실행 조건:
+
+- Ollama `http://127.0.0.1:11434`: 질문/답변 모델 `qwen3.5:9b`, 임베딩 `bge-m3:latest`.
+- Elasticsearch `https://localhost:9200`, 사용자 `elastic`, `policy_agent/elastic_client.py`의
+  `~/elasticsearch-9.6.0/config/certs/http_ca.crt`와 일치하는 서버 인증서.
+- 해당 공고의 기존 검색 인덱스와 `ai_policy/data/lh_batch`, `ai_policy/data/processed/lh`의
+  단일 PDF 추출 자료. API는 자료를 새로 수집하거나 재색인하지 않는다.
+
+응답의 `status`는 `ok`/`empty`/`needs_input`, `claims[].source_id`는 `sources[].id`를 참조한다.
+인증 실패 401, 입력 오류 422, 미설정/자료 미준비 503, 잘못된 모델 출력 502,
+직접 감지한 타임아웃 504로 구분한다. 기존 질문 분석 모듈에서 `RuntimeError`로 변환된 오류는
+502 `AGENT_FAILED`가 될 수 있다. 원문 예외와 비밀값은 HTTP 응답에 포함하지 않는다.
+
+동시 RAG 작업은 프로세스당 2개, 사용자당 1개이며 자동 재시도하지 않는다. 전체 대기는 300초,
+Spring 전달은 310초다. 사용자가 대기를 중단해도 이미 시작한 모델 추론이 즉시 종료되지는 않으며,
+실제 스레드 작업이 끝날 때까지 해당 처리 슬롯을 유지한다.
+
+가상 검증: `python -m pytest -q tests/test_policy_rag_api.py` 및 frontend에서
+`node --test src/features/journey/policyRagClient.test.js`. 실제 모델/검색 결과의 품질 검증과는 구분한다.
+기존 정책 목록 `/api/housing-policies/library` 조회는 Spring 동기화를 유발할 수 있으므로,
+기존 데이터를 유지하는 테스트에서는 가상 API 또는 별도의 테스트 DB를 사용한다.
+
 ## 범위와 현재 연결 상태
 
 총괄 계층은 의도·조건·사용자 대기·라우팅·응답 검증·실행 상태를 담당한다.

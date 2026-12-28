@@ -1,5 +1,23 @@
 /* 역할: 이사여정 정책 분석 결과, 정책 선택, 지원 조합과 비용 비교를 표시합니다. */
 .jpa { max-width: 1560px; margin: 0 auto; font-size: 15px; }
+/* Selected LH notice questions reuse the existing theme. */
+.jpa-rag { min-width: 0; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--color-border); }
+.jpa-rag h4 { margin: 0 0 8px; font-size: 16px; }
+.jpa-rag > p { font-size: 13px; color: var(--color-text-secondary); }
+.jpa-rag form { display: grid; gap: 8px; margin-top: 16px; }
+.jpa-rag label { font-size: 13px; font-weight: 600; }
+.jpa-rag textarea { box-sizing: border-box; width: 100%; min-width: 0; padding: 12px; resize: vertical; font: inherit; font-size: 14px; line-height: 1.7; color: var(--color-text); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 6px; }
+.jpa-rag textarea:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
+.jpa-rag-actions { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 10px; }
+.jpa-rag-actions > span { margin-right: auto; font-size: 12px; color: var(--color-text-muted); }
+.jpa-rag-actions button { min-height: 44px; padding: 10px 14px; border: 1px solid var(--color-border); border-radius: 6px; }
+.jpa-rag-actions button[type="submit"] { color: var(--color-cta-text); background: var(--color-cta-background); }
+.jpa-rag [role="alert"] { padding: 12px; border-left: 3px solid var(--color-accent-ink); background: var(--color-accent-soft); }
+.jpa-rag-answer { margin-top: 16px; overflow-wrap: anywhere; }
+.jpa-rag-answer ul { margin: 12px 0 0; padding-left: 20px; }
+.jpa-rag-answer li + li { margin-top: 16px; }
+.jpa-rag-answer summary { padding: 10px 0; font-size: 13px; cursor: pointer; }
+.jpa-rag-answer blockquote { margin: 8px 0; padding: 12px; background: var(--color-surface-soft); border-left: 2px solid var(--color-border); font-size: 13px; white-space: pre-wrap; }
 /* 정책 분석 소개 */
 .jpa-intro { display: flex; justify-content: space-between; align-items: center; gap: 24px; margin-bottom: 24px; }
 .jpa-eyebrow { display: block; color: #77736c; font-size: 12px; margin-bottom: 8px; }

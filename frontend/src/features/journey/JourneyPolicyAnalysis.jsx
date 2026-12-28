@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { filterPolicies, safeExternalUrl } from "../../data/policyLibraryUtils";
+import { askPolicyQuestion, policyNoticeId, policyRagErrorMessage } from "./policyRagClient.js";
 import "./JourneyPolicyAnalysis.css";
 
 // Isolated interaction examples, never interpreted as retrieved or eligible policies.
@@ -10,6 +11,67 @@ const examples = [
   { id: "preview-check", title: "보증료 지원 정책 D", category: "보증료 지원", benefit: "지원액 확인 필요", status: "추가 확인", eligibility: "보증 가입 여부와 납부한 보증료를 확인해야 합니다.", evidence: "부족한 정보와 추가로 확인할 증빙이 이곳에 표시됩니다." },
 ];
 const money = value => typeof value === "number" && Number.isFinite(value) && value >= 0 ? `${value.toLocaleString("ko-KR")}만 원` : "확인 필요";
+
+function PolicyQuestionPanel({ policy }) {
+  const questionId = useId();
+  const pending = useRef(null);
+  const [question, setQuestion] = useState("");
+  const [answer, setAnswer] = useState({ loading: false, result: null, error: "" });
+
+  useEffect(() => () => {
+    pending.current?.abort();
+    pending.current = null;
+  }, []);
+
+  async function submit(event) {
+    event.preventDefault();
+    if (pending.current || !question.trim()) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    const timeout = setTimeout(() => controller.abort(), 320000);
+    setAnswer({ loading: true, result: null, error: "" });
+    try {
+      const result = await askPolicyQuestion({ policyId: policy.id, question, signal: controller.signal });
+      if (pending.current === controller) setAnswer({ loading: false, result, error: "" });
+    } catch (error) {
+      if (pending.current === controller) {
+        setAnswer({ loading: false, result: null, error: policyRagErrorMessage(error) });
+      }
+    } finally {
+      clearTimeout(timeout);
+      if (pending.current === controller) pending.current = null;
+    }
+  }
+
+  const result = answer.result;
+  const refs = new Map(result?.sources.map(source => [source.id, source]) ?? []);
+  return <section className="jpa-rag" aria-label={`${policy.title} 공고 질문`}>
+    <h4>이 공고에 질문하기</h4>
+    <p>공고 문서의 지원 조건과 제출 서류를 찾아 설명해요. 개인의 지원 자격을 확정하는 답변은 아니에요.</p>
+    <form onSubmit={submit} aria-busy={answer.loading}>
+      <label htmlFor={questionId}>궁금한 내용</label>
+      <textarea id={questionId} value={question} maxLength={500} required rows={3}
+        disabled={answer.loading} placeholder="예: 대학생이 제출할 서류는 무엇인가요?"
+        onChange={event => setQuestion(event.target.value)} />
+      <div className="jpa-rag-actions"><span>{question.length}/500</span>
+        {answer.loading && <button type="button" onClick={() => pending.current?.abort()}>대기 중단</button>}
+        <button type="submit" disabled={answer.loading || !question.trim()}>{answer.loading ? "공고를 확인하는 중…" : "공고에 질문하기"}</button>
+      </div>
+    </form>
+    {answer.loading && <p role="status">문서를 검색하고 답변을 준비하고 있어요. 질문을 다시 전송하지 않아도 됩니다.</p>}
+    {answer.error && <p role="alert">{answer.error}</p>}
+    {result && <div className="jpa-rag-answer" role="status">
+      <p>{result.message}</p>
+      {result.status === "needs_input" && <p>신청 계층을 포함해 질문을 다시 입력해 주세요.</p>}
+      {result.claims.length > 0 && <ul>{result.claims.map((claim, index) => {
+        const source = refs.get(claim.source_id);
+        return <li key={`${claim.source_id}-${index}`}><p>{claim.sentence}</p>
+          <details><summary>{source.page}쪽 근거 확인</summary><blockquote>{source.quote}</blockquote></details>
+        </li>;
+      })}</ul>}
+    </div>}
+  </section>;
+}
 
 export default function JourneyPolicyAnalysis({ home, area, conditions, onChooseHome, onConditions }) {
   const [preview, setPreview] = useState(false);
@@ -92,6 +154,9 @@ export default function JourneyPolicyAnalysis({ home, area, conditions, onChoose
             <div className="jpa-policy-title"><h3>{item.title}</h3><strong>{item.benefit || "지원 내용 확인 필요"}</strong></div>
             <p>{preview ? item.eligibility : "지역 기준으로 불러온 후보 자료입니다. 선택한 매물과 사용자에 대한 지원 자격은 아직 판정되지 않았습니다."}</p>
             <div className="jpa-policy-actions"><details><summary>조건과 판단 근거</summary><dl>{[["지원 대상", item.eligibility], ["지원 내용", item.benefit], ["함께 받을 수 있는지", preview ? item.evidence : "중복 수급 판정 결과 없음"], ["신청 기간", item.period], ["필요 서류", item.documents]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || (preview ? "가상 시나리오" : "공고 확인 필요")}</dd></div>)}</dl>{url && <a href={url} target="_blank" rel="noopener noreferrer">공식 공고 원문 보기</a>}</details><label className="jpa-policy-choice" data-selected={chosen.includes(item.id)} data-disabled={preview && needsCheck}><input type="checkbox" aria-label={`${item.title} ${preview ? "조합 선택" : "검토 선택"}`} checked={chosen.includes(item.id)} disabled={preview && needsCheck} onChange={() => toggle(item)} /><span>{preview && needsCheck ? "정보 확인 필요" : chosen.includes(item.id) ? "선택됨" : preview ? "조합에 포함" : "검토에 포함"}</span></label></div>
+            {!preview && chosen.includes(item.id) && (policyNoticeId(item.id)
+              ? <PolicyQuestionPanel key={`${home?.id}:${item.id}`} policy={item} />
+              : <p className="jpa-footnote">현재 문서 질문은 LH 공고를 지원해요. 이 정책의 상세 조건은 공식 원문에서 확인해 주세요.</p>)}
           </article>;
         })}
         <p className="jpa-footnote">{preview ? "예시의 ‘조합 가능’은 가정된 상태입니다. 실제 결과에는 공고 기준일·근거·중복 수급 조건이 필요합니다." : "지원 대상·금액·신청 기간은 공식 공고를 기준으로 확인하며, 자격과 중복 수급 여부가 확인된 지원만 비용에 반영합니다."}</p>

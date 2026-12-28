@@ -183,6 +183,23 @@ public class MaruChatController {
         return forwardCoordinator("/internal/ai/v1/journey/ranking", body, authorization, principal, true);
     }
 
+    @PostMapping(path = "/api/my/maru/policies/questions", consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<byte[]> askPolicyQuestion(@Valid @RequestBody PolicyQuestionRequest request,
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization, Principal principal) {
+        try {
+            byte[] body = FACTS_READER.writeValueAsBytes(Map.of(
+                    "pan_id", request.panId(), "question", request.question()));
+            return forwardCoordinator("/internal/ai/v1/policies/questions", body, authorization, principal, true);
+        } catch (JacksonException failure) {
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY).build();
+        }
+    }
+
+    public record PolicyQuestionRequest(
+            @NotBlank @Pattern(regexp = "[0-9]{1,40}") String panId,
+            @NotBlank @Size(max = 500) String question) {}
+
     @PostMapping(path = "/api/my/maru/ranking/{runId}/answer", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<byte[]> answerMaruRanking(@PathVariable UUID runId, @RequestBody byte[] body,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization, Principal principal) {
@@ -216,7 +233,8 @@ public class MaruChatController {
                 return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).build();
             }
             HttpRequest.Builder forwarded = HttpRequest.newBuilder(destination)
-                    .timeout(Duration.ofSeconds(specialistRanking ? 105 : 30))
+                    .timeout(Duration.ofSeconds(path.equals("/internal/ai/v1/policies/questions")
+                            ? 310 : specialistRanking ? 105 : 30))
                     .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + coordinatorToken)
                     .header("X-Authenticated-User", principal.getName())

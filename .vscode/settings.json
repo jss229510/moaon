@@ -2,5 +2,6 @@
   "java.compile.nullAnalysis.mode": "automatic",
   "java.import.gradle.java.home": "C:/Program Files/Java/jdk-17",
   "java.configuration.updateBuildConfiguration": "interactive",
-  "python.terminal.useEnvFile": true
+  "python.terminal.useEnvFile": true,
+  "python-envs.defaultEnvManager": "ms-python.python:system"
 }

@@ -1,12 +1,18 @@
 # FastAPI 진입점이다. 인증과 요청 제한을 적용한 뒤 총괄 서비스로 연결한다.
 import hmac
+import asyncio
 import os
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import asynccontextmanager
+from typing import Annotated, Literal
 from uuid import UUID
 
+import httpx
 from fastapi import Depends, FastAPI, Header, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError, model_validator
 
 from app.orchestration.property_integration import PropertyRegistry, property_registry
 from journey_agent.preference_routes import create_preference_router
@@ -24,6 +30,51 @@ from app.graph.workflow import graph
 from app.schemas.contracts import RunRequest, RunResponse
 
 
+class PolicyRagRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    pan_id: Annotated[str, StringConstraints(strict=True, pattern=r"^[0-9]{1,40}$")]
+    question: Annotated[str, StringConstraints(strict=True, strip_whitespace=True, min_length=1, max_length=500)]
+
+
+class PolicyRagSource(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: Annotated[int, Field(strict=True, ge=1)]
+    type: Literal["eligibility", "documents"]
+    page: Annotated[int, Field(strict=True, ge=1)]
+    quote: Annotated[str, StringConstraints(min_length=1, max_length=20000)]
+    table: bool = Field(strict=True)
+
+
+class PolicyRagClaim(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    source_id: Annotated[int, Field(strict=True, ge=1)]
+    sentence: Annotated[str, StringConstraints(min_length=1, max_length=5000)]
+
+
+class PolicyRagResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    status: Literal["ok", "empty", "needs_input"]
+    pan_id: str
+    file_name: str | None
+    intent: Literal["eligibility", "documents", "both"]
+    preview: Literal[False]
+    sources: list[PolicyRagSource] = Field(max_length=32)
+    claims: list[PolicyRagClaim] = Field(max_length=32)
+    missing_fields: list[Literal["applicant_group"]] = Field(max_length=1)
+    message: Annotated[str, StringConstraints(max_length=2000)]
+
+    @model_validator(mode="after")
+    def grounded_claims(self):
+        ids = [source.id for source in self.sources]
+        if len(ids) != len(set(ids)) or any(claim.source_id not in ids for claim in self.claims):
+            raise ValueError("Invalid evidence references")
+        if (self.status == "ok") != bool(self.claims):
+            raise ValueError("Answer status does not match claims")
+        if (self.status == "needs_input") != bool(self.missing_fields):
+            raise ValueError("Missing input status mismatch")
+        return self
+
+
 def is_sqlite_locked(error: sqlite3.OperationalError) -> bool:
     code = getattr(error, "sqlite_errorcode", None)
     # 확장 오류 코드에서도 기본 오류 코드를 확인해 잠금만 구분한다.
@@ -32,7 +83,17 @@ def is_sqlite_locked(error: sqlite3.OperationalError) -> bool:
 
 def create_app(orchestrator=None, *, service_token=None, testing=False, property_agents=None):
     # 테스트에서 전달한 총괄 객체와 운영 환경의 설정을 구분한다.
-    application = FastAPI(title="MOAON Maru Coordinator", version="1.0.0")
+    rag_workers = ThreadPoolExecutor(max_workers=2, thread_name_prefix="policy-rag")
+    rag_owners = set()
+
+    @asynccontextmanager
+    async def lifespan(application):
+        try:
+            yield
+        finally:
+            rag_workers.shutdown(wait=False, cancel_futures=True)
+
+    application = FastAPI(title="MOAON Maru Coordinator", version="1.0.0", lifespan=lifespan)
     token = service_token if service_token is not None else os.environ.get("MARU_SERVICE_TOKEN", "")
     # 테스트 에이전트가 운영 앱에 주입되지 않도록 앱 생성 단계에서 차단한다.
     if orchestrator is not None and orchestrator.agents.testing and not testing:
@@ -110,6 +171,60 @@ def create_app(orchestrator=None, *, service_token=None, testing=False, property
         return Principal(x_authenticated_user, x_user_authorization)
 
     application.include_router(create_ranking_router(principal))
+
+    @application.post("/internal/ai/v1/policies/questions", response_model=PolicyRagResponse)
+    async def policy_question(body: PolicyRagRequest, response: Response, who: Principal = Depends(principal)):
+        response.headers["Cache-Control"] = "no-store"
+        spring = os.environ.get("MARU_SPRING_ORIGIN", "")
+        password = os.environ.get("MARU_ELASTIC_PASSWORD", "")
+        if not spring or not password.strip():
+            raise CoordinationError("SERVICE_NOT_CONFIGURED", 503)
+        try:
+            gateway = SpringGateway(spring)
+        except ValueError:
+            raise CoordinationError("SERVICE_NOT_CONFIGURED", 503) from None
+        await gateway.authorize(who)
+        if who.owner in rag_owners:
+            raise CoordinationError("USER_BUSY", 409, True)
+        if len(rag_owners) >= 2:
+            raise CoordinationError("SERVER_BUSY", 503, True)
+
+        def run_rag():
+            from policy_agent.rag_service import answer_policy_question
+            return answer_policy_question(body.pan_id, body.question, es_password=password)
+
+        rag_owners.add(who.owner)
+        try:
+            future = asyncio.get_running_loop().run_in_executor(rag_workers, run_rag)
+        except Exception:
+            rag_owners.discard(who.owner)
+            raise
+        # Keep the slot until the worker actually stops, even after HTTP cancellation.
+        def finish(completed):
+            rag_owners.discard(who.owner)
+            if not completed.cancelled():
+                completed.exception()
+
+        future.add_done_callback(finish)
+        try:
+            result = await asyncio.wait_for(asyncio.shield(future), timeout=300)
+            answer = PolicyRagResponse.model_validate(result)
+            if answer.pan_id != body.pan_id:
+                raise ValueError("Notice mismatch")
+            return answer
+        except (TimeoutError, httpx.TimeoutException):
+            raise CoordinationError("AGENT_TIMEOUT", 504, True) from None
+        except FileNotFoundError:
+            raise CoordinationError("AGENT_UNAVAILABLE", 503) from None
+        except httpx.HTTPStatusError as error:
+            retryable = error.response.status_code in (429, 502, 503, 504)
+            raise CoordinationError("UPSTREAM_UNAVAILABLE", 503, retryable) from None
+        except httpx.RequestError:
+            raise CoordinationError("UPSTREAM_UNAVAILABLE", 503, True) from None
+        except (ValidationError, ValueError, KeyError, TypeError):
+            raise CoordinationError("AGENT_SCHEMA_INVALID", 502) from None
+        except (RuntimeError, OSError):
+            raise CoordinationError("AGENT_FAILED", 502) from None
 
     def coordinator():
         # 첫 요청에서 저장소와 Spring 클라이언트를 준비하고 이후에는 재사용한다.

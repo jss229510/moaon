@@ -141,6 +141,61 @@ class MaruCoordinatorProxyTest {
         verifyNoMoreInteractions(client);
     }
 
+    @Test
+    void forwardsPolicyQuestionWithServerCredentialsAndRagDeadline() throws Exception {
+        mvc.perform(post("/api/my/maru/policies/questions").principal(() -> "user-a")
+                        .header("Authorization", "Bearer user-token").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"panId\":\"123\",\"question\":\"Required documents?\"}"))
+                .andExpect(status().isOk());
+        var request = ArgumentCaptor.forClass(HttpRequest.class);
+        verify(client).send(request.capture(), any());
+        var forwarded = request.getValue();
+        assertEquals("/internal/ai/v1/policies/questions", forwarded.uri().getPath());
+        assertEquals("Bearer " + "s".repeat(32), forwarded.headers().firstValue("Authorization").orElseThrow());
+        assertEquals("Bearer user-token", forwarded.headers().firstValue("X-User-Authorization").orElseThrow());
+        assertEquals("user-a", forwarded.headers().firstValue("X-Authenticated-User").orElseThrow());
+        assertEquals(310, forwarded.timeout().orElseThrow().toSeconds());
+        assertEquals(HttpClient.Version.HTTP_1_1, forwarded.version().orElseThrow());
+        var payload = new tools.jackson.databind.ObjectMapper().readTree(body(forwarded));
+        assertEquals("123", payload.path("pan_id").stringValue());
+        assertEquals("Required documents?", payload.path("question").stringValue());
+        assertFalse(payload.has("es_password"));
+    }
+
+    @Test
+    void rejectsInvalidPolicyQuestionBeforeCallingCoordinator() throws Exception {
+        for (String body : new String[] {
+                "{\"panId\":\"../123\",\"question\":\"Required documents?\"}",
+                "{\"panId\":\"123\",\"question\":\" \"}",
+                "{\"panId\":\"123\",\"question\":\"" + "x".repeat(501) + "\"}"}) {
+            mvc.perform(post("/api/my/maru/policies/questions").principal(() -> "user-a")
+                            .header("Authorization", "Bearer user-token").contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isBadRequest());
+        }
+        verifyNoInteractions(client);
+    }
+
+    @Test
+    void rejectsPolicyQuestionWithoutAuthenticatedPrincipal() throws Exception {
+        mvc.perform(post("/api/my/maru/policies/questions")
+                        .header("Authorization", "Bearer user-token").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"panId\":\"123\",\"question\":\"Required documents?\"}"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(client);
+    }
+
+    @Test
+    void preservesPolicyRagFailureResponse() throws Exception {
+        when(response.statusCode()).thenReturn(504);
+        when(response.body()).thenReturn("{\"error_code\":\"AGENT_TIMEOUT\",\"retryable\":true}"
+                .getBytes(StandardCharsets.UTF_8));
+        mvc.perform(post("/api/my/maru/policies/questions").principal(() -> "user-a")
+                        .header("Authorization", "Bearer user-token").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"panId\":\"123\",\"question\":\"Required documents?\"}"))
+                .andExpect(status().isGatewayTimeout()).andExpect(jsonPath("$.error_code").value("AGENT_TIMEOUT"));
+    }
+
     private String turn(String latitude) {
         return """
                 {"requestId":"%s","expectedRevision":3,"message":"동네 추천",

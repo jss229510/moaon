@@ -181,6 +181,63 @@ def print_answer(plan, claims):
     print("\n조회한 일부 근거에 대한 설명입니다. 전체 신청 요건과 공통·추가 서류는 원문을 확인하세요.")
 
 
+def answer_policy_question(pan_id, query=None, *, es_password, plan=None, preview=False):
+    """Return an LH answer without prompting, printing, or writing persistent data.
+
+    Pass exactly one of query or a saved SearchPlan. FastAPI async handlers must
+    run this synchronous I/O function in a worker thread. Upstream failures are
+    raised, never converted into an empty search result; callers must sanitize
+    them before returning an HTTP response.
+    """
+    if not isinstance(pan_id, str) or not re.fullmatch(r"[0-9]+", pan_id):
+        raise ValueError("공고 번호는 숫자만 입력하세요.")
+    if (query is None) == (plan is None):
+        raise ValueError("질문 또는 저장된 검색 계획 중 하나만 전달하세요.")
+    if type(preview) is not bool:
+        raise ValueError("preview는 bool이어야 합니다.")
+    if not isinstance(es_password, str) or not es_password.strip():
+        raise ValueError("Elasticsearch 인증 설정이 필요합니다.")
+    if query is not None:
+        if not isinstance(query, str) or not 1 <= len(query.strip()) <= 500:
+            raise ValueError("질문은 1~500자로 입력하세요.")
+        plan = analyze_query(query)
+    else:
+        saved = SearchPlan.model_validate(plan)
+        plan = prepare_plan(redact_identifiers(saved.original_query), saved)
+
+    result = {
+        "status": "needs_input", "pan_id": pan_id, "file_name": None,
+        "intent": plan.intent, "preview": preview,
+        "sources": [], "claims": [], "missing_fields": [],
+        "message": "조회한 일부 근거에 대한 설명입니다. 전체 신청 요건과 공통·추가 서류는 원문을 확인하세요.",
+    }
+    if family_ownership(plan.original_query) and not plan.applicant_group:
+        result.update(
+            missing_fields=["applicant_group"],
+            message="주택 소유를 확인하는 범위가 계층마다 다릅니다. 대학생, 청년 등 신청 계층을 질문에 적어 주세요.",
+        )
+        return result
+
+    with create_client(es_password) as client:
+        rows = search_with_plan(client, plan, pan_id=pan_id, top_k=10)
+    name, sources = collect_sources(plan, pan_id, rows)
+    result.update(file_name=name, sources=sources)
+    if not sources:
+        result.update(status="empty", message="대조 가능한 근거가 없어 답변을 보류합니다.")
+        return result
+    if preview:
+        result.update(status="ok", message="검색 근거만 조회했으며 답변을 생성하지 않았습니다.")
+        return result
+
+    claims = generate_answer(plan, sources)
+    result["claims"] = [{"sentence": sentence, "source_id": source["id"]}
+                        for sentence, source in claims]
+    result["status"] = "ok" if claims else "empty"
+    if not claims:
+        result["message"] = "검색한 원문에서 답변 근거를 충분히 확인하지 못했습니다."
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description="LH 공고 한 건에 대한 근거 기반 답변")
     parser.add_argument("--pan-id", required=True)
@@ -200,16 +257,20 @@ def main():
         if family_ownership(plan.original_query) and not plan.applicant_group:
             print("주택 소유를 확인하는 범위가 계층마다 다릅니다. 대학생, 청년 등 신청 계층을 질문에 적어 주세요.")
             return
-        with create_client(getpass("Elasticsearch 비밀번호 입력: ")) as client:
-            rows = search_with_plan(client, plan, pan_id=args.pan_id, top_k=10)
-        name, sources = collect_sources(plan, args.pan_id, rows)
-        print(f"\n공고 {args.pan_id} · {name}")
+        result = answer_policy_question(
+            args.pan_id, es_password=getpass("Elasticsearch 비밀번호 입력: "),
+            plan=plan, preview=args.preview,
+        )
+        sources = result["sources"]
+        print(f"\n공고 {args.pan_id} · {result['file_name']}")
         for s in sources:
             print(f"[근거 {s['id']} · {LABEL[s['type']]} · {s['page']}쪽] {s['quote']}")
         if not sources:
-            print("대조 가능한 근거가 없어 답변을 보류합니다.")
+            print(result["message"])
         elif not args.preview:
-            print_answer(plan, generate_answer(plan, sources))
+            refs = {source["id"]: source for source in sources}
+            print_answer(plan, [(claim["sentence"], refs[claim["source_id"]])
+                                for claim in result["claims"]])
     except httpx.HTTPStatusError as exc:
         parser.error(f"{exc.request.url.path} HTTP {exc.response.status_code} · 인증과 서버 설정을 확인하세요.")
     except ValidationError:
