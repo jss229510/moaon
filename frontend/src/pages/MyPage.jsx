@@ -546,13 +546,6 @@ function FavoriteRegions({ onNavigate }) {
   const [view, setView] = useState("card");
   const [selected, setSelected] = useState([]);
   const [memoTarget, setMemoTarget] = useState(null);
-  useEffect(() => {
-    loadUserState("moveChecklist")
-      .then((value) => {
-        if (Array.isArray(value)) setItems(value);
-      })
-      .catch(() => undefined);
-  }, []);
   const [toast, setToast] = useState(null);
   const [notice, setNotice] = useState("");
   const status = "ready";
@@ -1438,20 +1431,63 @@ const checklistStages = [
 // 고른 집이 있으면 이사여정의 입주 후 할 일('전입신고와 확정일자 확인')이 같은 일을 다루므로 기본 '전입신고' 항목은 숨깁니다.
 const journeyDuplicateIds = new Set(["movein"]);
 
+const CHECKLIST_CACHE_KEY = "housingMoveChecklist";
+let lastChecklistSave = Promise.resolve();
+
+function loadCachedChecklist() {
+  try {
+    return JSON.parse(window.localStorage.getItem(CHECKLIST_CACHE_KEY)) ?? checklistSeed;
+  } catch {
+    return checklistSeed;
+  }
+}
+
+function cacheChecklist(items) {
+  try {
+    window.localStorage.setItem(CHECKLIST_CACHE_KEY, JSON.stringify(items));
+  } catch {
+    // 브라우저 저장소를 쓸 수 없어도 서버 저장은 계속합니다.
+  }
+}
+
 // journey를 주면(마이페이지 '이사 체크리스트') 고른 집의 이사 준비·입주 후 할 일을 같은 목록에 함께 보여 줍니다.
 // 그 할 일은 집마다 이사 계획(plan)에 저장되므로 체크도 journey.onToggle로 이사 계획에 기록합니다.
 function MoveChecklist({ conditionDraft, onOpenTab, journey = null, initialStage = "계약 전" }) {
   const [stage, setStage] = useState(initialStage);
-  const [items, setItems] = useState(() => {
-    try {
-      return (
-        JSON.parse(window.localStorage.getItem("housingMoveChecklist")) ??
-        checklistSeed
-      );
-    } catch {
-      return checklistSeed;
-    }
-  });
+  const [items, setItems] = useState(loadCachedChecklist);
+  // 로그인하면 브라우저 캐시가 비워지므로 서버 기록을 먼저 불러옵니다.
+  // 불러오기 전이나 실패했을 때 고치면 기본 목록이 서버 기록을 덮어쓰므로, "ready"가 될 때까지 수정을 막습니다.
+  const [loadStatus, setLoadStatus] = useState("loading");
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    setLoadStatus("loading");
+    // 방금 고친 내용을 저장하는 중이면 끝난 뒤에 불러와 예전 값으로 되돌아가지 않게 합니다.
+    lastChecklistSave
+      .then(() => loadUserState("moveChecklist"))
+      .then((value) => {
+        if (cancelled) return;
+        if (Array.isArray(value)) {
+          setItems(value);
+          cacheChecklist(value);
+        }
+        setLoadStatus("ready");
+      })
+      .catch(() => {
+        if (!cancelled) setLoadStatus("error");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [loadAttempt]);
+  const locked = loadStatus !== "ready";
+  const updateItems = (update) => {
+    if (locked) return;
+    const next = update(items);
+    setItems(next);
+    cacheChecklist(next);
+    lastChecklistSave = saveUserState("moveChecklist", next).catch(() => undefined);
+  };
   const [memoTarget, setMemoTarget] = useState(null);
   const home = journey?.home;
   const ownItems = home ? items.filter((item) => !journeyDuplicateIds.has(item.id)) : items;
@@ -1481,59 +1517,31 @@ function MoveChecklist({ conditionDraft, onOpenTab, journey = null, initialStage
       journey.onToggle(journeyItem.title);
       return;
     }
-    setItems((current) => {
-      const next = current.map((item) =>
-        item.id === id ? { ...item, done: !item.done } : item,
-      );
-      window.localStorage.setItem("housingMoveChecklist", JSON.stringify(next));
-      saveUserState("moveChecklist", next).catch(() => undefined);
-      return next;
-    });
+    updateItems((current) => current.map((item) => (item.id === id ? { ...item, done: !item.done } : item)));
   };
   const saveMemo = (memo) => {
     const text = memo.trim();
     if (memoTarget.id === "add") {
       if (!text) return;
-      setItems((current) => {
-        const next = [
-          ...current,
-          {
-            id: `custom-${Date.now()}`,
-            stage,
-            title: text,
-            description: "직접 추가한 항목",
-            due: null,
-            link: null,
-            region: false,
-          },
-        ];
-        window.localStorage.setItem(
-          "housingMoveChecklist",
-          JSON.stringify(next),
-        );
-        saveUserState("moveChecklist", next).catch(() => undefined);
-        return next;
-      });
+      updateItems((current) => [
+        ...current,
+        {
+          id: `custom-${Date.now()}`,
+          stage,
+          title: text,
+          description: "직접 추가한 항목",
+          due: null,
+          link: null,
+          region: false,
+        },
+      ]);
       return;
     }
-    setItems((current) => {
-      const next = current.map((item) =>
-        item.id === memoTarget.id ? { ...item, memo: text } : item,
-      );
-      window.localStorage.setItem("housingMoveChecklist", JSON.stringify(next));
-      saveUserState("moveChecklist", next).catch(() => undefined);
-      return next;
-    });
+    updateItems((current) => current.map((item) => (item.id === memoTarget.id ? { ...item, memo: text } : item)));
   };
   const addItem = () =>
     setMemoTarget({ id: "add", title: "새 체크리스트 항목", memo: "" });
-  const removeCustomItem = (id) =>
-    setItems((current) => {
-      const next = current.filter((item) => item.id !== id);
-      window.localStorage.setItem("housingMoveChecklist", JSON.stringify(next));
-      saveUserState("moveChecklist", next).catch(() => undefined);
-      return next;
-    });
+  const removeCustomItem = (id) => updateItems((current) => current.filter((item) => item.id !== id));
   return (
     <section className="move-checklist">
       <main className="move-checklist-main">
@@ -1543,11 +1551,17 @@ function MoveChecklist({ conditionDraft, onOpenTab, journey = null, initialStage
             {!journey && <h2>이사 체크리스트</h2>}
             <p>계약부터 입주 후까지 할 일을 순서대로 확인하세요.</p>
           </div>
-          <button type="button" className="checklist-add" onClick={addItem}>
+          <button type="button" className="checklist-add" onClick={addItem} disabled={locked}>
             <FaPlus aria-hidden="true" />
             항목 추가
           </button>
         </header>
+        {loadStatus === "error" && (
+          <p className="checklist-load-error" role="alert">
+            저장된 체크리스트를 불러오지 못했어요. 기록이 지워지지 않도록 수정을 잠시 막아 두었어요.
+            <button type="button" className="my-btn-own" onClick={() => setLoadAttempt((count) => count + 1)}>다시 불러오기</button>
+          </p>
+        )}
         <div className="checklist-progress">
           <div>
             <span>
@@ -1586,6 +1600,7 @@ function MoveChecklist({ conditionDraft, onOpenTab, journey = null, initialStage
                 <input
                   type="checkbox"
                   checked={Boolean(item.done)}
+                  disabled={locked && !item.fromJourney}
                   onChange={() => toggle(item.id)}
                   aria-label={`${item.title} 완료`}
                 />
@@ -1629,6 +1644,7 @@ function MoveChecklist({ conditionDraft, onOpenTab, journey = null, initialStage
                 {/* 고른 집의 할 일은 이사 계획에 저장되는 고정 항목이라 메모·삭제 버튼을 두지 않습니다. */}
                 {!item.fromJourney && <button
                   type="button"
+                  disabled={locked}
                   className={`checklist-memo my-btn-own ${item.id.startsWith("custom-") ? "delete" : ""}`}
                   onClick={() =>
                     item.id.startsWith("custom-")
