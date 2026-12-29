@@ -92,6 +92,16 @@ export async function clearMyData(confirmEmail) {
   }
 }
 
+export async function extendSession() {
+  const current = getServerSession();
+  if (!current) return false;
+  const renewed = await apiRequest("/api/users/me/session/extend", { method: "POST" });
+  if (getServerSession()?.token !== current.token) return false;
+  if (!renewed?.token || renewed.userId !== current.userId) throw new Error("Invalid session");
+  saveServerSession(renewed);
+  return true;
+}
+
 export function logoutAccount() {
   const session = getServerSession();
   clearServerSession();

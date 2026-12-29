@@ -112,6 +112,13 @@ public class LocalAuthService {
         return new AuthenticatedUser(userId, account.path("email").asString(), account.path("nickname").asString(), token);
     }
 
+    public AuthenticatedUser extendSession(String token) {
+        AuthenticatedUser user = requireUser(token);
+        AuthenticatedUser renewed = createSession(user.userId(), user.email(), user.nickname());
+        jwtTokenService.revoke(token, "USER");
+        return renewed;
+    }
+
     public void logout(String token) { jwtTokenService.revoke(token, "USER"); }
 
     private AuthenticatedUser loginDatabaseUser(UserEntity user, String password) {

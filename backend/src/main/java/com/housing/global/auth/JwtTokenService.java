@@ -64,6 +64,8 @@ public class JwtTokenService {
     public void revoke(String token, String kind) {
         requireSubject(token, kind);
         revoked.entrySet().removeIf(entry -> Instant.now().isAfter(entry.getValue()));
-        revoked.put(token, Instant.now().plus(TOKEN_TTL));
+        if (revoked.putIfAbsent(token, Instant.now().plus(TOKEN_TTL)) != null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Token already revoked.");
+        }
     }
 }

@@ -264,7 +264,7 @@ function LandingPage({ onStartAnalysis, hasJourney, onNavigate, onOpenRegionSear
         .landing-hero.landing-journey-hero::before { content: ""; position: absolute; top: -270px; right: -105px; width: 650px; height: 650px; border: 1px solid #b2b0ad4d; border-radius: 50%; box-shadow: 0 0 0 65px #b2b0ad10, 0 0 0 130px #b2b0ad0c; pointer-events: none; }
         .landing-maru { position: relative; isolation: isolate; }
         .landing-maru-glow { position: absolute; z-index: -1; top: 6%; left: 50%; width: min(82%, 360px); aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(circle, #c4c2bf70, #cfceca30 60%, transparent 72%); }
-        .landing-maru-sparkle { position: absolute; z-index: 2; color: #6a6762; font-size: 27px; }
+        .landing-maru-sparkle { display: none; position: absolute; z-index: 2; color: #6a6762; font-size: 27px; }
         .landing-maru-sparkle.sparkle-one { top: 16%; left: 16%; }
         .landing-maru-sparkle.sparkle-two { top: 28%; right: 12%; }
         .landing-maru-card { position: relative; padding-left: 72px; background: linear-gradient(180deg, #fafaf8, #f8f8f6); box-shadow: 0 10px 24px #5553500d; }
@@ -282,8 +282,7 @@ function LandingPage({ onStartAnalysis, hasJourney, onNavigate, onOpenRegionSear
         @media (min-width: 901px) {
           .landing-hero.landing-journey-hero { min-height: min(760px, calc(100dvh - 76px)); padding-inline: max(48px, calc((100% - 1280px) / 2)); background: var(--color-surface-soft); }
           .landing-hero.landing-journey-hero::before,
-          .landing-maru-glow,
-          .landing-maru-sparkle { display: none; }
+          .landing-maru-glow { display: none; }
           .landing-journey-hero .hero-copy h1 { letter-spacing: -.035em; }
           .landing-journey-hero .hero-copy .desc { color: var(--color-text-secondary); }
           .landing-journey-hero .hero-actions .start { box-shadow: none; }
@@ -359,6 +358,7 @@ function LandingPage({ onStartAnalysis, hasJourney, onNavigate, onOpenRegionSear
           .content-top { grid-template-columns: 1fr; gap: 38px; }
         }
         @media (max-width: 600px) {
+          .landing-maru-sparkle { display: block; }
           .landing-journey-hero .hero-copy h1 { font-size: clamp(36px, 9vw, 48px); }
           .landing-journey-hero .hero-copy .desc br { display: none; }
           .landing-maru { grid-template-columns: 1fr; }
