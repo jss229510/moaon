@@ -312,16 +312,13 @@
   background: #f1f1ef;
   color: #2a2826;
 }
-.dashboard-sparkline {
-  width: 70px;
-  height: 22px;
-}
+/* 변동률 색은 추이 그래프(TrendChartCanvas)의 상승·하락 색과 같게 둡니다. */
 .dashboard-up {
-  color: #c45e4f;
+  color: #e5484d;
   font-weight: 900;
 }
 .dashboard-down {
-  color: #2a2826;
+  color: #3a6fdc;
   font-weight: 900;
 }
 .dashboard-star {
