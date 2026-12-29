@@ -36,8 +36,148 @@ body { background: var(--color-background); }
   min-height: calc(100dvh - 76px);
 }
 .housing-app :where(button, a, input, select, textarea, summary):focus-visible {
-  outline: 3px solid var(--color-primary);
+  outline: 2px solid var(--color-accent-hover);
   outline-offset: 3px;
+}
+@media (forced-colors: none) {
+  /* Keep component-specific focus shapes and composer focus-within behavior. */
+  .housing-app :focus-visible {
+    outline-color: color-mix(in srgb, var(--color-accent-hover) 70%, var(--color-accent-ink)) !important;
+  }
+}
+
+.housing-app .maru-workplace-scope {
+  box-sizing: border-box;
+  max-width: 32rem;
+  margin-top: 16px;
+  padding: 2px 14px;
+  border-radius: 14px;
+  background: var(--color-surface-soft);
+}
+.housing-app .maru-workplace-scope > summary {
+  position: relative;
+  padding: 13px 24px 13px 0;
+  list-style: none;
+  color: var(--color-text-secondary);
+  font-size: 14px;
+  line-height: 1.55;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  border-radius: 8px;
+}
+.housing-app .maru-workplace-scope > summary::-webkit-details-marker { display: none; }
+.housing-app .maru-workplace-scope > summary strong { color: var(--color-accent-ink); }
+.housing-app .maru-workplace-scope > summary::after,
+.housing-app .maru-workplace-scope label::after {
+  content: "";
+  position: absolute;
+  right: 8px;
+  top: calc(50% - 5px);
+  width: 7px;
+  height: 7px;
+  border: solid var(--color-text-muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+.housing-app .maru-workplace-scope[open] > summary::after {
+  top: calc(50% - 1px);
+  transform: rotate(225deg);
+}
+.housing-app .maru-chat .maru-workplace-scope > .maru-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0 0 14px;
+}
+.housing-app .maru-workplace-scope label {
+  position: relative;
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  color: var(--color-text-secondary);
+  font-size: 14px;
+  font-weight: 650;
+}
+.housing-app .maru-workplace-scope select {
+  appearance: none;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 36px 8px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.housing-app .maru-workplace-scope label::after { top: auto; right: 15px; bottom: 20px; }
+.housing-app .maru-workplace-scope select:disabled { color: var(--color-text-muted); cursor: default; }
+.housing-app .maru-workplace-scope [role="status"] { grid-column: 1 / -1; }
+@media (forced-colors: none) {
+  .housing-app .maru-workplace-scope :is(summary, select):focus-visible,
+  .housing-app .maru-workplace-scope select:open {
+    outline: none;
+    background-color: var(--color-accent-soft);
+    color: var(--color-accent-ink);
+  }
+  .housing-app .maru-workplace-scope select:hover:enabled { background-color: var(--color-accent-soft); }
+  @supports (appearance: base-select) and selector(::picker(select)) {
+    .housing-app .maru-workplace-scope select,
+    .housing-app .maru-workplace-scope select::picker(select) { appearance: base-select; }
+    .housing-app .maru-workplace-scope select { align-items: center; }
+    .housing-app .maru-workplace-scope select::picker-icon { display: none; }
+    .housing-app .maru-workplace-scope select::picker(select) {
+      box-sizing: border-box;
+      max-height: min(18rem, 38dvh);
+      margin-block: 5px;
+      padding: 6px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+      scrollbar-color: var(--color-primary-tint) transparent;
+      border: 0;
+      border-radius: 14px;
+      outline: none;
+      background: var(--color-surface);
+      color: var(--color-text);
+      box-shadow: 0 6px 24px rgb(var(--color-primary-rgb) / .16);
+    }
+    .housing-app .maru-workplace-scope option {
+      display: flex;
+      align-items: center;
+      min-height: 40px;
+      padding: 6px 12px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--color-text);
+      font: inherit;
+      cursor: pointer;
+    }
+    .housing-app .maru-workplace-scope option:checked {
+      background: var(--color-accent-soft);
+      color: var(--color-accent-ink);
+      font-weight: 700;
+    }
+    .housing-app .maru-workplace-scope option::checkmark {
+      order: 1;
+      margin-inline-start: auto;
+      color: var(--color-accent-ink);
+    }
+    .housing-app .maru-workplace-scope option:is(:hover, :focus, :focus-visible) {
+      outline: none;
+      background: color-mix(in srgb, var(--color-accent) 30%, var(--color-surface));
+      color: var(--color-text);
+    }
+  }
+}
+@media (forced-colors: active) {
+  .housing-app .maru-workplace-scope select { appearance: auto; }
+  .housing-app .maru-workplace-scope label::after { display: none; }
 }
 .housing-app :where(input[type="checkbox"], input[type="radio"], input[type="range"], meter, progress) {
   accent-color: var(--color-primary);

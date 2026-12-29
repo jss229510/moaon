@@ -1,6 +1,7 @@
 // 화면 경로와 공통 화면 상태를 관리합니다.
 import React, { lazy, Suspense, useEffect, useRef, useState } from "react";
 import Header from "./components/Header";
+import JourneyWelcome from "./features/journey/JourneyWelcome";
 import { properties } from "./data/housingData";
 import LandingPage from "./pages/LandingPage";
 import { createDemoPlan, demoScenario } from "./pages/MovingJourneyDemo";
@@ -42,6 +43,10 @@ function getStoredDemoPlan() {
   }
 }
 const journeySteps = new Set(["moving-journey", "journey-analysis", "journey-support", "journey-documents"]);
+function journeyAgent(step, view) {
+  if (step === "journey-analysis") return "homes";
+  return step === "moving-journey" ? ({ 1: "homes", 2: "homes", 3: "contract", 6: "policy" })[view] : null;
+}
 
 function getStoredJourney() {
   const empty = { area: null, regions: {}, dates: {} };
@@ -103,6 +108,8 @@ function createInitialNavigation() {
 function App() {
   const [navigation, setNavigation] = useState(createInitialNavigation);
   const navigationRef = useRef(navigation);
+  const journeyTransition = useRef(null);
+  const page = useRef(null);
   const { step, journeyView, maruFlow, demoMode } = navigation;
   const selectedProperty = properties.find(property => property.id === navigation.propertyId) ?? properties[0];
   const [journeyPlan, setJourneyPlan] = useState(getStoredJourney);
@@ -169,8 +176,10 @@ function App() {
     const restoreEntry = event => {
       const entry = getNavigationEntry(event.state);
       if (!entry) return;
-      navigationRef.current = entry;
-      setNavigation(entry);
+      changeJourneyScreen(entry.step, entry.journeyView, () => {
+        navigationRef.current = entry;
+        setNavigation(entry);
+      }, true);
     };
     window.addEventListener("popstate", restoreEntry);
     return () => window.removeEventListener("popstate", restoreEntry);
@@ -182,7 +191,8 @@ function App() {
     const next = {
       ...current,
       ...(nextStep !== current.step && {
-        maruFlow: null, section: null, demoMode: false, journeyImport: null,
+        maruFlow: journeySteps.has(current.step) && journeySteps.has(nextStep) ? current.maruFlow : null,
+        section: null, demoMode: false, journeyImport: null,
         ...(current.maruListingSearch && { maruListingSearch: null, mapSearchRegion: null }),
       }),
       ...changes,
@@ -264,14 +274,25 @@ function App() {
     }
   }, [demoPlan]);
 
+  function changeJourneyScreen(nextStep, view, commit, restoring = false) {
+    if (journeyTransition.current) journeyTransition.current(journeyAgent(nextStep, view), commit, restoring);
+    else commit();
+  }
+
+  function enterJourneyScreen(nextStep, changes) {
+    changeJourneyScreen(nextStep, changes.journeyView, () => {
+      navigate(nextStep, changes);
+      window.scrollTo(0, 0);
+    });
+  }
+
   const openJourney = (view = -1) => {
     if ([0, 4, 5].includes(view)) {
       navigate("mypage", { section: { 0: "journey-dashboard", 4: "moving", 5: "move-in" }[view] });
       window.scrollTo(0, 0);
       return;
     }
-    navigate("moving-journey", { journeyView: view, demoMode: view !== -1 && Boolean(navigationRef.current.demoMode) });
-    window.scrollTo(0, 0);
+    enterJourneyScreen("moving-journey", { journeyView: view, demoMode: view !== -1 && Boolean(navigationRef.current.demoMode) });
   };
 
   const resumeJourney = () => {
@@ -279,8 +300,8 @@ function App() {
       if (!journeyError) notify("저장한 이사계획을 불러오고 있어요. 잠시 후 다시 눌러 주세요.");
       return;
     }
-    const { area, regions } = journeyPlan;
-    if (!area && !navigationRef.current.maruFlow?.started) return startJourneyAnalysis(false);
+    const current = navigationRef.current;
+    if (journeySteps.has(current.step) || (!journeyPlan.area && !current.maruFlow?.started)) return openJourney(-1);
     journeyChoice.current?.showModal();
   };
 
@@ -298,8 +319,17 @@ function App() {
   };
 
   const startJourneyAnalysis = (useDemo = false) => {
-    navigate("journey-analysis", { demoMode: useDemo === true, maruFlow: { started: true } });
-    window.scrollTo(0, 0);
+    enterJourneyScreen("journey-analysis", { demoMode: useDemo === true, maruFlow: { started: true } });
+  };
+
+  const openJourneyAgent = agent => {
+    if (agent === "homes") {
+      const current = navigationRef.current;
+      if (current.step === "journey-analysis") return;
+      if (current.step === "moving-journey" && [1, 2].includes(current.journeyView)) return;
+      enterJourneyScreen("journey-analysis", { demoMode: Boolean(current.demoMode), maruFlow: { ...current.maruFlow, started: true } });
+    } else if (agent === "policy") openJourney(6);
+    else if (agent === "contract") openJourney(3);
   };
 
   const areaFromMaruSearch = (conditions) => {
@@ -546,6 +576,8 @@ function App() {
   const isOnboardingLayout = step === "onboarding" || step === "conditions-edit";
   const isMaruAnalysis = step === "journey-analysis" || step === "custom-analysis";
   const isStandalonePage = isAuthPage || isOnboardingLayout;
+  const journeyHome = step === "moving-journey" && journeyView === -1;
+  const activeAgent = journeyAgent(step, journeyView);
   const waitingForPlan = authUser && !isJourneyStateHydrated &&
     (step === "mypage" || step === "moving-journey" || step === "journey-analysis");
   const headerStep = journeySteps.has(step) ? "moving-journey"
@@ -557,18 +589,21 @@ function App() {
     <div className="housing-app">
       <dialog ref={journeyChoice} aria-labelledby="journey-choice-title">
         <h2 id="journey-choice-title">이사 여정을 어떻게 시작할까요?</h2>
-        <p>진행하던 여정을 이어가거나 동네 찾기부터 다시 시작할 수 있어요.</p>
+        <p>진행하던 여정을 이어가거나, 첫 화면에서 원하는 일을 다시 선택할 수 있어요.</p>
         <button type="button" onClick={continueSavedJourney}>이어서 진행하기</button>
         <button type="button" onClick={() => {
           journeyChoice.current?.close();
-          startJourneyAnalysis(false);
-        }}>1단계부터 새로 시작하기</button>
+          navigate("moving-journey", { journeyView: -1, demoMode: false, maruFlow: null });
+          window.scrollTo(0, 0);
+        }}>새로 시작하기</button>
         <button type="button" onClick={() => journeyChoice.current?.close()}>취소</button>
       </dialog>
       {!isStandalonePage && <Header activeStep={headerStep} onOpenJourney={resumeJourney} onNavigate={setStep} onNotify={notify} user={authUser} onLogout={logout} />}
-      <main className={step === "landing" ? "container landing-container" : isOnboardingLayout ? "onboarding-container" : isMaruAnalysis ? "maru-analysis-container" : isAuthPage ? "auth-container" : step === "moving-journey" ? "journey-container" : "container"}>
+      <main ref={page} className={step === "landing" ? "container landing-container" : isOnboardingLayout ? "onboarding-container" : isMaruAnalysis ? "maru-analysis-container" : isAuthPage ? "auth-container" : step === "moving-journey" ? "journey-container" : "container"}>
         <Suspense fallback={<p role="status">화면을 불러오고 있어요.</p>}>
         {waitingForPlan && <p role="status">{journeyError ? "저장한 이사계획을 확인한 후 편집할 수 있어요." : "이사계획을 불러오고 있어요."}</p>}
+        {!waitingForPlan && (journeyHome || activeAgent) && <JourneyWelcome activeAgent={activeAgent}
+          onSelectAgent={openJourneyAgent} page={page} transitionRef={journeyTransition} />}
         {step === "landing" && (
           <LandingPage properties={properties} onStartAnalysis={resumeJourney} hasJourney={Boolean(isJourneyStateHydrated && journeyPlan.area)}
             onNavigate={setStep} onPropertyDetail={openPropertyDetail} onOpenRegionSearch={openRegionSearch} />
@@ -580,14 +615,13 @@ function App() {
           flow={maruFlow} onFlowChange={updateMaru} onBack={() => goBack(() => setStep("property-map-search"))}
           onFindListings={openMaruListingSearch}
         />}
-        {!waitingForPlan && step === "moving-journey" && (
+        {!waitingForPlan && step === "moving-journey" && !journeyHome && (
           <MovingJourneyPage
             view={[0, 4, 5].includes(journeyView) ? 1 : journeyView}
             onMyPage={() => navigate("mypage", { section: "dashboard" })}
             onViewChange={openJourney}
             onBack={() => goBack(() => openJourney(journeyView - 1))}
             demo={Boolean(demoMode)}
-            onStart={() => startJourneyAnalysis(false)}
             onImportListings={openJourneyImport}
             recommendingRegion={demoMode ? null : recommendingRegion}
             renderRankedListings={search => {

@@ -39,7 +39,7 @@
   outline-offset: 2px;
 }
 .maru-flow .maru-primary { background: var(--maru-green); border-color: var(--maru-green); color: white; font-weight: 700; }
-.maru-flow .maru-primary:hover:not(:disabled) { background: var(--color-cta-hover); border-color: var(--color-cta-hover); }
+.maru-flow .maru-primary:hover { background: var(--color-cta-hover); }
 /* 마루 화면 상단 도구 */
 .maru-toolbar, .maru-detail-head { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
 .maru-toolbar { padding: 11px 14px; border-bottom: 1px solid var(--maru-line); }
@@ -164,80 +164,3 @@
 .maru-group-progress > small { margin-top: 6px; }
 .maru-group-progress > small > span { flex: 1 1 0; text-align: center; overflow-wrap: anywhere; }
 .maru-group-progress [aria-current="step"] { color: #246740; font-weight: 800; }
-
-
-/* Moving-journey Maru palette. Other recommendation modes keep their own theme. */
-.maru-chat:has(.maru-progress) {
-  --maru-charcoal: #2a2826;
-  --maru-gold: #c2a670;
-  --maru-accent: #654b29;
-  --maru-accent-soft: #f5edd9;
-  --maru-accent-hover: #efe3c7;
-  --maru-accent-stroke: #8b6b38;
-  --maru-paper: #fefefd;
-  --maru-soft: #f6f6f4;
-  --maru-line: #e0dbd3;
-  --maru-green: var(--maru-charcoal);
-}
-
-.maru-chat:has(.maru-progress) .maru-progress-bar {
-  background: var(--maru-charcoal);
-  color: var(--maru-paper);
-}
-
-.maru-chat .maru-progress-bar:has(.maru-progress) .maru-progress li > *,
-.maru-chat .maru-progress-bar:has(.maru-progress) .maru-progress li.done > button {
-  color: var(--maru-paper);
-  background: transparent;
-}
-
-.maru-chat .maru-progress-bar .maru-progress li[aria-current="step"] > span {
-  color: var(--maru-paper);
-  border-bottom-color: var(--maru-gold);
-}
-
-.maru-chat .maru-progress-bar .maru-progress li.done > button:hover:not(:disabled) {
-  background: rgb(255 255 255 / 0.1);
-  border-bottom-color: transparent;
-}
-
-.maru-chat .maru-progress-bar:has(.maru-progress) .maru-exit {
-  color: var(--maru-paper);
-  background: transparent;
-  border-color: rgb(255 255 255 / 0.35);
-}
-
-.maru-chat .maru-progress-bar:has(.maru-progress) .maru-exit:hover:not(:disabled) {
-  background: rgb(255 255 255 / 0.1);
-}
-
-.maru-chat .maru-progress-bar:has(.maru-progress) button:focus-visible {
-  outline-color: var(--maru-gold);
-  outline-offset: -3px;
-}
-
-.maru-chat:has(.maru-progress) .maru-map .maru-pin.chosen:not(.excluded) {
-  background: var(--maru-gold);
-  border-color: var(--maru-accent-stroke);
-  box-shadow: 0 2px 8px rgb(42 40 38 / 0.22);
-}
-
-.maru-chat:has(.maru-progress) .maru-map .maru-pin.chosen:not(.excluded)::after {
-  border-color: var(--maru-accent-stroke);
-}
-
-.maru-chat:has(.maru-progress) .maru-map .maru-pin.chosen:not(.excluded) :is(.maru-pin-name, .maru-pin-status) {
-  color: var(--maru-charcoal);
-}
-
-.maru-chat:has(.maru-progress) .maru-result-detail .maru-primary {
-  background: var(--maru-charcoal);
-  border-color: var(--maru-charcoal);
-  color: var(--maru-paper);
-  border-radius: 8px;
-}
-
-.maru-chat:has(.maru-progress) .maru-result-detail .maru-primary:hover:not(:disabled) {
-  background: #474441;
-  border-color: #474441;
-}

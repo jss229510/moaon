@@ -49,6 +49,32 @@ class MaruCoordinatorProxyTest {
     }
 
     @Test
+    void routesWelcomeMessageWithoutWorkplaceOrConversation() throws Exception {
+        when(response.body()).thenReturn("{\"agent\":\"policy\"}".getBytes(StandardCharsets.UTF_8));
+        mvc.perform(post("/api/my/maru/journey/route").principal(() -> "user-a")
+                        .header("Authorization", "Bearer user-token").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"message\":\"  rent support  \"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.agent").value("policy"));
+        var request = ArgumentCaptor.forClass(HttpRequest.class);
+        verify(client).send(request.capture(), any());
+        assertEquals("/internal/ai/v1/journey/route", request.getValue().uri().getPath());
+        assertEquals("{\"message\":\"rent support\"}", body(request.getValue()));
+        assertEquals("user-a", request.getValue().headers().firstValue("X-Authenticated-User").orElseThrow());
+    }
+
+    @Test
+    void rejectsInvalidOrUnauthenticatedWelcomeRouteBeforeForwarding() throws Exception {
+        mvc.perform(post("/api/my/maru/journey/route").header("Authorization", "Bearer user-token")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"message\":\"hello\"}"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/my/maru/journey/route").principal(() -> "user-a")
+                        .header("Authorization", "Bearer user-token").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"message\":\"   \"}"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(client);
+    }
+
+    @Test
     void createsAndRestoresConversationWithAuthenticatedServerHeaders() throws Exception {
         mvc.perform(post("/api/my/maru/conversations").principal(() -> "user-a")
                         .header("Authorization", "Bearer user-token"))

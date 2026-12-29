@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from "react";
-import { FiChevronDown, FiThumbsUp } from "react-icons/fi";
+import { FiChevronDown, FiMessageCircle, FiThumbsUp } from "react-icons/fi";
 import { getServerSession } from "../../utils/apiClient";
 
 const sampleReviews = [
@@ -135,41 +135,23 @@ export default function MaruSampleReviews({ preferences = [], listingId }) {
     }
   }
 
-  return <section className="px-3.5 pb-3.5" aria-label="마루 예시 거주 후기">
-    <button type="button" aria-expanded={open} aria-controls={open ? listId : undefined}
-      onClick={() => setOpen(value => !value)}
-      className="flex w-full cursor-pointer items-center gap-2 rounded-lg border border-stone-200 bg-white px-3.5 py-3 text-left text-sm font-bold text-stone-900 hover:bg-stone-50">
-      <span>예시 거주 후기 <span className="text-emerald-800">{reviews.length}</span></span>
-      <FiChevronDown aria-hidden="true" className={open ? "ml-auto shrink-0 rotate-180" : "ml-auto shrink-0"} />
-    </button>
-
-    {open && <div id={listId} className="px-1 pb-1 pt-3">
-      <p className="m-0 text-xs leading-relaxed text-stone-600">
-        <strong className="text-stone-800">시연용 가상 후기</strong> · 추천 점수와 순위 계산에서 제외돼요.
-      </p>
-      <ol aria-label="예시 거주 후기 목록" className="m-0 mt-1 list-none divide-y divide-stone-200 p-0">
-        {(showAll ? reviews : reviews.slice(0, previewCount)).map(review => <li key={review.id} className="py-4">
-          <article aria-label={review.author + "의 예시 후기"}>
-            <header className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-stone-600">
-              <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-stone-100 font-bold text-stone-600">
-                {review.author[0]}
-              </span>
-              <strong className="font-semibold text-stone-900">{review.author}</strong>
-              <span className="rounded-md bg-emerald-50 px-1.5 py-0.5 font-medium text-emerald-900">{review.stay} 거주</span>
-              <span>{review.posted}</span>
-            </header>
-            <p className="m-0 mt-2 break-keep text-sm leading-relaxed text-stone-900">{review.text}</p>
-            <span className="mt-2 inline-flex items-center gap-1.5 text-xs text-stone-600">
-              <FiThumbsUp aria-hidden="true" /> 도움돼요 {review.helpful}
-            </span>
-          </article>
-        </li>)}
-      </ol>
-      <button type="button" aria-expanded={showAll} onClick={() => setShowAll(value => !value)}
-        className="w-full cursor-pointer rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm font-semibold text-stone-800 hover:bg-stone-50">
-        {showAll ? "후기 접기" : `후기 ${reviews.length}개 모두 보기`}
+  return <section className="px-3.5 pb-3.5" aria-label="마루 예시 후기">
+    <div className="overflow-hidden rounded-xl border border-stone-200 bg-white">
+      <button type="button" aria-expanded={open} aria-controls={open ? listId : undefined}
+        onClick={() => setOpen(value => !value)}
+        className="flex w-full cursor-pointer items-center gap-2 border-0 bg-white px-3.5 py-3 text-left text-sm font-bold text-stone-900 hover:bg-stone-50">
+        <FiMessageCircle aria-hidden="true" className="shrink-0 text-stone-500" />
+        <span>{open ? "예시 후기" : "예시 후기 보기"}</span>
+        <span className="rounded-full bg-stone-100 px-2 py-0.5 text-xs text-stone-700">{reviews.length}개</span>
+        <FiChevronDown aria-hidden="true" className={open ? "ml-auto shrink-0 rotate-180" : "ml-auto shrink-0"} />
       </button>
-        <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-3">
+
+      {open && <div id={listId} className="border-t border-stone-200">
+        <div className="mx-3.5 mt-3 rounded-lg bg-stone-100 px-3 py-2 text-xs leading-relaxed text-stone-700">
+          <strong>시연용 가상 후기</strong>
+          <p className="m-0 mt-0.5">실제 거주 후기와 무관하며 추천 점수와 순위 계산에서 제외해요.</p>
+        </div>
+        <div className="mx-3.5 mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="m-0 text-sm font-bold text-emerald-950">내 생활선호로 후기 읽기</p>
             <button type="button" disabled={loading || Boolean(summary)} onClick={summarize}
@@ -192,6 +174,33 @@ export default function MaruSampleReviews({ preferences = [], listingId }) {
           {error && <p role="alert" className="mt-2 text-xs leading-relaxed text-red-800">{error}</p>}
         </div>
 
-    </div>}
+        <ol aria-label="예시 후기 목록" className="mx-3.5 my-0 mt-1 list-none divide-y divide-stone-200 p-0">
+          {(showAll ? reviews : reviews.slice(0, previewCount)).map(review => <li key={review.id} className="py-3">
+            <article aria-label={review.author + "의 예시 후기"}>
+              <header className="flex items-center gap-2">
+                <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-stone-100 text-xs font-bold text-stone-700">
+                  {review.author[0]}
+                </span>
+                <div className="min-w-0">
+                  <p className="m-0 text-xs font-bold text-stone-900">{review.author}</p>
+                  <div className="flex flex-wrap items-center gap-x-2 text-xs text-stone-600">
+                    <span>{review.stay} 거주</span>
+                    <span>{review.posted}</span>
+                  </div>
+                </div>
+              </header>
+              <p className="m-0 mt-1 break-keep text-xs leading-relaxed text-stone-700">{review.text}</p>
+              <span className="mt-2 inline-flex items-center gap-1 rounded-md bg-stone-100 px-2 py-1 text-xs text-stone-700">
+                <FiThumbsUp aria-hidden="true" /> 도움돼요 {review.helpful}
+              </span>
+            </article>
+          </li>)}
+        </ol>
+        <button type="button" aria-expanded={showAll} onClick={() => setShowAll(value => !value)}
+          className="mx-3.5 mb-3 cursor-pointer rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-stone-800 hover:bg-stone-50">
+          {showAll ? "후기 접기" : `후기 ${reviews.length}개 모두 보기`}
+        </button>
+      </div>}
+    </div>
   </section>;
 }

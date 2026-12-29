@@ -22,12 +22,17 @@ from app.orchestration.agents import AgentRegistry
 from app.orchestration.errors import CoordinationError
 from app.orchestration.gateway import Principal, SpringGateway
 from app.orchestration.first_stage import FirstStagePreparation, prepare_first_stage
-from app.orchestration.interpreter import HybridInterpreter, OpenAIInterpreter, RuleInterpreter
+from app.orchestration.interpreter import HybridInterpreter, JourneyRoute, OpenAIInterpreter, RuleInterpreter
 from app.orchestration.models import Agent, Reply, SavedHomePolicies, SavedHomeSelection, Turn
 from app.orchestration.service import Orchestrator
 from app.orchestration.store import StateStore
 from app.graph.workflow import graph
 from app.schemas.contracts import RunRequest, RunResponse
+
+
+class JourneyRouteRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    message: Annotated[str, StringConstraints(strict=True, strip_whitespace=True, min_length=1, max_length=500)]
 
 
 class PolicyRagRequest(BaseModel):
@@ -171,6 +176,20 @@ def create_app(orchestrator=None, *, service_token=None, testing=False, property
         return Principal(x_authenticated_user, x_user_authorization)
 
     application.include_router(create_ranking_router(principal))
+
+    @application.post("/internal/ai/v1/journey/route", response_model=JourneyRoute)
+    async def route_journey(body: JourneyRouteRequest, who: Principal = Depends(principal)):
+        spring = os.environ.get("MARU_SPRING_ORIGIN")
+        key = os.environ.get("OPENAI_API_KEY")
+        if not spring or not key:
+            raise CoordinationError("SERVICE_NOT_CONFIGURED", 503)
+        try:
+            gateway = SpringGateway(spring)
+        except ValueError:
+            raise CoordinationError("SERVICE_NOT_CONFIGURED", 503) from None
+        await gateway.authorize(who)
+        interpreter = OpenAIInterpreter(key, os.environ.get("MOAON_OPENAI_MODEL", "gpt-4.1-mini"))
+        return await interpreter.route_journey(body.message)
 
     @application.post("/internal/ai/v1/policies/questions", response_model=PolicyRagResponse)
     async def policy_question(body: PolicyRagRequest, response: Response, who: Principal = Depends(principal)):

@@ -196,6 +196,20 @@ public class MaruChatController {
         return forwardCoordinator("/internal/ai/v1/first-stage-preparation", null, authorization, principal);
     }
 
+    public record JourneyRouteRequest(@NotBlank @Size(max = 500) String message) {}
+
+    @PostMapping(path = "/api/my/maru/journey/route", consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<byte[]> routeJourney(@Valid @RequestBody JourneyRouteRequest request,
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization, Principal principal) {
+        try {
+            byte[] body = FACTS_READER.writeValueAsBytes(Map.of("message", request.message().strip()));
+            return forwardCoordinator("/internal/ai/v1/journey/route", body, authorization, principal);
+        } catch (JacksonException failure) {
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY).build();
+        }
+    }
+
     public record JourneyTurn(@NotNull UUID requestId, @NotNull @PositiveOrZero Long expectedRevision,
                               @Size(min = 1, max = 128) String selectedId, UUID offerRequestId) {}
 

@@ -788,7 +788,7 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
           <div className="map-search-info-tags">{activeListing.options.map((option) => <span key={option}>{option}</span>)}</div>
         </div>
         {maruSearch && isRealRental(activeListing) && (
-          <MaruSampleReviews key={activeListing.id} preferences={maruSearch.reviewPreferences
+          <MaruSampleReviews key={activeListing.id} listingId={activeListing.id} preferences={maruSearch.reviewPreferences
             ?? maruSearch.preferences?.map(preference => preference.label)} />
         )}
         <b style={{ display: "block", padding: "12px 12px 4px", fontSize: 13 }}>주변 시설</b>
