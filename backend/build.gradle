@@ -63,6 +63,6 @@ tasks.named('test') {
 tasks.register('bootstrapAdmin', JavaExec) {
     classpath = sourceSets.main.runtimeClasspath
     mainClass = 'com.housing.domain.admin.AdminBootstrapCommand'
-    args = [providers.gradleProperty('adminEmail').orElse('').get()]
+    args = [providers.gradleProperty('adminLoginId').orElse('').get()]
     standardInput = System.in
 }

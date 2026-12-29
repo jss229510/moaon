@@ -2,7 +2,7 @@
 import React, { useState } from "react";
 
 export default function AdminLoginPage({ onLogin }) {
-  const [email, setEmail] = useState("");
+  const [loginId, setLoginId] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -15,9 +15,9 @@ export default function AdminLoginPage({ onLogin }) {
       const response = await fetch("/api/admin/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ loginId: loginId.trim(), password }),
       });
-      if (!response.ok) throw new Error("이메일 또는 비밀번호를 확인해 주세요.");
+      if (!response.ok) throw new Error("아이디 또는 비밀번호를 확인해 주세요.");
       const session = await response.json();
       if (!session.token) throw new Error("관리자 인증 응답이 올바르지 않습니다.");
       setPassword("");
@@ -37,8 +37,8 @@ export default function AdminLoginPage({ onLogin }) {
         <ul><li>최초 생성된 관리자 1개 계정</li><li>회원 로그인과 분리된 인증</li><li>실제 작업은 서버에서 권한 확인</li></ul>
       </section>
       <section className="admin-login-form-panel"><form onSubmit={submit}>
-        <small>ADMIN CONSOLE</small><h2>관리자 로그인</h2><p>등록된 관리자 이메일로 접속합니다.</p>
-        <label>이메일<input type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
+        <small>ADMIN CONSOLE</small><h2>관리자 로그인</h2><p>등록된 관리자 아이디로 접속합니다.</p>
+        <label>아이디<input type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={255} value={loginId} onChange={(event) => setLoginId(event.target.value)} required /></label>
         <label>비밀번호<input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
         {error && <p className="admin-login-error" role="alert">{error}</p>}
         <button type="submit" disabled={loading}>{loading ? "확인 중..." : "로그인"}</button>

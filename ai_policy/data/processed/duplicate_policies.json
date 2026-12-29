@@ -459,7 +459,7 @@
         "plcyNm": "2026 청년 월세 지원",
         "original_file": "housing.json",
         "duplicate_file": "monthly_rent.json",
-        "same_content": true
+        "same_content": false
     },
     {
         "plcyNo": "20261021005400214182",
@@ -1376,7 +1376,7 @@
         "plcyNm": "2026 청년 월세 지원",
         "original_file": "housing.json",
         "duplicate_file": "youth.json",
-        "same_content": true
+        "same_content": false
     },
     {
         "plcyNo": "20261021005400214207",
