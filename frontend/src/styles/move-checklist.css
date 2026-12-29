@@ -32,3 +32,18 @@
   font-weight: 700;
 }
 .move-checklist :is(.checklist-add, .checklist-memo, input[type="checkbox"]):disabled { cursor: not-allowed; opacity: 0.45; }
+
+/* 모두 완료: 안내와 목록을 다시 펼치는 버튼 */
+.checklist-complete { display: grid; justify-items: center; gap: 12px; }
+.checklist-complete + :is(.checklist-list, .checklist-empty) { margin-top: 12px; }
+.checklist-complete button {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid #d3d1cc;
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: #2a2826;
+  font-size: 13px;
+  font-weight: 700;
+}
+.checklist-complete button:hover { border-color: #2a2826; }
