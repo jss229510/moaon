@@ -734,7 +734,7 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
 
   const openCompare = () => {
     if (selected.length >= 2) {
-      recordRegionComparison(selected.map(({ title, location, rent, maintenance, area, score }) => ({ title, location, rent, maintenance, area, score })));
+      recordRegionComparison(selected);
     }
     compareRef.current?.showModal();
   };
@@ -815,7 +815,7 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
         }
       `}</style>}
       {journeyRanked ? <h2>이 동네 추천 매물 보기</h2> : <>
-      <PageHeader title="매물 검색" description={fixedRegion ? `${fixedRegion} 주변에서 집 비교에 담을 매물을 골라 주세요.` : "지역과 매물을 지도에서 찾고 최대 3개까지 비교할 수 있어요."}>
+      <PageHeader title="매물 검색" description={fixedRegion ? `${fixedRegion} 주변에서 집 비교에 담을 매물을 골라 주세요.` : undefined}>
         {!fixedRegion && <div className="map-search-steps"><span><i>1</i> 주소 검색</span><span><i>2</i> 목록이나 지도에서 선택</span><span><i>3</i> 최대 3개 비교</span></div>}
       </PageHeader>
       {!fixedRegion && <form className="map-search-form" onSubmit={(event) => { event.preventDefault(); runSearch(searchText); }}>

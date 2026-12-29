@@ -1,6 +1,5 @@
 // 계약서 상태와 효과를 관리합니다.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { contractSamples } from "../mocks/contracts";
 import { apiRequest } from "../utils/apiClient";
 import { loadUserState, saveUserState } from "../utils/userStateSync";
 
@@ -26,19 +25,15 @@ export function useContracts() {
     setError("");
     try {
       const saved = await loadUserState("contracts");
-      if (Array.isArray(saved)) {
-        contractsRef.current = saved;
-        setContracts(saved);
-      } else {
-        // 처음 쓰는 사용자는 예시 5건으로 시작하고, 이후 수정·삭제가 이어지도록 서버에 저장합니다.
-        saveContracts(contractSamples);
-      }
+      const list = Array.isArray(saved) ? saved : [];
+      contractsRef.current = list;
+      setContracts(list);
     } catch {
       setError("계약서 목록을 불러오지 못했어요. 다시 로그인한 뒤 시도해 주세요.");
     } finally {
       setIsLoading(false);
     }
-  }, [saveContracts]);
+  }, []);
 
   useEffect(() => {
     load();
@@ -50,7 +45,6 @@ export function useContracts() {
       id: makeId(),
       status: "분석 전",
       uploadedAt: new Date().toLocaleDateString("ko-KR"),
-      disposalDue: "D-30",
       summary: "분석을 시작할 준비가 됐어요.",
       ...values,
     };

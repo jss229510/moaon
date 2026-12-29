@@ -36,7 +36,7 @@
 .mo-history input[type=file] { display:block; max-width:100%; }
 /* 보관된 서류 목록 */
 .mo-archive { border:1px solid #dee4e2; border-radius:16px; padding:20px; margin-bottom:18px; background:white; }
-.mo-archive h2 { margin:0; font-size:20px; }
+.mo-archive h2 { margin:0 0 14px; font-size:20px; }
 .mo-archive article { padding:14px 0 6px; border-top:1px solid #e3e7e6; }
 .mo-archive time { margin-left:10px; color:#63716b; font-size:12px; }
 @media(max-width:720px) {

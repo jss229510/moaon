@@ -18,9 +18,7 @@
   align-items: center;
   gap: 18px;
 }
-.saved-policies .sp-head h2 { margin: 0; font-size: 20px; letter-spacing: -0.02em; }
-.saved-policies .sp-head h2 span { margin-left: 4px; color: var(--color-accent-hover, #a88b52); }
-.saved-policies .sp-head p { margin: 6px 0 0; color: var(--sp-muted); font-size: 13px; line-height: 1.55; }
+.saved-policies .sp-head p { margin: 0; color: var(--sp-muted); font-size: 13px; line-height: 1.55; }
 .my-page .my-content .saved-policies button.sp-find {
   display: inline-flex;
   flex: none;

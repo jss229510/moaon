@@ -1,13 +1,11 @@
 /* 역할: 마이페이지 요약 대시보드의 선택 주거지와 준비 현황을 표시합니다. */
 .dashboard-overview { min-width: 0; }
 /* 대시보드 제목과 공통 버튼 */
-.dashboard-overview-heading { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
-.dashboard-overview-heading p { margin: 0 0 8px; color: #817b72; font-size: 12px; }
+.dashboard-overview-heading { margin-bottom: 24px; }
 .dashboard-overview-heading h2 { margin: 0; font-size: clamp(20px, 1.8vw, 26px); font-weight: 600; line-height: 1.5; letter-spacing: -.04em; }
 .dashboard-overview button { min-height: 42px; padding: 9px 14px; border: 1px solid #ddd9d2; border-radius: 5px; background: #fff; color: #282622; font: inherit; font-size: 13px; cursor: pointer; }
 .dashboard-overview button:hover { background: #f1efeb; border-color: #aaa297; }
 .dashboard-overview button:focus-visible { outline: 2px solid #282622; outline-offset: 3px; }
-.dashboard-overview-heading > button { flex-shrink: 0; }
 /* 대시보드 카드 배치 */
 .dashboard-overview-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); border: 1px solid #e0dcd5; border-radius: 8px; background: #fff; }
 .dashboard-home-summary, .dashboard-preparation { padding: 26px; min-width: 0; }
@@ -44,9 +42,22 @@
  .dashboard-home-summary { border-right: 0; border-bottom: 1px solid #e0dcd5; }
 }
 @media (max-width: 600px) {
- .dashboard-overview-heading { align-items: flex-start; flex-direction: column; gap: 14px; }
  .dashboard-home-summary, .dashboard-preparation { padding: 20px; }
  .dashboard-home-summary .dashboard-home-name { font-size: 21px; }
  .dashboard-home-summary dl { gap: 18px; }
  .dashboard-home-summary dd { font-size: 16px; }
 }
+
+/* 할 일 목록 아래 안내: 남은 입주 전 할 일, 입주 예정일 등록 */
+.my-page .my-content .dashboard-preparation button.dashboard-preparation-note {
+  display: block;
+  margin: 10px 0 0;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+}
+.my-page .my-content .dashboard-preparation button.dashboard-preparation-note:hover { color: var(--color-primary-strong); }

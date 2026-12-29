@@ -2,7 +2,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   FaChartBar,
-  FaCheckCircle,
   FaChevronDown,
   FaCommentDots,
   FaFileAlt,
@@ -19,23 +18,24 @@ export const menus = [
   ["journey-dashboard", "이사 일정·현황", FaHome],
   ["maru", "개인비서 마루", FaCommentDots],
   ["conditions", "내 이사 조건", FaMapMarkerAlt],
-  ["favorites", "관심 목록", FaHeart],
+  ["favorites", "관심 지역", FaHeart],
   ["history", "비교 기록", FaChartBar],
   ["policies", "관심 정책", FaHeart],
   ["documents", "계약서 분석 내역", FaFileAlt],
-  ["checklist", "이사 체크리스트", FaCheckCircle],
   ["account", "계정 정보", FaUserCircle],
 ];
 // 사이드바는 단일 메뉴와 접히는 그룹으로 나눠 보여줍니다.
 const menuGroups = [
   { id: "dashboard" },
   { id: "maru" },
-  // 이사 관련 화면은 모두 '이사 관리'에 모으고, 실제 이사 순서(현황 → 조건 → 계약 → 체크리스트)대로 둡니다.
-  { id: "move", label: "이사 관리", icon: FaTruckMoving, items: ["journey-dashboard", "conditions", "documents", "checklist"] },
+  // 이사 관련 화면은 모두 '이사 관리'에 모으고, 실제 이사 순서(현황 → 조건 → 계약)대로 둡니다. 이사 체크리스트는 '이사 일정·현황' 화면 안에 있습니다.
+  { id: "move", label: "이사 관리", icon: FaTruckMoving, items: ["journey-dashboard", "conditions", "documents"] },
   { id: "saved", label: "관심·기록", icon: FaFolderOpen, items: ["favorites", "history", "policies"] },
   { id: "account" },
 ];
 const menuById = Object.fromEntries(menus.map((menu) => [menu[0], menu]));
+// 다른 화면의 바로가기도 이 이름을 써서 메뉴·제목·바로가기가 서로 달라지지 않게 합니다.
+export const menuLabel = (id) => menuById[id][1];
 const groupOf = (section) => menuGroups.find((group) => group.items?.includes(section))?.id;
 
 export default function MySidebar({ active, onSelect, userName }) {

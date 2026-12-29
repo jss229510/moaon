@@ -135,10 +135,7 @@ export default function SavedPolicies({ onNavigate }) {
   return (
     <section className="saved-policies">
       <header className="sp-head">
-        <div>
-          <h2>관심 표시한 정책 <span>{ids.length}</span></h2>
-          <p>신청 상태와 기간은 각 기관 자료 기준이에요. 신청 전에 공고 원문을 꼭 확인해 주세요.</p>
-        </div>
+        <p>신청 상태와 기간은 각 기관 자료 기준이에요. 신청 전에 공고 원문을 꼭 확인해 주세요.</p>
         <button type="button" className="sp-find my-btn-own" onClick={() => onNavigate?.("support")}>
           정책 더 찾아보기 <FaArrowRight aria-hidden="true" />
         </button>

@@ -28,7 +28,7 @@
   line-height: 1;
 }
 
-/* 알림 패널 */
+/* 알림 패널: 마이페이지와 같은 차콜 머리 + 연회색 바탕 + 흰 카드 */
 .notification-panel {
   position: absolute;
   z-index: 60;
@@ -37,10 +37,15 @@
   width: 360px;
   max-width: calc(100vw - 32px);
   overflow: hidden;
-  border: 1px solid #e4e3e0;
-  border-radius: 14px;
-  background: var(--surface-card);
-  box-shadow: 0 20px 48px #23222033;
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
+  background: var(--color-surface-soft);
+  box-shadow: 0 24px 48px -20px rgb(var(--color-primary-rgb) / 0.4), 0 2px 6px rgb(var(--color-primary-rgb) / 0.06);
+  color: var(--color-text);
+  /* 헤더의 줄바꿈 금지(nowrap)가 알림 글까지 내려와 잘리지 않게 되돌립니다. */
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
   animation: notification-enter 0.18s ease-out both;
 }
 
@@ -48,127 +53,155 @@
   from { opacity: 0; transform: translateY(-6px); }
   to { opacity: 1; transform: translateY(0); }
 }
-
-.notification-panel-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 15px 18px;
-  border-bottom: 1px solid #f6f6f4;
+@media (prefers-reduced-motion: reduce) {
+  .notification-panel { animation: none; }
 }
 
-.notification-panel-head b {
-  color: #232220;
-  font-size: 15px;
+/* 패널 위쪽 차콜 띠(장식) */
+.notification-panel-head { height: 10px; background: var(--color-primary); }
+
+/* 받은 알림이 없을 때 */
+.notification-blank {
+  display: grid;
+  justify-items: center;
+  margin: 14px 14px 0;
+  padding: 26px 22px 24px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface);
+  text-align: center;
+}
+.notification-blank-icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  margin-bottom: 13px;
+  border-radius: 50%;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-ink);
+  font-size: 19px;
+}
+.notification-blank strong { font-size: 15px; font-weight: 700; letter-spacing: -0.02em; }
+.notification-blank p {
+  max-width: 250px;
+  margin: 7px 0 0;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  line-height: 1.6;
+  text-wrap: balance;
 }
 
-.notification-panel-head button {
+/* 알림 목록 */
+.notification-inbox ul {
+  max-height: min(380px, calc(100dvh - 260px));
+  margin: 14px 14px 0;
   padding: 0;
-  border: 0;
-  background: transparent;
-  color: #2a2826;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.notification-panel-head button:disabled {
-  color: #6a6762;
-  cursor: default;
-}
-
-.notification-panel ul {
-  max-height: 380px;
-  margin: 0;
-  padding: 6px;
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-primary-tint) transparent;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface);
   list-style: none;
 }
-
-.notification-panel li button {
+.notification-inbox li + li { border-top: 1px solid var(--color-surface-soft); }
+.notification-item {
   position: relative;
   display: flex;
   align-items: flex-start;
   gap: 12px;
   width: 100%;
-  padding: 12px;
+  padding: 14px;
   border: 0;
-  border-radius: 10px;
   background: transparent;
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
+  transition: background-color 0.15s ease;
 }
-
-.notification-panel li button:hover { background: #f6f6f4; }
-
-.notification-panel li button.unread:after {
+.notification-item:hover { background: var(--color-surface-soft); }
+.housing-app .notification-item:focus-visible { outline-width: 2px; outline-offset: -3px; border-radius: 13px; }
+.notification-item.unread::after {
   content: "";
   position: absolute;
-  top: 16px;
-  right: 12px;
+  top: 19px;
+  right: 14px;
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #2a2826;
+  background: var(--color-accent);
 }
-
-/* 알림 유형별 아이콘 */
 .notification-icon {
   display: grid;
-  place-items: center;
   flex: none;
+  place-items: center;
   width: 36px;
   height: 36px;
-  border-radius: 10px;
-  font-size: 17px;
+  border-radius: 11px;
+  background: var(--color-surface-soft);
+  color: var(--color-primary-strong);
+  font-size: 16px;
 }
-
-.notification-icon.market { background: #fdecec; color: #e5484d; }
-.notification-icon.property { background: #f1f1ef; color: #2a2826; }
-.notification-icon.support { background: #fff4e0; color: #d98a00; }
-.notification-icon.document { background: #e8effc; color: #3a6fdc; }
-
-/* 알림 내용 */
-.notification-body {
-  display: grid;
-  gap: 3px;
-  min-width: 0;
-  padding-right: 14px;
+.notification-item.unread .notification-icon { background: var(--color-accent-soft); color: var(--color-accent-ink); }
+.notification-body { display: grid; gap: 3px; min-width: 0; padding-right: 16px; }
+.notification-body b { font-size: 14px; font-weight: 700; letter-spacing: -0.01em; }
+.notification-body span {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
+/* 누른 알림은 내용을 전부 펼칩니다. */
+.notification-inbox li.open .notification-body span { display: block; white-space: pre-wrap; }
+.notification-body small { margin-top: 2px; color: var(--color-text-muted); font-size: 12px; }
+.notification-item:not(.unread) .notification-body b { color: var(--color-text-secondary); font-weight: 600; }
+.notification-note { margin: 10px 18px 0; color: var(--color-text-muted); font-size: 12px; line-height: 1.5; }
 
-.notification-body b {
-  color: #232220;
+/* 버튼: 마이페이지 버튼과 같은 모양 */
+.notification-link,
+.notification-settings {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font: inherit;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.notification-link {
+  min-height: 38px;
+  margin: 0 14px 14px 62px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 11px;
+  background: var(--color-background);
+  color: var(--color-primary-strong);
   font-size: 13px;
 }
-
-.notification-body span {
-  color: #4a4845;
-  font-size: 12px;
-  line-height: 1.5;
+.notification-link:hover { border-color: var(--color-primary-tint); background: var(--color-border); }
+.notification-panel-foot { padding: 14px; }
+.notification-settings {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--color-primary-strong);
+  border-radius: 12px;
+  background: var(--color-primary-strong);
+  color: var(--color-surface);
+  font-size: 14px;
+  box-shadow: 0 6px 16px -10px rgb(var(--color-primary-rgb) / 0.7);
 }
-
-.notification-body small {
-  color: #6a6762;
-  font-size: 11px;
-}
-
-.notification-panel li button:not(.unread) .notification-body b,
-.notification-panel li button:not(.unread) .notification-body span {
-  color: #6a6762;
-}
+.notification-settings:hover { border-color: var(--color-primary-hover); background: var(--color-primary-hover); }
 
 @media (max-width: 760px) {
   .housing-app > .header .header-notification-button { font-size: 16px; }
   .notification-panel { position: fixed; top: 64px; right: 16px; left: 16px; width: auto; max-width: none; }
 }
-
-/* 알림 목록과 상세 화면 */
-.notification-inbox { min-width: 0; overflow-wrap: anywhere; }
-.notification-inbox ul { margin: 0; padding: 0; list-style: none; }
-.notification-inbox li > button { display: flex; width: 100%; gap: 12px; text-align: left; white-space: normal; }
-.notification-inbox .notification-body { min-width: 0; overflow-wrap: anywhere; }
-.notification-detail { padding: 16px; border-top: 1px solid var(--color-border); }
-.notification-detail p { white-space: pre-wrap; overflow-wrap: anywhere; }
-.notification-empty { padding: 16px; line-height: 1.6; overflow-wrap: anywhere; }

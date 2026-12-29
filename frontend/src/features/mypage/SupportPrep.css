@@ -1,0 +1,11 @@
+/* 지역 주거지원 카드 안: 지원 정책 신청 준비 목록과 지역 변경 안내 */
+.support-prep { align-self: stretch; margin-bottom: 14px; padding-top: 14px; border-top: 1px solid var(--color-border); }
+.support-prep h3 { margin: 0; color: var(--color-text); font-size: 14px; font-weight: 700; }
+.support-prep ul { display: grid; gap: 8px; margin: 10px 0 16px; padding: 0; list-style: none; }
+.support-prep li { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--color-text-secondary); font-size: 13px; }
+.support-prep li b { font-weight: 600; }
+.support-prep li span { flex: none; padding: 3px 7px; border-radius: 6px; background: var(--color-surface-soft); font-size: 11px; font-weight: 600; }
+.support-prep p { margin: 6px 0 0; color: var(--color-text-muted); font-size: 12px; line-height: 1.6; word-break: keep-all; }
+/* 카드 바닥: 정책 모아 보기 버튼과 공식 신청 창구 링크 */
+.support-prep-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: auto; }
+.support-prep-actions a { color: var(--color-primary-strong); font-size: 13px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }

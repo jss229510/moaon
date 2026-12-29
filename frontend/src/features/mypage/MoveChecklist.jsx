@@ -1,5 +1,5 @@
-// 마이페이지 "이사 체크리스트" 화면입니다.
-import React, { useEffect, useState } from "react";
+// 마이페이지 "이사 일정·현황" 화면 아래쪽의 이사 체크리스트입니다.
+import React, { useEffect, useRef, useState } from "react";
 import { FaChevronRight, FaExternalLinkAlt, FaFileAlt, FaLandmark, FaPen, FaPlus, FaTrashAlt } from "react-icons/fa";
 import { links } from "../../links";
 import { loadUserState, saveUserState } from "../../utils/userStateSync";
@@ -10,7 +10,6 @@ const checklistSeed = [
     stage: "계약 전",
     title: "등기부등본 확인하기",
     description: "소유자, 근저당권, 선순위 권리를 확인해요.",
-    due: 2,
     link: "계약서 분석 내역",
     region: false,
   },
@@ -19,7 +18,6 @@ const checklistSeed = [
     stage: "계약 전",
     title: "계약서 초안 검토 요청하기",
     description: "특약과 보증금 반환 조건을 미리 점검해요.",
-    due: 3,
     link: "계약서 분석 내역",
     region: false,
   },
@@ -28,7 +26,6 @@ const checklistSeed = [
     stage: "계약 시",
     title: "확정일자 받기",
     description: "계약 후 주민센터 또는 온라인에서 신청해요.",
-    due: 5,
     link: "주거지원 정책",
     region: false,
   },
@@ -37,7 +34,6 @@ const checklistSeed = [
     stage: "입주 전후",
     title: "전입신고",
     description: "새 주소지 관할 주민센터 또는 온라인으로 처리해요.",
-    due: 1,
     link: "주거지원 정책",
     region: true,
   },
@@ -46,7 +42,6 @@ const checklistSeed = [
     stage: "입주 전후",
     title: "주거지원 신청 서류 준비",
     description: "지역별 공고와 필요 서류를 함께 확인해요.",
-    due: 7,
     link: "주거지원 정책",
     region: true,
   },
@@ -81,10 +76,26 @@ function cacheChecklist(items) {
   }
 }
 
-// journey를 주면(마이페이지 '이사 체크리스트') 고른 집의 이사 준비·입주 후 할 일을 같은 목록에 함께 보여 줍니다.
+// journey를 주면 고른 집의 이사 준비·입주 후 할 일을 같은 목록에 함께 보여 줍니다.
 // 그 할 일은 집마다 이사 계획(plan)에 저장되므로 체크도 journey.onToggle로 이사 계획에 기록합니다.
-export default function MoveChecklist({ conditionDraft, onOpenTab, journey = null, initialStage = "계약 전" }) {
-  const [stage, setStage] = useState(initialStage);
+export default function MoveChecklist({ onOpenTab, journey = null, openStage }) {
+  const [stage, setStage] = useState(openStage ?? "계약 전");
+  const sectionRef = useRef(null);
+  // 다른 화면의 바로가기로 들어오면 해당 탭을 열고 체크리스트가 보이는 위치로 이동합니다.
+  useEffect(() => {
+    if (!openStage) return;
+    setStage(openStage);
+    sectionRef.current?.scrollIntoView({ block: "start" });
+  }, [openStage]);
+  // 같은 화면의 "입주 후 할 일 보기" 버튼으로 요청한 탭도 똑같이 엽니다. 누를 때마다 새 객체라 같은 탭을 다시 눌러도 이동합니다.
+  const stageRequest = journey?.stageRequest;
+  useEffect(() => {
+    if (!stageRequest) return;
+    setStage(stageRequest.stage);
+    setShowCompleted(true);
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    sectionRef.current?.scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
+  }, [stageRequest]);
   const [items, setItems] = useState(loadCachedChecklist);
   // 로그인하면 브라우저 캐시가 비워지므로 서버 기록을 먼저 불러옵니다.
   // 불러오기 전이나 실패했을 때 고치면 기본 목록이 서버 기록을 덮어쓰므로, "ready"가 될 때까지 수정을 막습니다.
@@ -177,14 +188,10 @@ export default function MoveChecklist({ conditionDraft, onOpenTab, journey = nul
     setMemoTarget({ id: "add", title: "새 체크리스트 항목", memo: "" });
   const removeCustomItem = (id) => updateItems((current) => current.filter((item) => item.id !== id));
   return (
-    <section className="move-checklist">
+    <section className="move-checklist" ref={sectionRef}>
       <main className="move-checklist-main">
         <header className="checklist-head">
-          <div>
-            {/* 마이페이지 '이사 체크리스트' 화면은 페이지 제목이 같으므로 안쪽 제목을 숨깁니다. */}
-            {!journey && <h2>이사 체크리스트</h2>}
-            <p>계약부터 입주 후까지 할 일을 순서대로 확인하세요.</p>
-          </div>
+          <h2>이사 체크리스트</h2>
           <button type="button" className="checklist-add" onClick={addItem} disabled={locked}>
             <FaPlus aria-hidden="true" />
             항목 추가
@@ -277,13 +284,6 @@ export default function MoveChecklist({ conditionDraft, onOpenTab, journey = nul
                     {item.memo && <span>{item.memo}</span>}
                   </div>
                 </div>
-                {item.due && (
-                  <span
-                    className={`checklist-due ${item.due <= 3 ? "warn" : ""}`}
-                  >
-                    D-{item.due}
-                  </span>
-                )}
                 {/* 고른 집의 할 일은 이사 계획에 저장되는 고정 항목이라 메모·삭제 버튼을 두지 않습니다. */}
                 {!item.fromJourney && <button
                   type="button"
@@ -310,36 +310,6 @@ export default function MoveChecklist({ conditionDraft, onOpenTab, journey = nul
         )}
         {journey && stage === "이사 준비" && journey.quoteLink}
       </main>
-      <aside className="checklist-aside">
-        <section className="checklist-aside-card">
-          <h3>지원 정책 신청 준비</h3>
-          <ul className="checklist-policy-list">
-            <li>
-              <b>청년 월세 지원</b>
-              <span>서류 확인 전</span>
-            </li>
-            <li>
-              <b>LH·SH 청약</b>
-              <span>공고 확인 필요</span>
-            </li>
-            <li>
-              <b>지역 청년 이사 지원</b>
-              <span>지역별 상이</span>
-            </li>
-          </ul>
-          <a href={links.policy} target="_blank" rel="noreferrer">
-            공식 신청 창구로 이동
-          </a>
-        </section>
-        <section className="checklist-aside-card">
-          <h3>지역 변경 안내</h3>
-          <p>
-            {conditionDraft.currentResidence}에서 {conditionDraft.desiredArea}로
-            이사 준비 중이에요. 전입신고와 지역 정책 항목은 이사 지역에 따라
-            자동으로 달라질 수 있어요.
-          </p>
-        </section>
-      </aside>
       {memoTarget && (
         <div className="checklist-memo-modal">
           <form

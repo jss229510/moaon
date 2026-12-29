@@ -13,6 +13,7 @@ import FavoriteRegions from "../features/mypage/FavoriteRegions";
 import CompareHistory from "../features/mypage/CompareHistory";
 import ConditionsDashboard from "../features/mypage/ConditionsDashboard";
 import MoveChecklist from "../features/mypage/MoveChecklist";
+import SupportPrep from "../features/mypage/SupportPrep";
 import AccountSettings, { AccountGuideModal } from "../features/mypage/AccountSettings";
 import MySidebar, { menus } from "../features/mypage/MySidebar";
 import { formatRegionShort, loadMoveConditions } from "../utils/conditionsStore";
@@ -33,9 +34,9 @@ const maruSections = [
   ["alerts", "알림 설정", FaBell],
 ];
 const maruSectionIds = new Set(maruSections.map(([id]) => id));
-// 이사 준비·입주 후 관리는 '이사 체크리스트' 한 화면으로 합쳤습니다. 예전 링크(App·대시보드·알림)는 체크리스트의 해당 탭으로 엽니다.
-const sectionAliases = { moving: "checklist", "move-in": "checklist" };
-const checklistStageBySection = { moving: "이사 준비", "move-in": "입주 전후" };
+// 이사 체크리스트는 '이사 일정·현황' 화면 안에 있습니다. 아래 섹션으로 들어오는 링크(App·대시보드·마루 홈)는 그 화면을 열고 체크리스트의 해당 탭으로 이동합니다.
+const checklistStageBySection = { checklist: "계약 전", moving: "이사 준비", "move-in": "입주 전후" };
+const sectionAliases = Object.fromEntries(Object.keys(checklistStageBySection).map((id) => [id, "journey-dashboard"]));
 
 function MaruHub({ active, onSelect, children }) {
   return (
@@ -91,7 +92,7 @@ function MyPage({
 }) {
   // 이사 조건은 온보딩과 같은 저장소(conditionsStore)를 쓴다. 수정 화면에서 돌아오면 다시 마운트되며 새로 읽는다.
   const [moveConditions] = useState(loadMoveConditions);
-  const checklistPlaces = {
+  const movePlaces = {
     currentResidence:
       formatRegionShort(moveConditions?.region) || "현재 거주지",
     desiredArea: moveConditions?.targetRegions.length
@@ -148,13 +149,13 @@ function MyPage({
     if (active === "history") return <CompareHistory onNavigate={onNavigate} />;
     if (active === "documents")
       return <ContractsPage embedded onNavigate={onNavigate} />;
-    if (section === "journey-dashboard") return journeyPanel(0);
-    if (section === "checklist") {
-      const initialStage = checklistStageBySection[active] ?? "계약 전";
-      return journeyPanel(4, (journey) => (
-        <MoveChecklist key={initialStage} conditionDraft={checklistPlaces} onOpenTab={go} journey={journey} initialStage={initialStage} />
-      ));
-    }
+    if (section === "journey-dashboard")
+      return journeyPanel(0, {
+        supportPrep: <SupportPrep {...movePlaces} />,
+        renderChecklist: (journey) => (
+          <MoveChecklist onOpenTab={go} journey={journey} openStage={checklistStageBySection[active]} />
+        ),
+      });
     if (active === "account")
       return (
         <>
@@ -162,6 +163,8 @@ function MyPage({
             profile={userProfile}
             setProfile={setUserProfile}
             onNotify={onNotify}
+            conditions={moveConditions}
+            onEditConsent={() => (moveConditions ? onEditCondition("consent") : onNavigate("onboarding"))}
           />
           <AccountGuideModal />
         </>

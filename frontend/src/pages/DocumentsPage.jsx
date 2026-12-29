@@ -419,7 +419,7 @@ function DocumentsPage({ onNotify, embedded = false, children }) {
 
   return <section className={`doc-page${embedded ? " is-embedded" : ""}`}>
     {embedded ? stageNavigation : (
-      <PageHeader title="서류 검토" description="단계별로 서류를 연결하고 준비 상태와 분류 결과를 확인하세요.">
+      <PageHeader title="서류 검토">
         {stageNavigation}
       </PageHeader>
     )}
@@ -477,7 +477,7 @@ function DocumentsPage({ onNotify, embedded = false, children }) {
       <StageChecklist group={overview.groups[activeStage]} busy={busy || loading} onCheck={changeCheck} />
     </div>
     <section className="doc-card doc-summary">
-      <div className="doc-summary-head"><h2>서류 검토</h2>
+      <div className="doc-summary-head"><h2>검토 결과</h2>
         {analysis && <span>{analysisFile?.originalName} · 확인할 내용 {warnings.length}건</span>}
       </div>
       {analysis ? <>

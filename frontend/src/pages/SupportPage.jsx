@@ -120,7 +120,7 @@ export default function SupportPage({ initialRegion = "", initialSavedOnly = fal
 
   return <section className="policy-library" aria-labelledby="policy-library-title">
     {/* 마이페이지(관심 정책)에서는 페이지 제목이 이미 있으므로 머리말을 숨깁니다. */}
-    {showHeader && <PageHeader title="주거지원 정책" description="지역과 조건에 맞는 주거지원 정책 자료를 검색하고 확인할 수 있어요." />}
+    {showHeader && <PageHeader title="주거지원 정책" />}
 
     <form className="pl-search-panel" onSubmit={(event) => { event.preventDefault(); setFilters({ ...draft, keyword: draft.keyword.trim() }); setPage(1); }}>
       <div className="pl-search-top"><label className="pl-search-input"><FiSearch /><span className="pl-sr-only">정책명 또는 키워드</span><input value={draft.keyword} onChange={(event) => setDraft({ ...draft, keyword: event.target.value })} placeholder="어떤 지원이 필요하세요? 정책명이나 키워드를 검색해 보세요" /></label><button className="pl-primary cta-button" type="submit"><FiSearch /> 정책 검색</button></div>
@@ -139,7 +139,7 @@ export default function SupportPage({ initialRegion = "", initialSavedOnly = fal
       </aside>
 
       <div className="pl-results">
-        <div className="pl-results-heading"><div><h2>주거지원 정책 자료</h2><p>{preview ? "화면 예시" : "불러온 자료"} <b>{results.length}</b>건{activeFilter && " · 선택한 조건 기준"}</p></div><button type="button" className={`pl-save-filter ${savedOnly ? "is-active" : ""}`} aria-pressed={savedOnly} onClick={() => { setSavedOnly((value) => !value); setPage(1); }}><FiBookmark /> 저장한 자료</button></div>
+        <div className="pl-results-heading"><div>{(embedded || !showHeader) && <h2>주거지원 정책 자료</h2>}<p>{preview ? "화면 예시" : "불러온 자료"} <b>{results.length}</b>건{activeFilter && " · 선택한 조건 기준"}</p></div><button type="button" className={`pl-save-filter ${savedOnly ? "is-active" : ""}`} aria-pressed={savedOnly} onClick={() => { setSavedOnly((value) => !value); setPage(1); }}><FiBookmark /> 저장한 자료</button></div>
         {preview && <div className="pl-example-note"><FiInfo /><span><b>화면 미리보기</b> · 아래는 자료실 구성을 보여주는 예시입니다. 실제 신청 가능한 공고가 아닙니다.</span><button type="button" onClick={changePreview}>예시 닫기</button></div>}
         {!preview && !loading && (error || connected.length < 2 || library.sources.some((source) => source.truncated)) && <div className="pl-connection-note"><FiInfo /><div><b>{error ? "자료 연결을 확인해 주세요" : connected.length === 0 ? "공식 정책 자료를 연결할 준비를 하고 있어요" : "일부 기관의 자료를 표시하고 있어요"}</b><p>{error || (connected.length === 0 ? "연결이 완료되면 이곳에서 지역별 정책과 모집공고를 확인할 수 있어요." : "기관별 연결 상태와 수집 범위에 따라 자료가 일부만 표시될 수 있어요.")}</p></div><button type="button" onClick={() => setReload((value) => value + 1)} aria-label="정책 자료 다시 불러오기"><FiRefreshCw /> 다시 확인</button></div>}
         <div className="pl-results-toolbar"><span>{filters.keyword ? <>검색어 <b>“{filters.keyword}”</b></> : "나에게 필요한 지원을 찾아보세요"}</span><label><span className="pl-sr-only">자료 정렬</span><select value={sort} onChange={(event) => { setSort(event.target.value); setPage(1); }}><option value="updated">최근 수정순</option><option value="title">가나다순</option></select></label></div>

@@ -153,7 +153,7 @@ export default function JourneyPolicyAnalysis({ home, area, conditions, demo, sa
   }
 
   return <section className="jpa" aria-label="선택한 주거지 정책 분석">
-    <div className="jpa-intro"><div><span className="jpa-eyebrow">내 집에 맞는 지원 조합</span><h2>이 집에서 받을 수 있는 지원</h2><p>나와 선택한 집의 조건을 함께 확인하고, 받을 수 있는 지원을 조합해 보세요.</p></div><button type="button" onClick={changePreview}>{preview ? "실제 자료로 돌아가기" : "지원 조합 예시 보기"}</button></div>
+    <div className="jpa-intro"><div><span className="jpa-eyebrow">내 집에 맞는 지원 조합</span><h2>이 집에서 받을 수 있는 지원</h2></div><button type="button" onClick={changePreview}>{preview ? "실제 자료로 돌아가기" : "지원 조합 예시 보기"}</button></div>
     {preview && <div className="jpa-banner" role="status"><strong>화면 체험용 가상 시나리오</strong><span>정책 A~D와 지원액·자격·중복 수급 조건은 모두 가상입니다. 월세 50만 원 + 관리비 8만 원을 가정하며, 선택한 매물의 실제 분석 결과가 아닙니다.</span></div>}
     {!preview && home?.sourceKind === "RENTAL_TRANSACTION" && <div className="jpa-banner" role="status"><strong>과거 실거래 사례</strong><span>{personalized ? "기록된 보증금과 월세로 정책 조건을 미리 검토해요." : "선택한 집의 지역에 해당하는 정책 공고를 보여드려요."} 현재 입주 가능 여부와 실제 계약 금액은 별도로 확인해 주세요.</span></div>}
     {!preview && home?.sourceKind === "SAMPLE" && <div className="jpa-banner" role="status"><strong>예시 매물</strong><span>정책을 확인하려면 실거래 사례나 직접 등록한 매물을 선택해 주세요.</span></div>}

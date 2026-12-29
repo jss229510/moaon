@@ -2,6 +2,7 @@
 import React from "react";
 import NotificationMenu from "./NotificationMenu";
 import SessionExpiry from "./SessionExpiry";
+import logoImage from "../assets/moaon-logo.svg";
 
 function Header({ activeStep, onNavigate, onNotify, onOpenJourney, user, onLogout }) {
   const menuItems = [
@@ -21,7 +22,7 @@ function Header({ activeStep, onNavigate, onNotify, onOpenJourney, user, onLogou
 
   return (
     <header className="header">
-      <button className="logo" onClick={() => onNavigate("landing")}>MOA:ON</button>
+      <button className="logo" type="button" onClick={() => onNavigate("landing")}><img src={logoImage} alt="MOA:ON 홈" width="316" height="246" /></button>
       {onOpenJourney && (
         <button
           className="header-journey-link"

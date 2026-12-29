@@ -20,6 +20,9 @@ const statusOptions = {
   실패: { icon: FaTimesCircle, className: "is-failed", action: "다시 시도", actionType: "danger" },
 };
 
+// 예전에는 새 사용자에게 예시 계약서 5건을 넣어 주었습니다. 이미 저장된 예시를 실제 서류와 구분합니다.
+const isSample = (contract) => !contract.fileId && /^contract-[1-5]$/.test(contract.id);
+
 function ContractRow({ contract, onAction, onRequestRename, onRequestDelete, onRequestOpenFile }) {
   const [expanded, setExpanded] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -39,8 +42,8 @@ function ContractRow({ contract, onAction, onRequestRename, onRequestDelete, onR
         >
           <span className="contract-row-file-icon" aria-hidden="true"><FaFileAlt /></span>
           <span>
-            <strong>{contract.fileName}</strong>
-            <small>{contract.subtitle ?? "주요 조항 점검 완료 · 어제"}</small>
+            <strong>{contract.fileName}{isSample(contract) && <em className="contract-row-sample">예시</em>}</strong>
+            {contract.subtitle && <small>{contract.subtitle}</small>}
           </span>
         </button>
 
@@ -66,11 +69,10 @@ function ContractRow({ contract, onAction, onRequestRename, onRequestDelete, onR
 
       {expanded && (
         <dl className="contract-row-detail" id={`contract-detail-${contract.id}`}>
-          <div><dt>문서 유형</dt><dd>{contract.documentType ?? "임대차계약서"}</dd></div>
-          <div><dt>관련 지역</dt><dd>{contract.region ?? "대전광역시 유성구"}</dd></div>
-          <div><dt>업로드일</dt><dd>{contract.uploadedAt ?? "2026.11.23"}</dd></div>
-          <div><dt>자동 파기 예정</dt><dd>{contract.disposalDue ?? "D-30"}</dd></div>
-          <div className="summary"><dt>점검 요약</dt><dd>{contract.summary ?? "미충족 1 · 확인 필요 2"}</dd></div>
+          <div><dt>문서 유형</dt><dd>{contract.documentType ?? "정보 없음"}</dd></div>
+          <div><dt>관련 지역</dt><dd>{contract.region ?? "정보 없음"}</dd></div>
+          <div><dt>업로드일</dt><dd>{contract.uploadedAt ?? "정보 없음"}</dd></div>
+          <div className="summary"><dt>점검 요약</dt><dd>{contract.summary ?? "정보 없음"}</dd></div>
         </dl>
       )}
     </article>

@@ -1,0 +1,94 @@
+/* 마이페이지 스켈레톤: 크기와 여백은 styles/mypage-shell.css의 실제 틀과 맞춥니다.
+   mypage-shell.css는 마이페이지 코드와 함께 늦게 받으므로, 필요한 값만 여기에 따로 둡니다. */
+.housing-app > .container:has(> .mypage-skeleton) {
+  padding: 32px clamp(20px, 3vw, 64px) 56px !important;
+}
+.mypage-skeleton {
+  --mp-zoom: 1;
+  position: relative;
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  max-width: 1840px;
+  min-height: calc((100dvh - 160px) / var(--mp-zoom));
+  margin: 0 auto;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 24px;
+  background: var(--color-surface-soft);
+}
+.mypage-skeleton-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.mypage-skeleton i {
+  display: block;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #eceae6 25%, #f7f6f3 50%, #eceae6 75%) 0 0 / 200% 100%;
+  animation: mypage-skeleton-shimmer 1.2s linear infinite;
+}
+
+/* 사이드바 */
+.mypage-skeleton-side { background: var(--color-primary-strong); }
+.mypage-skeleton-side i {
+  background-image: linear-gradient(90deg, rgb(255 255 255 / 0.09) 25%, rgb(255 255 255 / 0.2) 50%, rgb(255 255 255 / 0.09) 75%);
+}
+.mypage-skeleton-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 22px 22px 20px;
+  background: var(--color-primary);
+}
+.mypage-skeleton-brand > div { flex: 1; }
+.mypage-skeleton-brand .avatar { flex: none; width: 38px; height: 38px; border-radius: 50%; }
+.mypage-skeleton-brand .line { width: 70%; height: 14px; }
+.mypage-skeleton-brand .line.short { width: 45%; height: 10px; margin-top: 8px; }
+.mypage-skeleton-menu { display: grid; gap: 28px; padding: 30px 22px; }
+.mypage-skeleton-menu i { height: 16px; }
+
+/* 본문 */
+.mypage-skeleton-content { min-width: 0; padding: 32px 40px 44px 44px; }
+.mypage-skeleton-content .title { width: min(220px, 60%); height: 28px; }
+.mypage-skeleton-content .subtitle { width: min(360px, 85%); height: 14px; margin-top: 12px; }
+.mypage-skeleton-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 28px;
+}
+.mypage-skeleton-cards i { height: 132px; border-radius: 16px; }
+.mypage-skeleton-content .panel { height: 150px; margin-top: 16px; border-radius: 16px; }
+.mypage-skeleton-content .panel.tall { height: 240px; }
+
+@keyframes mypage-skeleton-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: 0 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mypage-skeleton i { animation: none; }
+}
+@media (min-width: 1101px) {
+  .mypage-skeleton { --mp-zoom: 1.1; zoom: var(--mp-zoom); }
+}
+@media (min-width: 1920px) {
+  .mypage-skeleton { --mp-zoom: 1.15; }
+}
+@media (max-width: 1100px) {
+  .mypage-skeleton { grid-template-columns: 220px minmax(0, 1fr); }
+  .mypage-skeleton-content { padding: 28px 26px 36px 32px; }
+}
+@media (max-width: 760px) {
+  .housing-app > .container:has(> .mypage-skeleton) { padding-top: 16px !important; }
+  .mypage-skeleton { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; border-radius: 18px; }
+  .mypage-skeleton-brand { padding: 14px 16px; }
+  .mypage-skeleton-brand .avatar { width: 32px; height: 32px; }
+  .mypage-skeleton-menu { display: flex; gap: 8px; padding: 8px 10px 10px; overflow: hidden; }
+  .mypage-skeleton-menu i { flex: none; width: 84px !important; height: 38px; border-radius: 999px; }
+  .mypage-skeleton-content { padding: 22px 16px 28px; }
+  .mypage-skeleton-cards { gap: 10px; margin-top: 20px; }
+  .mypage-skeleton-cards i { height: 96px; }
+}

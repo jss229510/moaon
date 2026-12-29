@@ -1,6 +1,8 @@
 // 마이페이지 "계정 정보" 화면과 약관 안내 창입니다.
 import React, { useEffect, useState } from "react";
 import { links } from "../../links";
+import { CONSENT_LABELS } from "../../utils/conditionsStore";
+import { formatDateTime } from "../onboarding/format";
 import { saveUserState } from "../../utils/userStateSync";
 import { changePassword, clearMyData } from "../../utils/authStore";
 import { clearUserLocalData } from "../../utils/userLocalData";
@@ -59,7 +61,8 @@ export function AccountGuideModal() {
   );
 }
 
-export default function AccountSettings({ profile, setProfile, onNotify }) {
+export default function AccountSettings({ profile, setProfile, onNotify, conditions, onEditConsent }) {
+  const consentAt = formatDateTime(conditions?.optionalConsentAt);
   const [tab, setTab] = useState("basic");
   const [passwords, setPasswords] = useState({
     current: "",
@@ -123,9 +126,7 @@ export default function AccountSettings({ profile, setProfile, onNotify }) {
         ))}
       </nav>
       {tab === "basic" && (
-        <section className="account-settings-card">
-          <h2>기본 정보</h2>
-          <p>서비스에서 사용할 기본 정보를 관리합니다.</p>
+        <section className="account-settings-card" aria-label="기본 정보">
           <div className="account-form">
             <label className="account-field">
               닉네임
@@ -168,8 +169,7 @@ export default function AccountSettings({ profile, setProfile, onNotify }) {
         </section>
       )}
       {tab === "security" && (
-        <section className="account-settings-card">
-          <h2>보안</h2>
+        <section className="account-settings-card" aria-label="보안">
           <p>비밀번호는 8자 이상으로 입력해 주세요.</p>
           <div className="account-form">
             <label className="account-field">
@@ -227,81 +227,39 @@ export default function AccountSettings({ profile, setProfile, onNotify }) {
               비밀번호 변경
             </button>
           </div>
-          <h3 style={{ margin: "27px 0 12px", fontSize: 15 }}>
-            최근 로그인 기록
-          </h3>
-          <div className="login-history">
-            <div>
-              <b>Chrome · Windows</b>
-              <small>오늘 14:20 · 현재 세션</small>
-            </div>
-            <div>
-              <b>Safari · iPhone</b>
-              <small>어제 09:12</small>
-            </div>
-            <div>
-              <b>Chrome · Windows</b>
-              <small>2026.11.18 19:40</small>
-            </div>
-          </div>
         </section>
       )}
       {tab === "privacy" && (
         <>
-          <section className="account-settings-card">
-            <h2>동의·개인정보</h2>
+          <section className="account-settings-card" aria-label="동의·개인정보">
             <p>선택 동의는 언제든 변경할 수 있습니다.</p>
             <div className="consent-list">
               <div className="consent-row">
                 <div>
                   <b>서비스 이용 필수 동의</b>
-                  <small>서비스 제공을 위해 필요한 동의</small>
+                  <small>가입할 때 동의했어요.</small>
                 </div>
-                <input
-                  className="consent-switch"
-                  type="checkbox"
-                  checked
-                  readOnly
-                />
+                <span className="consent-state">동의함</span>
               </div>
               <div className="consent-row">
                 <div>
-                  <b>맞춤 정책·매물 알림</b>
-                  <small>동의일시 2026.11.23 14:20</small>
+                  <b>소득·지출 정보 선택 동의</b>
+                  <small>{consentAt ? `선택일시 ${consentAt}` : "이사 조건에서 동의 여부를 선택할 수 있어요."}</small>
                 </div>
-                <input
-                  className="consent-switch"
-                  type="checkbox"
-                  defaultChecked
-                />
-              </div>
-              <div className="consent-row">
-                <div>
-                  <b>서비스 개선을 위한 선택 동의</b>
-                  <small>동의일시 미동의</small>
+                <div className="consent-action">
+                  <span className="consent-state">{CONSENT_LABELS[conditions?.optionalConsent] ?? "선택 전"}</span>
+                  <button type="button" onClick={onEditConsent}>변경</button>
                 </div>
-                <input className="consent-switch" type="checkbox" />
               </div>
             </div>
             <h3 style={{ margin: "22px 0 10px", fontSize: 15 }}>
               데이터 보관 안내
             </h3>
-            <table className="retention-table">
-              <tbody>
-                <tr>
-                  <th>미사용 문서</th>
-                  <td>업로드 후 90일</td>
-                </tr>
-                <tr>
-                  <th>AI 설명 기록</th>
-                  <td>생성 후 180일</td>
-                </tr>
-                <tr>
-                  <th>탈퇴 계정 데이터</th>
-                  <td>탈퇴 후 30일 내 완전 삭제</td>
-                </tr>
-              </tbody>
-            </table>
+            <p>
+              저장한 조건·기록·서류는 자동으로 삭제되지 않아요. 더 이상 필요하지
+              않으면 직접 삭제하거나 아래 &lsquo;내 데이터 전체 삭제&rsquo;를
+              이용해 주세요.
+            </p>
             <div className="account-links">
               <a href="/privacy" target="_blank" rel="noreferrer">
                 개인정보 처리방침
@@ -335,7 +293,7 @@ export default function AccountSettings({ profile, setProfile, onNotify }) {
           <section className="account-modal" role="dialog" aria-modal="true">
             <h3>내 데이터를 삭제할까요?</h3>
             <p>
-              저장된 조건, 관심 목록, 체크리스트, 비교 기록이 삭제됩니다. 되돌릴
+              저장된 조건, 관심 지역, 체크리스트, 비교 기록이 삭제됩니다. 되돌릴
               수 없어요.
             </p>
             <input

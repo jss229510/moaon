@@ -1,7 +1,7 @@
 // 알림 메뉴 컴포넌트를 표시합니다.
 import React, { useEffect, useRef, useState } from "react";
 import { FaRegBell } from "react-icons/fa";
-import { FiFileText, FiGift, FiHome, FiTrendingUp } from "react-icons/fi";
+import { FiFileText, FiGift, FiHome, FiSettings, FiTrendingUp } from "react-icons/fi";
 import "./NotificationMenu.css";
 
 const initialNotifications = [];
@@ -13,25 +13,54 @@ const typeIcons = {
   document: FiFileText,
 };
 
+const linkedSteps = ["support", "documents", "contracts", "mypage", "moving-journey", "property-map-search"];
+
 export function NotificationInbox({ notifications = initialNotifications, onNavigate }) {
-  const [selectedId, setSelectedId] = useState(null);
+  const [openId, setOpenId] = useState(null);
   const [readIds, setReadIds] = useState([]);
-  const selected = notifications.find(item => item.id === selectedId);
-  if (!notifications.length) return <p className="notification-empty">표시할 알림이 없습니다. 알림 서비스 연결 후 정책·이사·계약·개인 일정 알림을 확인할 수 있어요.</p>;
-  return <div className="notification-inbox">
-    <ul>{notifications.map(item => {
-      const Icon = typeIcons[item.type] || FiFileText;
-      const read = item.read || readIds.includes(item.id);
-      return <li key={item.id}><button type="button" className={read ? "" : "unread"} onClick={() => { setSelectedId(item.id); setReadIds(ids => ids.includes(item.id) ? ids : [...ids, item.id]); }}>
-        <Icon aria-hidden="true" /><span className="notification-body"><b>{item.title}</b><span>{item.message}</span><small>{item.date || item.time || "날짜 미제공"} · {read ? "읽음" : "읽지 않음"}</small></span>
-      </button></li>;
-    })}</ul>
-    {selected && <section className="notification-detail" aria-label="알림 상세" aria-live="polite"><h3>{selected.title}</h3><p>{selected.message}</p><p>{selected.date || selected.time || "날짜 미제공"}</p>
-      {["support", "documents", "contracts", "mypage", "moving-journey", "property-map-search"].includes(selected.step) && <button type="button" onClick={() => onNavigate(selected.step)}>관련 화면 보기</button>}
-      <button type="button" onClick={() => setSelectedId(null)}>상세 닫기</button>
-    </section>}
-    <p className="notification-empty">읽음 표시는 현재 화면에만 반영됩니다. 서버 알림 연동은 준비 중입니다.</p>
-  </div>;
+
+  if (!notifications.length) {
+    return (
+      <div className="notification-blank">
+        <span className="notification-blank-icon"><FaRegBell aria-hidden="true" /></span>
+        <strong>아직 받은 알림이 없어요</strong>
+        <p>알림 기능은 준비 중이에요. 받고 싶은 알림은 미리 설정해 둘 수 있어요.</p>
+      </div>
+    );
+  }
+
+  const toggle = (id) => {
+    setOpenId((current) => (current === id ? null : id));
+    setReadIds((ids) => (ids.includes(id) ? ids : [...ids, id]));
+  };
+
+  return (
+    <div className="notification-inbox">
+      <ul>
+        {notifications.map((item) => {
+          const Icon = typeIcons[item.type] || FiFileText;
+          const read = item.read || readIds.includes(item.id);
+          const open = openId === item.id;
+          return (
+            <li key={item.id} className={open ? "open" : ""}>
+              <button type="button" className={`notification-item${read ? "" : " unread"}`} aria-expanded={open} onClick={() => toggle(item.id)}>
+                <span className={`notification-icon ${item.type || "document"}`}><Icon aria-hidden="true" /></span>
+                <span className="notification-body">
+                  <b>{item.title}</b>
+                  <span>{item.message}</span>
+                  <small>{item.date || item.time || "날짜 미제공"} · {read ? "읽음" : "읽지 않음"}</small>
+                </span>
+              </button>
+              {open && linkedSteps.includes(item.step) && (
+                <button type="button" className="notification-link" onClick={() => onNavigate(item.step)}>관련 화면 보기</button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <p className="notification-note">읽음 표시는 현재 화면에만 반영돼요.</p>
+    </div>
+  );
 }
 
 function NotificationMenu({ onNavigate, notifications = initialNotifications }) {
@@ -71,12 +100,11 @@ function NotificationMenu({ onNavigate, notifications = initialNotifications }) 
 
       {isOpen && (
         <div className="notification-panel" role="dialog" aria-label="알림">
-          <div className="notification-panel-head">
-            <b>알림</b>
-            <button type="button" onClick={() => setIsOpen(false)}>닫기</button>
-          </div>
+          <div className="notification-panel-head" aria-hidden="true" />
           <NotificationInbox notifications={notifications} onNavigate={step => { setIsOpen(false); onNavigate(step); }} />
-          <button type="button" onClick={() => { setIsOpen(false); onNavigate("notifications"); }}>알림 수신 설정</button>
+          <div className="notification-panel-foot">
+            <button type="button" className="notification-settings" onClick={() => { setIsOpen(false); onNavigate("notifications"); }}><FiSettings aria-hidden="true" />알림 수신 설정</button>
+          </div>
         </div>
       )}
     </div>

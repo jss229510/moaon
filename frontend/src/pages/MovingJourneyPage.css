@@ -940,51 +940,6 @@
   .journey button.journey-empty-guide-cta { justify-content: center; width: 100%; }
 }
 
-/* 이사 일정·현황: 다음 할 일 안내 카드 */
-.journey .journey-next-action { margin-bottom: 4px; }
-.journey button.journey-next-card {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  width: 100%;
-  min-height: 0;
-  padding: 14px 16px 14px 14px;
-  border: 1px solid var(--color-primary, #383633);
-  border-radius: 16px;
-  background: var(--color-primary, #383633);
-  color: #fff;
-  text-align: left;
-  box-shadow: 0 10px 22px -14px rgb(35 34 32 / 0.7);
-  transition: background-color .15s ease, transform .15s ease, box-shadow .15s ease;
-}
-.journey button.journey-next-card:hover { background: #1f1e1c; transform: translateY(-1px); box-shadow: 0 14px 26px -14px rgb(35 34 32 / 0.75); }
-.journey .journey-next-icon {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--color-accent, #c2a670) 85%, #fff);
-  color: #2a2826;
-  font-size: 17px;
-}
-.journey .journey-next-text { display: grid; flex: 1; gap: 2px; min-width: 0; }
-.journey .journey-next-text small { color: rgb(255 255 255 / 0.65); font-size: 12px; font-weight: 700; }
-.journey .journey-next-text strong { overflow: hidden; color: #fff; font-size: 16px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
-.journey .journey-next-go {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: rgb(255 255 255 / 0.12);
-  font-size: 15px;
-  transition: transform .15s ease, background-color .15s ease;
-}
-.journey button.journey-next-card:hover .journey-next-go { background: rgb(255 255 255 / 0.2); transform: translateX(2px); }
-
 /* 카드 안의 이동 버튼: 회색 상자 대신 가벼운 텍스트 버튼(›) */
 .journey button.journey-link-btn {
   display: inline-flex;

@@ -5,6 +5,7 @@ import FilterBar, { dealTypes, roomTypes } from "./FilterBar";
 import DashboardOverview from "./DashboardOverview";
 import TrendChart from "../../components/TrendChart";
 import MyEmptyState from "./MyEmptyState";
+import { menuLabel } from "./MySidebar";
 import { ChangeText, PriceText, changeClass, formatViewedAt } from "./marketDisplay";
 import { loadFavoriteRegionNames, loadRecentRegions, toggleFavoriteRegion } from "../../utils/recentRegionsStore";
 import { fetchMarketPrices, findMarketRegion } from "../../utils/marketPrices";
@@ -87,7 +88,7 @@ export default function Dashboard({ onNavigate, onOpenTab, onCompareRegions, onO
     <section className="my-dashboard">
       <DashboardOverview plan={plan} userName={userName} onOpenTab={onOpenTab} onOpenJourney={onOpenJourney} />
       <nav className="dashboard-shortcuts" aria-label="주거 관리 바로가기">
-        {[["관심 지역", `${favorites.length}곳 저장됨`, "favorites"], ["비교 기록", "저장한 비교 보기", "history"], ["계약 서류", "분석 내역 보기", "documents"], ["관심 정책", "저장한 자료 보기", "policies"]].map(([label, detail, tab]) => <button type="button" key={tab} onClick={() => onOpenTab(tab)}><strong>{label}</strong><span>{detail}</span></button>)}
+        {[[`${favorites.length}곳 저장됨`, "favorites"], ["저장한 비교 보기", "history"], ["점검 결과 보기", "documents"], ["저장한 정책 보기", "policies"]].map(([detail, tab]) => <button type="button" key={tab} onClick={() => onOpenTab(tab)}><strong>{menuLabel(tab)}</strong><span>{detail}</span></button>)}
       </nav>
       <section className="dashboard-table-card">
         <div className="dashboard-card-head">

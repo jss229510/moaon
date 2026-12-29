@@ -18,8 +18,9 @@
 .my-page .my-dashboard .dashboard-filter-bar { padding: 14px 0; border: 0; border-radius: 0; border-top: 1px solid #e4e0d9; background: transparent; }
 .dashboard-market-note { margin: 4px 0 22px; color: #817a70; font-size: 12px; line-height: 1.7; }
 .dashboard-market-note strong { margin-right: 8px; color: #4b463e; font-weight: 600; }
-.my-page .my-dashboard .dashboard-table th, .my-page .my-dashboard .dashboard-table td { padding: 16px 10px; font-size: 13px; }
+.my-page .my-dashboard .dashboard-table th, .my-page .my-dashboard .dashboard-table td { padding: 16px 10px; font-size: 13px; text-align: center; }
 .my-page .my-dashboard .dashboard-table th { font-weight: 500; background: #f5f3ef; }
+.my-page .my-dashboard .dashboard-table .trend-chart { margin-inline: auto; }
 .my-page .my-dashboard .dashboard-table input[type="checkbox"] { appearance: auto; width: 18px; height: 18px; border-radius: 2px; accent-color: #282622; background: none; }
 .my-page .my-dashboard .dashboard-detail, .my-page .my-dashboard .dashboard-compare-bar button { font-size: 13px !important; }
 .my-page .my-dashboard .dashboard-detail::after, .my-page .my-dashboard .dashboard-compare-bar button::after { content: none; }
@@ -550,18 +551,14 @@
 /* 마이페이지 하위 화면도 전역 Blue 팔레트를 따른다. */
 .my-page
   :is(
-    .favorite-head h2 span,
     .favorite-head > a,
     .favorite-region-card footer a,
     .favorite-list a,
     .favorite-empty button,
-    .compare-history-head h2 span,
     .compare-history-actions a,
     .compare-history-expand,
     .compare-empty button,
-    .checklist-head h2 span,
     .checklist-add,
-    .checklist-aside-card a,
     .account-save,
     .account-links a,
     .my-condition-insights b,
@@ -579,7 +576,6 @@
     .compare-history-card,
     .compare-empty,
     .move-checklist,
-    .checklist-aside-card,
     .account-settings-card,
     .my-condition-insights article,
     .my-condition-recommend
@@ -835,5 +831,4 @@
 .maru-management textarea { display: block; box-sizing: border-box; width: 100%; min-height: 100px; margin: 12px 0; padding: 12px; border: 1px solid var(--color-border); border-radius: 8px; font: inherit; }
 .maru-management > section { margin-top: 28px; }
 .maru-management time { margin-left: 12px; }
-.notification-empty { padding: 16px; line-height: 1.6; }
 @media (max-width: 760px) { .maru-management-columns { grid-template-columns: 1fr; gap: 20px; } .maru-management header { align-items: flex-start; gap: 12px; } .maru-management header img { width: 52px; height: 52px; } }

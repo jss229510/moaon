@@ -1,4 +1,5 @@
 // 최근 지역 저장 관련 공통 기능을 제공합니다.
+import { listingPhoto } from "./listingPhoto.js";
 import { apiRequest } from "./apiClient";
 
 const STORAGE_KEY = "housingRecentRegions";
@@ -47,6 +48,12 @@ function normalizeComparisonProperty(value) {
     maintenance: toNumberOrNull(value?.maintenance),
     area: toNumberOrNull(value?.area),
     score: toNumberOrNull(value?.score),
+    // 아래 값은 나중에 추가되어 예전 기록에는 없을 수 있습니다.
+    deposit: toNumberOrNull(value?.deposit),
+    lease: normalizeName(value?.lease),
+    roomType: normalizeName(value?.roomType) || (value?.estimatedRoomType ? `${normalizeName(value.estimatedRoomType)} 추정` : ""),
+    // 이미지 데이터 자체(data:)는 너무 커서 주소만 저장합니다.
+    image: listingPhoto(value).startsWith("data:") ? "" : listingPhoto(value),
   };
 }
 

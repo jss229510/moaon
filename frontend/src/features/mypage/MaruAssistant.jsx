@@ -13,8 +13,9 @@ import {
   FaFileAlt,
   FaHeart,
 } from "react-icons/fa";
-import { journeyTasks } from "../../pages/MovingJourneyPage";
 import maruImage from "../../assets/maru-beaver.png";
+import { menuLabel } from "./MySidebar";
+import { getMoveTasks } from "./moveTasks";
 import ScheduleCalendarModal, { ScheduleGroups, scheduleEnd, sortSchedules, withSchedules } from "./ScheduleCalendarModal";
 
 export default function MaruAssistant({ plan, userName, onOpenTab, onOpenJourney, onNavigate, onUpdatePlan, compact = false }) {
@@ -24,11 +25,10 @@ export default function MaruAssistant({ plan, userName, onOpenTab, onOpenJourney
   const region = area ? `${area.city} ${area.name}` : "";
   const group = plan?.regions?.[region];
   const home = group?.homes?.find(item => item.id === group.selectedId);
-  // 고른 집의 이사 준비·입주 후 할 일입니다. 이사 체크리스트와 같은 데이터(plan.regions[지역].progress[집])를 씁니다.
-  const prepTasks = home ? [[4, "이사 준비", "moving"], [5, "입주 후", "move-in"]].flatMap(([stage, label, section]) =>
-    journeyTasks[stage].map(task => ({ task, label, section }))) : [];
-  const doneTasks = (home && group?.progress?.[home.id]) || [];
-  const pending = prepTasks.filter(item => !doneTasks.includes(item.task));
+  const today = new Date().toLocaleDateString("sv-SE");
+  // 이사 체크리스트와 같은 데이터(plan.regions[지역].progress[집])를 입주 예정일 기준으로 나눠 씁니다.
+  const { moveDate, movedIn, section: currentSection, title: taskTitle, dateLabel, tasks: prepTasks, pending, missedCount } =
+    getMoveTasks(plan, home, group?.progress?.[home?.id]);
   const doneCount = prepTasks.length - pending.length;
   // 동그라미를 누르면 마루 홈에서 바로 완료로 표시합니다.
   const completeTask = task => onUpdatePlan?.(current => {
@@ -38,7 +38,6 @@ export default function MaruAssistant({ plan, userName, onOpenTab, onOpenJourney
     if (list.includes(task)) return current;
     return { ...current, regions: { ...current.regions, [region]: { ...saved, progress: { ...(saved.progress ?? {}), [home.id]: [...list, task] } } } };
   });
-  const today = new Date().toLocaleDateString("sv-SE");
   // 다가오는 일정은 사용자가 일정 관리 캘린더에서 직접 입력한 일정(plan.schedules)으로 보여줍니다.
   const schedules = Array.isArray(plan?.schedules) ? plan.schedules : [];
   // 여러 날 일정은 마지막 날이 지나기 전까지 다가오는 일정에 남깁니다.
@@ -57,27 +56,27 @@ export default function MaruAssistant({ plan, userName, onOpenTab, onOpenJourney
         </section>
         <nav className="maru-shortcuts" aria-label="주거 관리 바로가기">
           {[
-            ["favorites", "관심 주거지", FaHeart],
-            ["policies", "관심 정책", FaBookmark],
-            ["documents", "계약 분석 내역", FaFileAlt],
-          ].map(([tab, label, Icon]) => (
+            ["favorites", FaHeart],
+            ["policies", FaBookmark],
+            ["documents", FaFileAlt],
+          ].map(([tab, Icon]) => (
             <button key={tab} type="button" className="maru-shortcut" onClick={() => onOpenTab(tab)}>
               <span className="maru-shortcut-icon" aria-hidden="true"><Icon /></span>
-              <span className="maru-shortcut-label">{label}</span>
+              <span className="maru-shortcut-label">{menuLabel(tab)}</span>
               <FaChevronRight className="maru-shortcut-arrow" aria-hidden="true" />
             </button>
           ))}
         </nav>
         <section className="maru-pending">
           <div className="maru-pending-head">
-            <h3>오늘 확인할 준비 항목</h3>
+            <h3>{taskTitle || "오늘 확인할 준비 항목"}</h3>
             {home && <span className={`maru-pending-count${pending.length ? "" : " done"}`}>{pending.length ? `미완료 ${pending.length}개` : "모두 완료"}</span>}
           </div>
           {home ? <>
             <div className="maru-pending-progress" role="progressbar" aria-label="준비 항목 진행률" aria-valuemin={0} aria-valuemax={prepTasks.length} aria-valuenow={doneCount}>
               <i style={{ width: `${prepTasks.length ? (doneCount / prepTasks.length) * 100 : 0}%` }} />
             </div>
-            <p className="maru-pending-meta">{doneCount}/{prepTasks.length} 완료 · {home.title}</p>
+            <p className="maru-pending-meta">{dateLabel && `${dateLabel} · `}{doneCount}/{prepTasks.length} 완료 · {home.title}</p>
             {pending.length ? <ul className="maru-pending-list">
               {pending.slice(0, 3).map(item => <li key={item.task}>
                 <button type="button" className="maru-pending-check my-btn-own" aria-label={`${item.task} 완료로 표시`} onClick={() => completeTask(item.task)}><FaCheck aria-hidden="true" /></button>
@@ -87,8 +86,16 @@ export default function MaruAssistant({ plan, userName, onOpenTab, onOpenJourney
                   <FaChevronRight aria-hidden="true" />
                 </button>
               </li>)}
-            </ul> : <div className="maru-pending-empty done"><span aria-hidden="true"><FaCheckCircle /></span><p>저장된 준비 항목을 모두 확인했어요.</p></div>}
-            <button type="button" className="maru-pending-more my-btn-own" onClick={() => onOpenTab(pending[0]?.section ?? "checklist")}>
+            </ul> : <div className="maru-pending-empty done"><span aria-hidden="true"><FaCheckCircle /></span><p>{moveDate && !movedIn ? "입주 전 할 일을 모두 확인했어요. 입주 당일부터 입주 후 할 일을 보여 드려요." : "저장된 준비 항목을 모두 확인했어요."}</p></div>}
+            {missedCount > 0 && <button type="button" className="maru-pending-more my-btn-own" onClick={() => onOpenTab("moving")}>
+              입주 전 할 일이 {missedCount}개 남아 있어요
+              <FaChevronRight aria-hidden="true" />
+            </button>}
+            {!moveDate && <button type="button" className="maru-pending-more my-btn-own" aria-haspopup="dialog" onClick={() => setCalendar({ initialEditor: { date: today, id: null, move: true } })}>
+              입주 예정일을 등록하면 입주 전·후로 나눠 보여 드려요
+              <FaChevronRight aria-hidden="true" />
+            </button>}
+            <button type="button" className="maru-pending-more my-btn-own" onClick={() => onOpenTab(pending[0]?.section ?? currentSection)}>
               {pending.length > 3 ? `나머지 ${pending.length - 3}개는 체크리스트에서 보기` : "이사 체크리스트 열기"}
               <FaChevronRight aria-hidden="true" />
             </button>

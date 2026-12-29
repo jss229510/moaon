@@ -6,7 +6,7 @@ import { formatRegionShort } from "../../utils/conditionsStore";
 import { SKIPPED, buildConditionRows } from "../onboarding/conditionRows";
 import { formatManwon } from "../onboarding/format";
 
-function ConditionCostSnapshot({ conditions, profile }) {
+function ConditionCostSnapshot({ conditions, profile, onEdit }) {
   const rent =
     conditions.dealType === "전세" ? 0 : (conditions.rentBudget ?? 0);
   const maintenance = 7;
@@ -15,11 +15,14 @@ function ConditionCostSnapshot({ conditions, profile }) {
     commute === null ? 8 : commute <= 30 ? 6 : commute <= 50 ? 8 : 11;
   // 월 평균 지출을 입력했으면(식비·교통비·통신비·구독 포함) 그 값을, 아니면 기본 추정치를 쓴다
   const livingInput = conditions.monthlyExpense?.total ?? null;
-  const living = livingInput ?? 40 + transport + 26;
+  const otherLiving = 66; // 식비·통신비 등의 추정치
+  const living = livingInput ?? transport + otherLiving;
   const total = rent + maintenance + living;
-  const income = conditions.income?.amount || Number(profile.income) || 250;
-  const rate = Math.min(Math.round((total / income) * 100), 100);
-  const basis = `${conditions.income ? "입력한 월 소득" : "계정 정보의 월 소득"}과 ${livingInput !== null ? "입력한 월 지출·월세" : "월세·통근 조건"}을 기준으로 계산했어요.`;
+  const income = conditions.income?.amount || Number(profile.income) || null;
+  // 소득을 모르면 지출 비율을 계산하지 않습니다(임의의 소득으로 계산하지 않습니다).
+  const rate = income ? Math.min(Math.round((total / income) * 100), 100) : null;
+  const incomeSource = conditions.income ? "입력한 월 소득" : income ? "계정 정보의 월 소득" : null;
+  const basis = `${[incomeSource, livingInput !== null && "입력한 월 지출", rent > 0 && "월세 예산"].filter(Boolean).join("·") || "추정값"} 기준이에요. ${livingInput !== null ? "관리비 7만원은" : "관리비 7만원과 교통비·그 외 생활비는"} 추정값이라 실제와 다를 수 있어요.`;
   return (
     <section className="condition-cost-snapshot">
       <div>
@@ -29,19 +32,39 @@ function ConditionCostSnapshot({ conditions, profile }) {
           <span>
             주거비<b>{rent + maintenance}만원</b>
           </span>
-          <span>
-            {livingInput !== null ? "생활비" : "교통비"}
-            <b>{livingInput !== null ? living : transport}만원</b>
-          </span>
+          {livingInput !== null ? (
+            <span>
+              생활비<b>{living}만원</b>
+            </span>
+          ) : (
+            <>
+              <span>
+                교통비(추정)<b>{transport}만원</b>
+              </span>
+              <span>
+                그 외 생활비(추정)<b>{otherLiving}만원</b>
+              </span>
+            </>
+          )}
           <span>
             예상 총지출<b>{total}만원</b>
           </span>
         </div>
       </div>
-      <div className="condition-cost-rate" style={{ "--rate": rate }}>
-        <b>{rate}%</b>
-        <small>지출 비율</small>
-      </div>
+      {rate !== null ? (
+        <div className="condition-cost-rate" style={{ "--rate": rate }}>
+          <b>{rate}%</b>
+          <small>지출 비율</small>
+        </div>
+      ) : (
+        <button
+          type="button"
+          className="condition-edit-btn my-btn-own"
+          onClick={() => onEdit(conditions.optionalConsent === "agreed" ? "income" : "consent")}
+        >
+          월 소득 입력하고 비율 보기
+        </button>
+      )}
     </section>
   );
 }
@@ -121,7 +144,7 @@ export default function ConditionsDashboard({ conditions, userProfile, onEdit, o
           </small>
         </article>
       </div>
-      <ConditionCostSnapshot conditions={conditions} profile={userProfile} />
+      <ConditionCostSnapshot conditions={conditions} profile={userProfile} onEdit={onEdit} />
       <article className="my-condition-recommend">
         <div>
           <span>현재 조건 기준 추천</span>

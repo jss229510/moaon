@@ -1,4 +1,4 @@
-// 마이페이지 "관심 목록" 화면입니다.
+// 마이페이지 "관심 지역" 화면입니다.
 import React, { useEffect, useState } from "react";
 import { FaHeart } from "react-icons/fa";
 import MyEmptyState from "./MyEmptyState";
@@ -46,7 +46,7 @@ function loadFavoriteRegions() {
       id: `favorite-${name}`,
       name,
       type: recent.source === "maru" ? "마루 추천" : "지역 검색",
-      memo: "최근 본 지역에서 관심 목록에 추가했어요.",
+      memo: "최근 본 지역에서 관심 지역으로 추가했어요.",
       addedAt: formatViewedAt(recent.viewedAt),
     }];
   });
@@ -92,7 +92,7 @@ export default function FavoriteRegions({ onNavigate }) {
     setRegions(regions.filter((item) => item.id !== region.id));
     setSelected(selected.filter((id) => id !== region.id));
     setToast({
-      text: `${region.name}을 관심 목록에서 해제했어요.`,
+      text: `${region.name}을 관심 지역에서 해제했어요.`,
       undo: () => {
         toggleFavoriteRegion(region.name);
         setRegions(loadFavoriteRegions());
@@ -123,17 +123,12 @@ export default function FavoriteRegions({ onNavigate }) {
     );
   if (!regions.length)
     return (
-      <MyEmptyState card icon={FaHeart} title="관심 목록이 비어 있어요" description="마음에 드는 동네에 별을 눌러 두면 여기에 모여요. 모아 둔 동네끼리 시세를 비교할 수 있어요." actionLabel="지역 둘러보기" onAction={() => onNavigate("property-map-search")} />
+      <MyEmptyState card icon={FaHeart} title="아직 관심 지역이 없어요" description="마음에 드는 동네에 별을 눌러 두면 여기에 모여요. 모아 둔 동네끼리 시세를 비교할 수 있어요." actionLabel="지역 둘러보기" onAction={() => onNavigate("property-map-search")} />
     );
   return (
     <section className="favorite-page">
       <header className="favorite-head">
-        <div>
-          <h2>
-            관심 목록 <span>{regions.length}</span>
-          </h2>
-          <p>저장한 지역의 월세 시세(홈 시세 카드와 같은 기준)와 메모를 확인하세요.</p>
-        </div>
+        <p>총 {regions.length}곳</p>
         <a href="/regions" target="_blank" rel="noreferrer">
           지역 추가
         </a>

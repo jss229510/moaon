@@ -293,7 +293,7 @@ function CommunityQnaPage({ onNavigate, onNotify }) {
 
       <button className="qna-back" type="button" onClick={() => onNavigate("customer-center")}>고객센터로 돌아가기</button>
 
-      <PageHeader title="고객센터" description="다른 이용자의 질문을 읽고 이사·계약·청년 지원에 관해 질문할 수 있어요.">
+      <PageHeader title="고객센터">
         <button className="qna-write-button cta-button" type="button" onClick={() => setIsWriting((value) => !value)}>{isWriting ? "작성 닫기" : "질문 남기기"}</button>
       </PageHeader>
 

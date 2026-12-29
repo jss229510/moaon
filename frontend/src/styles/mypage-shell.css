@@ -190,7 +190,6 @@
     .compare-history-toolbar,
     .account-settings-card,
     .checklist-list,
-    .checklist-aside-card,
     .notification-card
   ) {
   border: 1px solid var(--color-border) !important;
@@ -282,7 +281,6 @@
 }
 .my-page .my-content
   :is(
-    .dashboard-overview-heading > button,
     .dashboard-home-actions button:not(.dashboard-overview-primary),
     .dashboard-next-date button,
     .dashboard-history-empty button,
@@ -317,7 +315,6 @@
 }
 .my-page .my-content
   :is(
-    .dashboard-overview-heading > button,
     .dashboard-home-actions button:not(.dashboard-overview-primary),
     .dashboard-next-date button,
     .dashboard-history-empty button,
@@ -350,7 +347,6 @@
 }
 .my-page .my-content
   :is(
-    .dashboard-overview-heading > button,
     .dashboard-home-actions button,
     .dashboard-next-date button,
     .dashboard-history-empty button,
@@ -788,71 +784,22 @@
   border: 0;
 }
 /* 흰 카드 안에서는 안쪽 카드의 그림자를 빼 평평하게 */
-.my-page .maru-hub-body :is(.checklist-list, .checklist-aside-card, .notification-card, .my-panel) { box-shadow: none; }
+.my-page .maru-hub-body :is(.checklist-list, .notification-card, .my-panel) { box-shadow: none; }
 
 .my-page .account-settings { gap: 0; }
 .my-page .account-settings .account-tabs + .account-settings-card { border-top-left-radius: 0 !important; }
 .my-page .account-settings .account-settings-card + .account-settings-card { margin-top: 16px; }
 .my-page .account-settings .account-settings-card { padding: 28px 30px; }
 
-/* 이사 준비 · 입주 후 관리 ('이사 관리' 메뉴의 이사여정 화면)
-   마루 탭에서 옮겨 오면서, 탭 카드와 같은 흰 카드 한 장으로 감싸고 항목 사이에 일정한 간격을 둡니다. */
-.my-page .journey-embedded .journey-stage[data-stage="4"],
-.my-page .journey-embedded .journey-stage[data-stage="5"] {
-  gap: 20px;
-  padding: 30px 32px 34px;
-  border: 1px solid var(--color-border);
-  border-radius: 18px;
-  background: var(--color-surface);
-  box-shadow: var(--shell-card-shadow);
-}
-.my-page .journey-embedded :is(.journey-stage[data-stage="4"], .journey-stage[data-stage="5"]) :is(.checklist-list, .checklist-aside-card) { box-shadow: none; }
+/* 이사 일정·현황 아래쪽의 이사 체크리스트 카드 */
+.my-page .journey-embedded .journey-checklist-card { margin-top: 16px; padding: 26px 28px 30px; }
+.my-page .journey-embedded .journey-checklist-card .checklist-list { box-shadow: none; }
 @media (max-width: 760px) {
-  .my-page .journey-embedded :is(.journey-stage[data-stage="4"], .journey-stage[data-stage="5"]) { padding: 20px 16px 24px; }
+  .my-page .journey-embedded .journey-checklist-card { padding: 20px 16px 24px; }
 }
-.my-page .journey-embedded .journey-stage[data-stage] > .page-header { padding: 0; }
-.my-page .journey-embedded .journey-stage[data-stage] > .page-header h1 { font-size: clamp(22px, 2vw, 26px); }
-.my-page .journey-embedded :is(.journey-stage[data-stage="4"], .journey-stage[data-stage="5"]) .journey-stage-content {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 16px;
-}
-.my-page .journey-embedded :is(.journey-stage[data-stage="4"], .journey-stage[data-stage="5"]) .journey-stage-content > * { margin: 0; }
-/* 안내 문구와 바로 아래 버튼은 한 묶음처럼 가깝게 */
-.my-page .journey-embedded :is(.journey-stage[data-stage="4"], .journey-stage[data-stage="5"]) .journey-stage-content > p:has(+ button) {
-  margin-top: 4px;
-  margin-bottom: -6px;
-  color: var(--color-text-muted);
-  font-size: 14px;
-}
-.my-page .journey-embedded :is(.journey-stage[data-stage="4"], .journey-stage[data-stage="5"]) .journey-stage-content > :is(button, .journey-actions) { align-self: flex-start; }
-.my-page .journey-embedded .journey-stage-content > .journey-actions a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 10px; text-decoration: none; }
-/* 입주 예정일 카드: 제목·문구·버튼 사이 여백 */
-.my-page .journey-embedded .journey-stage-content > .journey-tasks {
-  display: grid;
-  justify-items: start;
-  gap: 8px;
-  padding: 18px 20px;
-  border-radius: 14px;
-}
-.my-page .journey-embedded .journey-stage-content > .journey-tasks > * { margin: 0; }
-.my-page .journey-embedded .journey-stage-content > .journey-tasks > p { color: var(--color-text-muted); }
-.my-page .journey-embedded .journey-stage-content > .journey-tasks > button { margin-top: 6px; }
-.my-page .journey-embedded .journey-stage-content > .journey-tasks > header { justify-self: stretch; }
-/* 안내 카드: 한 장씩 떨어진 카드로, 첫 카드 위에는 구역 간격을 조금 더 */
-.my-page .journey-embedded .journey-stage-content > .journey-policy {
-  padding: 16px 18px;
-  border-radius: 0 12px 12px 0;
-}
-.my-page .journey-embedded .journey-stage-content > .journey-policy + .journey-policy { margin-top: -6px; }
-.my-page .journey-embedded .journey-stage-content > :not(.journey-policy) + .journey-policy { margin-top: 8px; }
-.my-page .journey-embedded .journey-policy h3 { margin: 0; font-size: 15px; }
-.my-page .journey-embedded .journey-policy p { margin: 6px 0 10px; line-height: 1.6; }
-.my-page .journey-embedded .journey-stage[data-stage] > .journey-workspace-footer { margin-top: 8px; }
 
-/* 입주 후 관리 안에 넣은 이사 체크리스트: 이사여정 화면의 버튼·체크박스 스타일을 걷어내고
-   이사 체크리스트 탭과 같은 모양으로 되돌립니다. */
+/* 이사 체크리스트: 이사여정 화면의 버튼·체크박스 스타일을 걷어내고
+   체크리스트 고유의 모양으로 되돌립니다. */
 .my-page .journey-embedded .move-checklist button { min-height: 0; font-weight: 900; }
 .my-page .journey-embedded .move-checklist .checklist-add { min-height: 40px; padding: 9px 14px; }
 .my-page .journey-embedded .move-checklist .checklist-tabs button { padding: 0 14px; border-radius: 999px; font-size: 13px; }
@@ -881,7 +828,6 @@
   border-color: #3d3b38;
   background: #3d3b38 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3.2 8.2 2.9 2.9 6.7-6.7' fill='none' stroke='%23fff' stroke-linecap='round' stroke-linejoin='round' stroke-width='2.2'/%3E%3C/svg%3E") center / 15px no-repeat;
 }
-.my-page .journey-embedded .move-checklist .checklist-head p { margin-top: 7px; font-size: 12px; }
 
 /* 체크리스트 항목: 체크·본문·D-day·메모 버튼을 한 줄에 */
 @media (min-width: 561px) {
@@ -945,11 +891,17 @@
 .my-page .dashboard-table .dashboard-combo-row td[rowspan] { vertical-align: top; padding-top: 16px !important; }
 .my-page .dashboard-table .dashboard-combo-type { color: var(--color-text-muted); font-size: 12px !important; font-weight: 600; white-space: nowrap; }
 
-/* 이사 일정·현황: 캘린더는 오른쪽 한 열 전체, 왼쪽 두 카드는 캘린더와 같은 높이를 7:3으로 나눠 씁니다. */
+/* 이사 일정·현황: 캘린더는 오른쪽 한 열 전체, 왼쪽 두 카드는 캘린더와 같은 높이를 나눠 씁니다. 지역 주거지원은 내용만큼, 나머지는 고른 집 카드가 씁니다. */
 @media (min-width: 511px) {
-  .my-page .journey-embedded .journey-cards { grid-template-rows: 7fr 3fr; align-items: stretch; }
+  .my-page .journey-embedded .journey-cards { grid-template-rows: 1fr auto; align-items: stretch; }
   .my-page .journey-embedded .journey-cards > .journey-schedule-card { grid-column: 2; grid-row: 1 / span 2; }
   .my-page .journey-embedded .journey-cards > .journey-card:not(.journey-schedule-card) { grid-column: 1; }
+  /* 왼쪽 카드가 더 길면 날짜 칸을 늘려 캘린더 카드를 채웁니다. */
+  .my-page .journey-embedded .journey-schedule-card,
+  .my-page .journey-embedded .journey-schedule-card .schedule-calendar { display: flex; flex-direction: column; }
+  .my-page .journey-embedded .journey-schedule-card .schedule-calendar,
+  .my-page .journey-embedded .journey-schedule-card .schedule-grid { flex: 1 1 auto; }
+  .my-page .journey-embedded .journey-schedule-card .schedule-grid { grid-auto-rows: minmax(min-content, 1fr); }
 }
 
 /* 내가 고른 동네·집: 제목 → 사진(남는 높이를 모두 사용) → 동네·집·가격 */
@@ -997,9 +949,8 @@
 .my-page .journey-embedded .journey-home-region svg { flex: none; color: #a8a49e; }
 .my-page .journey-embedded .journey-home-title { color: var(--color-primary-strong, #2a2826); font-size: 18px; line-height: 1.35; letter-spacing: -0.02em; word-break: keep-all; }
 .my-page .journey-embedded .journey-home-price { color: #4a4845; font-size: 13px; font-weight: 600; }
-/* 지역 주거지원(아래 3): 안내 문구 아래로 버튼을 카드 바닥에 붙입니다. */
+/* 지역 주거지원 */
 .my-page .journey-embedded .journey-cards > .journey-card:not(.journey-schedule-card, .journey-home-card) { display: flex; flex-direction: column; align-items: flex-start; }
-.my-page .journey-embedded .journey-cards > .journey-card:not(.journey-schedule-card, .journey-home-card) > .journey-link-btn { margin-top: auto; }
 @media (max-width: 510px) {
   .my-page .journey-embedded .journey-home-photo { flex: none; aspect-ratio: 16 / 10; min-height: 0; }
 }
