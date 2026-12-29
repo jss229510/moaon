@@ -231,9 +231,8 @@ function ListingLifestyleComparison({ homes, search }) {
   const labels = new Map(homes.flatMap(home => (home.lifestyleEvidence ?? []).map(item => [item.key, item.label])));
   selected.forEach(item => labels.set(item.key, item.label));
   const criteria = [...new Set([...ordered, ...selected.map(item => item.key), ...labels.keys()])];
-  return <section className="map-compare journey-final-table journey-lifestyle-table" aria-label="생활선호 점수 비교">
-    <h3>생활선호 점수와 도보시간 비교</h3>
-    {criteria.length ? <div className="map-compare-scroll">
+  return <section className="journey-lifestyle-table" aria-label="생활선호 점수 비교">
+    {criteria.length ? <div className="map-compare-scroll" role="region" tabIndex={0} aria-label="생활선호 비교표 가로 스크롤">
       <table className="map-compare-table" aria-label="매물별 생활선호 점수">
         <thead><tr><th scope="col">생활선호</th>{homes.map((home, index) => <th scope="col" key={home.id}>
           {String.fromCharCode(65 + index)} · {home.title}
@@ -264,50 +263,111 @@ function ListingLifestyleComparison({ homes, search }) {
   </section>;
 }
 
-function RankedHomeCosts({ entries, pickedId, onPick, onEdit, onRemove, reviewPreferences }) {
-  const amount = value => Number.isFinite(value) ? value.toLocaleString("ko-KR") + "만 원" : "미확인";
+const compactMaruComparisonStyles = `
+  .journey-final-compare .maru-comparison-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .journey-final-compare .maru-comparison-title > small { color: var(--maru-journey-gold-ink); background: var(--maru-journey-gold-soft); border-radius: 99px; padding: 3px 9px; font-size: 12px; }
+  .journey-final-compare .maru-cost-table, .journey-final-compare .maru-comparison-accordion { margin: 0 20px 12px; padding: 13px 16px; }
+  .journey-final-compare .maru-cost-table > p { margin: 0 0 8px; font-size: 12px; color: var(--journey-muted); }
+  .journey-final-compare .maru-cost-table th, .journey-final-compare .maru-cost-table td,
+  .journey-final-compare .journey-lifestyle-table th, .journey-final-compare .journey-lifestyle-table td { padding: 6px 10px; }
+  .journey-final-compare :is(.maru-cost-table, .journey-lifestyle-table) .map-compare-table { min-width: 0; }
+  .journey-final-compare :is(.maru-cost-table, .journey-lifestyle-table) .map-compare-table th:first-child {
+    position: sticky; left: 0; z-index: 1; background: #f6f6f4; min-width: 80px; width: 17%;
+  }
+  .journey-final-compare .maru-cost-table .maru-rent-row td strong { font-size: 20px; line-height: 1.2; }
+  .journey-final-compare .maru-cost-table .maru-rent-row td em { background: var(--maru-journey-gold-soft); color: var(--maru-journey-gold-ink); white-space: nowrap; }
+  .journey-final-compare .maru-home-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+  .journey-final-compare .maru-home-heading label { display: flex; gap: 6px; align-items: baseline; min-width: 0; cursor: pointer; overflow-wrap: anywhere; }
+  .journey-final-compare .maru-home-heading input { flex: none; }
+  .journey-final-compare .maru-home-actions { flex: none; }
+  .journey-final-compare .maru-home-actions > summary { list-style: none; cursor: pointer; padding: 1px 7px; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-surface); }
+  .journey-final-compare :is(.maru-home-actions, .maru-comparison-accordion) summary::-webkit-details-marker { display: none; }
+  .journey-final-compare .maru-home-actions > div { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+  .journey-final-compare .maru-home-actions > div > :is(button, a) { font-size: 12px; padding: 4px 7px; }
+  .journey-final-compare .maru-comparison-accordion > details { border-top: 1px solid var(--color-border); }
+  .journey-final-compare .maru-comparison-accordion > details > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 9px 8px; list-style: none; font-weight: 700; }
+  .journey-final-compare .maru-comparison-accordion > details > summary > small { margin-left: auto; color: var(--journey-muted); }
+  .journey-final-compare .maru-comparison-accordion > details[open] > summary { color: var(--maru-journey-gold-ink); background: var(--maru-journey-gold-soft); }
+  .journey-final-compare .maru-comparison-accordion > details[open] > summary > svg { transform: rotate(90deg); }
+  .journey-final-compare .maru-disclosure-content { padding-top: 8px; }
+  .journey-final-compare .maru-comparison-accordion .map-compare { margin: 0; padding: 0; border: 0; }
+  .journey-final-compare :is(summary, .map-compare-scroll):focus-visible { outline: 2px solid var(--maru-journey-gold-stroke); outline-offset: -2px; }
+  .journey-workspace .journey-final-compare .journey-compare-footer { display: grid; grid-template-columns: auto 1fr auto; gap: 6px 12px; min-height: 0; padding-block: 9px; }
+  .journey-workspace .journey-final-compare .journey-compare-footer .journey-compare-buttons { display: contents; }
+  .journey-workspace .journey-final-compare .journey-compare-footer .journey-primary { grid-column: 3; grid-row: 1; }
+  .journey-workspace .journey-final-compare .journey-compare-footer > p { display: block; grid-column: 2; grid-row: 1; margin: 0; font-size: 12px; text-align: right; overflow-wrap: anywhere; }
+  @media (min-width: 801px) {
+    .journey-workspace .journey-final-compare .maru-comparison-title { padding-top: 10px; margin-bottom: 7px; }
+    .journey-final-compare .maru-cost-table, .journey-final-compare .maru-comparison-accordion { padding-block: 8px; margin-bottom: 8px; }
+    .journey-final-compare .maru-cost-table th, .journey-final-compare .maru-cost-table td { padding-block: 4px; }
+    .journey-final-compare .maru-comparison-accordion > details > summary { padding-block: 7px; }
+  }
+  @media (max-width: 800px) {
+    .journey-final-compare .maru-cost-table, .journey-final-compare .maru-comparison-accordion { margin-inline: 10px; padding-inline: 10px; }
+    .journey-final-compare :is(.maru-cost-table, .journey-lifestyle-table) .map-compare-table:has(thead th:nth-child(3)) { min-width: 540px; }
+    .journey-final-compare .maru-comparison-accordion > details > summary > small { display: none; }
+    .journey-final-compare .maru-comparison-accordion > details > summary > svg { margin-left: auto; flex: none; }
+    .journey-workspace .journey-final-compare .journey-compare-footer { grid-template-columns: auto minmax(0, 1fr); }
+    .journey-workspace .journey-final-compare .journey-compare-footer .journey-primary { grid-column: 2; min-width: 0; }
+    .journey-workspace .journey-final-compare .journey-compare-footer > p { grid-column: 1 / -1; grid-row: 2; text-align: left; }
+  }
+`;
 
-  return <section className="map-compare journey-final-table" aria-labelledby="journey-ranked-costs">
-    <h3 id="journey-ranked-costs">보증금·월 고정비 비교</h3>
-    <div className="map-compare-scroll">
-      <table className="map-compare-table">
+function RankedHomeCosts({ entries, pickedId, onPick, onEdit, onRemove }) {
+  const amount = value => Number.isFinite(value) ? value.toLocaleString("ko-KR") + "만 원" : "미확인";
+  const monthlyRents = entries.map(({ home }) => home.rent).filter(rent => Number.isFinite(rent) && rent > 0);
+  const lowestRent = Math.min(...monthlyRents);
+  const showLowest = monthlyRents.length > 1 && monthlyRents.filter(rent => rent === lowestRent).length === 1;
+
+  return <section className="map-compare journey-final-table maru-cost-table" aria-labelledby="journey-ranked-costs">
+    {entries.some(({ home }) => home.sourceKind === "RENTAL_TRANSACTION") &&
+      <p>실거래 사례의 금액은 계약 당시 기준이에요. 현재 입주 가능 여부는 별도로 확인해 주세요.</p>}
+    <h3 id="journey-ranked-costs">월세와 보증금 비교</h3>
+    <div className="map-compare-scroll" role="region" tabIndex={0} aria-label="비용 비교표 가로 스크롤">
+      <table className="map-compare-table" aria-labelledby="journey-ranked-costs">
         <thead><tr>
           <th scope="col">항목</th>
-          {entries.map(({ home }, index) => <th scope="col" key={home.id}>
-            <label className="flex cursor-pointer items-center gap-2">
-              <input type="radio" name="journey-compare-pick" checked={pickedId === home.id}
-                onChange={() => onPick(home.id)} aria-label={home.title + " 최종 주거지로 선택"} />
-              <span>{String.fromCharCode(65 + index)} · {home.title}</span>
-            </label>
-            <small>{rentalCaseNote(home) || "직접 추가한 매물"}</small>
-          </th>)}
+          {entries.map(({ home }, index) => {
+            const selected = pickedId === home.id;
+            const reported = home.reportedTransaction;
+            const edited = reported && ["deposit", "rent", "area"].some(key => reported[key] !== home[key]);
+            const note = home.sourceKind === "RENTAL_TRANSACTION"
+              ? home.contractDate ? `${home.contractDate} 계약` : "계약일 미확인"
+              : rentalCaseNote(home) || "직접 추가한 매물";
+            return <th scope="col" key={home.id}>
+              <div className="maru-home-heading">
+                <label>
+                  <input type="radio" name="journey-compare-pick" checked={selected}
+                    onChange={() => onPick(home.id)} aria-label={home.title + " 최종 주거지로 선택"} />
+                  <span>{String.fromCharCode(65 + index)} · {home.title}</span>
+                </label>
+                <details className="maru-home-actions" name="maru-home-actions">
+                  <summary aria-label={home.title + " 매물 관리"}>⋯</summary>
+                  <div>
+                    {home.url && <a href={home.url} target="_blank" rel="noreferrer">매물 원문</a>}
+                    <button type="button" onClick={event => {
+                      event.currentTarget.closest("details").open = false;
+                      onEdit(home.id);
+                    }} aria-label={home.title + " 정보 수정"}>정보 수정</button>
+                    <button type="button" onClick={() => onRemove(home)} aria-label={home.title + " 비교에서 빼기"}>비교에서 빼기</button>
+                  </div>
+                </details>
+              </div>
+              <small>{note}{edited && " · 가격 또는 면적 직접 수정"}{selected && " · 선택됨"}</small>
+            </th>;
+          })}
         </tr></thead>
         <tbody>
-          <tr className="emphasis"><th scope="row">보증금</th>
-            {entries.map(({ home }) => <td key={home.id}><strong>{amount(home.deposit)}</strong></td>)}
+          <tr className="emphasis maru-rent-row"><th scope="row">월세</th>
+            {entries.map(({ home }) => <td key={home.id}><strong>{amount(home.rent)}</strong>
+              {showLowest && home.rent === lowestRent && <em>월세 최저</em>}
+            </td>)}
           </tr>
-          <tr className="emphasis"><th scope="row">월 고정비<small>월세 + 관리비</small></th>
+          <tr><th scope="row">보증금</th>{entries.map(({ home }) => <td key={home.id}>{amount(home.deposit)}</td>)}</tr>
+          <tr><th scope="row">관리비</th>{entries.map(({ home }) => <td key={home.id}>{amount(home.maintenance)}</td>)}</tr>
+          <tr><th scope="row">월 고정비<small>월세 + 관리비</small></th>
             {entries.map(({ home, metrics }) => <td key={home.id}>
-              <strong>{amount(metrics.monthly.incomplete ? null : metrics.monthly.total)}</strong>
-              <small className="mt-1 block">월세 {amount(home.rent)} · 관리비 {amount(home.maintenance)}</small>
-            </td>)}
-          </tr>
-          <tr><th scope="row">예시 후기</th>
-            {entries.map(({ home }) => <td key={home.id} className="align-top">
-              {["RENTAL_TRANSACTION", "SAMPLE"].includes(home.sourceKind)
-                ? <div className="[&>section]:p-0" aria-label={home.title + " 예시 후기"}>
-                    <MaruSampleReviews preferences={reviewPreferences} />
-                  </div>
-                : <span>제공되는 후기가 없어요.</span>}
-            </td>)}
-          </tr>
-          <tr><th scope="row">매물 관리</th>
-            {entries.map(({ home }) => <td key={home.id}>
-              <div className="journey-actions">
-                {home.url && <a href={home.url} target="_blank" rel="noreferrer">매물 원문</a>}
-                <button type="button" onClick={() => onEdit(home.id)} aria-label={home.title + " 정보 수정"}>정보 수정</button>
-                <button type="button" onClick={() => onRemove(home)} aria-label={home.title + " 비교에서 빼기"}>비교에서 빼기</button>
-              </div>
+              {metrics.monthly.incomplete ? "합계 미확인" : amount(metrics.monthly.total)}
             </td>)}
           </tr>
         </tbody>
@@ -658,7 +718,10 @@ export default function MovingJourneyPage({
           </>)}
           {view === 2 && <>
             {area ? <>
-              {rankedFlow && <h2 className="journey-final-title">매물비교 상세 및 최종선택</h2>}
+              {rankedFlow && <div className="journey-final-title maru-comparison-title">
+                <h2>매물 상세 비교 및 최종 선택</h2>
+                {homes.length > 0 && <small>{homes.length}곳 비교 중</small>}
+              </div>}
               {!rankedFlow && <p>{demo ? demoScenario.destination : region} · 초기 필요 자금, 월 고정 주거비, 통근 거리, 전용 면적을 비교해요.</p>}
               {recommendingRegion === region
                 ? <p className="journey-loading-note" role="status"><span aria-hidden="true" />마루가 {region}에서 조건에 맞는 매물과 가까운 지하철역을 찾고 있어요…</p>
@@ -674,13 +737,35 @@ export default function MovingJourneyPage({
                 </div>)}
               {demo ? <DemoCompare comparison={comparison} pickedId={picked?.id} onPick={home => setPickId(home.id)} /> : rankedFlow ? homes.length > 0 && <>
                 <RankedHomeCosts entries={comparison.perHome} pickedId={picked?.id} onPick={setPickId}
-                  onEdit={setAdding} onRemove={removeHome}
-                  reviewPreferences={area.maruSearch?.reviewPreferences ?? area.preferences?.map(item => item.label)} />
-                <ListingLifestyleComparison homes={homes} search={area.maruSearch} />
-                <section className="map-compare journey-final-table" aria-label="매물 정보와 주요시설">
-                  <h3>매물 정보와 주요시설</h3>
-                  <ListingComparisonTable selected={homes} facilitiesById={comparedFacilities}
-                    showListing={home => setPickId(home.id)} journey />
+                  onEdit={setAdding} onRemove={removeHome} />
+                <style>{compactMaruComparisonStyles}</style>
+                <section className="map-compare journey-final-table maru-comparison-accordion" aria-labelledby="maru-detail-sections">
+                  <h3 id="maru-detail-sections">비교 상세 정보</h3>
+                  <details name="maru-comparison-sections">
+                    <summary>생활선호 점수·도보시간 <small>종합 점수 · 시설별 도보시간</small><FiChevronRight aria-hidden="true" /></summary>
+                    <div className="maru-disclosure-content">
+                      <ListingLifestyleComparison homes={homes} search={area.maruSearch} />
+                    </div>
+                  </details>
+                  <details name="maru-comparison-sections">
+                    <summary>매물·시설 정보 <small>매물 조건 · 가까운 시설</small><FiChevronRight aria-hidden="true" /></summary>
+                    <div className="maru-disclosure-content">
+                      <ListingComparisonTable selected={homes} facilitiesById={comparedFacilities}
+                        showListing={home => setPickId(home.id)} journey />
+                    </div>
+                  </details>
+                  {homes.some(home => requiresActualListing(home)) && <details name="maru-comparison-sections">
+                    <summary>매물별 예시 거주 후기 <small>후기 · 마루 분석</small><FiChevronRight aria-hidden="true" /></summary>
+                    <div className="maru-disclosure-content grid grid-cols-[repeat(auto-fit,minmax(min(100%,19rem),1fr))] items-start gap-3">
+                      {homes.filter(requiresActualListing).map(home => (
+                        <article key={home.id} className="min-w-0 rounded-xl border border-stone-200 bg-white pt-3">
+                          <h4 className="m-0 px-3.5 pb-2 text-sm font-bold [overflow-wrap:anywhere]">{home.title}</h4>
+                          <MaruSampleReviews listingId={home.id}
+                            preferences={area.maruSearch?.reviewPreferences ?? area.preferences?.map(item => item.label)} />
+                        </article>
+                      ))}
+                    </div>
+                  </details>}
                 </section>
               </> : (
                 <div className="journey-explore-split"><div className="journey-homes"><header className="journey-list-heading"><strong>{region}</strong><span>관심 주거지 {homes.length}곳</span></header><details className="journey-comparison-insights"><summary>비교 기준과 추천 근거 보기</summary><MaruCompareSummary comparison={comparison} /></details>
