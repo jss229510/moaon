@@ -24,21 +24,21 @@ public class AdminAuthService {
     private final JwtTokenService tokens;
     private final ConcurrentHashMap<String, Attempts> failures = new ConcurrentHashMap<>();
 
-    public AdminSession login(String email, String password, String remoteAddress) {
+    public AdminSession login(String loginId, String password, String remoteAddress) {
         String client = remoteAddress == null ? "unknown" : remoteAddress;
         Attempts attempts = failures.get(client);
         if (attempts != null && Instant.now().isBefore(attempts.until()) && attempts.count() >= MAX_FAILURES) {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "잠시 후 다시 시도해 주세요.");
         }
-        String normalized = email.trim().toLowerCase(Locale.ROOT);
-        AdminAccountEntity admin = adminAccounts.findByEmailIgnoreCase(normalized).orElse(null);
+        String normalized = loginId.trim().toLowerCase(Locale.ROOT);
+        AdminAccountEntity admin = adminAccounts.findByLoginIdIgnoreCase(normalized).orElse(null);
         if (admin == null || !admin.isEnabled() || !passwordEncoder.matches(password, admin.getPasswordHash())) {
             failures.compute(client, (key, current) -> current == null || Instant.now().isAfter(current.until())
                     ? new Attempts(1, Instant.now().plus(WINDOW)) : new Attempts(current.count() + 1, current.until()));
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호가 올바르지 않습니다.");
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "아이디 또는 비밀번호가 올바르지 않습니다.");
         }
         failures.remove(client);
-        return new AdminSession(admin.getEmail(), tokens.issue(admin.getId().toString(), "ADMIN"));
+        return new AdminSession(admin.getLoginId(), tokens.issue(admin.getId().toString(), "ADMIN"));
     }
 
     public String requireAdmin(String token) {
@@ -54,6 +54,6 @@ public class AdminAuthService {
         tokens.revoke(token, "ADMIN");
     }
 
-    public record AdminSession(String email, String token) {}
+    public record AdminSession(String loginId, String token) {}
     private record Attempts(int count, Instant until) {}
 }

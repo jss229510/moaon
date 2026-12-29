@@ -1,0 +1,170 @@
+"""소유권 확인 후 조회한 Spring UploadedFile을 계약서 모델의 입력으로 변환한다."""
+import json
+import re
+import unicodedata
+from dataclasses import dataclass
+from datetime import date
+from typing import TYPE_CHECKING, Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+
+from .lease_prompt import SYSTEM_PROMPT
+
+if TYPE_CHECKING:
+    from .models import Document
+
+
+class LeaseConversionError(ValueError):
+    """판독 원문이나 내부 식별자를 오류에 넣지 않는다."""
+
+
+Won = Annotated[int, Field(ge=0, le=999_999_999_999)]
+
+
+class LeaseFields(BaseModel):
+    """확인 후 저장된 원 단위 정수만 받는다. 누락과 명시적 0원을 구별한다."""
+
+    model_config = ConfigDict(strict=True, frozen=True, extra="forbid", hide_input_in_errors=True)
+    leaseType: Literal["JEONSE", "MONTHLY"] | None = None
+    monthlyRentWon: Won | None = None
+    depositWon: Won | None = None
+    maintenanceFeeWon: Won | None = None
+    startDate: str | None = None
+    endDate: str | None = None
+
+    @field_validator("startDate", "endDate")
+    @classmethod
+    def check_date(cls, value):
+        if value is not None and date.fromisoformat(value).isoformat() != value:
+            raise ValueError("invalid date")
+        return value
+
+    @model_validator(mode="after")
+    def check_terms(self):
+        if self.startDate and self.endDate and self.startDate >= self.endDate:
+            raise ValueError("invalid term")
+        if self.leaseType == "JEONSE" and self.monthlyRentWon not in (None, 0):
+            raise ValueError("unexpected rent")
+        if self.leaseType == "MONTHLY" and self.monthlyRentWon == 0:
+            raise ValueError("invalid rent")
+        return self
+
+
+@dataclass(frozen=True, repr=False)
+class LeaseConversion:
+    as_of: date
+    lease: LeaseFields
+    groups: tuple[tuple[str, ...], ...]
+
+    def model_inputs(self) -> list[dict]:
+        # 근거 번호는 학습 데이터와 동일하게 요청별로 E1부터 시작한다.
+        return [
+            {
+                "version": "moaon-io-1",
+                "criteria_version": "1.0.0-draft",
+                "stage": "CONTRACT",
+                "document_type": "LEASE_CONTRACT",
+                "as_of": self.as_of.isoformat(),
+                "lease": self.lease.model_dump(exclude_unset=True),
+                "evidence": [
+                    {"type": "clause", "text": text, "ref": f"E{i}"}
+                    for i, text in enumerate(group, 1)
+                ],
+            }
+            for group in self.groups
+        ]
+
+    def messages(self) -> list[list[dict[str, str]]]:
+        return [lease_messages(item) for item in self.model_inputs()]
+
+
+def lease_messages(item: dict) -> list[dict[str, str]]:
+    return [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": json.dumps(item, ensure_ascii=False, separators=(",", ":"))},
+    ]
+
+
+_PRIVATE = re.compile(
+    r"성명|생년|주소|소재지|계좌|연락처|서명|날인|인감|전화|주민번호|등록번호|여권번호|"
+    r"예금주|수취인|명의자|이름|(?:임대인|임차인|중개사|대리인):|@|https?:|"
+    r"\d+(?:동|호)|[가-힣]+(?:로|길)\d+|\d{2,}[-.]\d{2,}[-.]\d{3,}|"
+    r"01[016789]-?\d{3,4}-?\d{4}|\d{6}-?[1-8]\d{6}|<\|",
+    re.IGNORECASE,
+)
+_FEE = re.compile(r"(주차비|이용료|관리비|사용료)로(?=[1-9]\d{0,2}(?:,\d{3}){1,3}원(?:을|씩|이|의|에|[.,。]|$))")
+_NAME = re.compile(
+    r"(?:임대인|임차인|집주인|대리인|중개사)\s+(?!사전\s+승인)[가-힣]{2,4}(?:\s|$)|[가-힣]{2,4}\s*(?:님|씨)\b"
+)
+_NUMBER = re.compile(r"^\d{1,2}[.)](?!\d)\s*")
+_INLINE = re.compile(r"(?:\s+|(?<=[다함음]\.))(?=\d{1,2}[.)]\s*[가-힣])")
+_RELATED = re.compile(r"^(?:다만|단[,\s]|예외|단서|그러나|위\s*조항|전항|앞\s*항|이\s*경우|그럼에도)")
+
+
+def validate_clause_text(raw: str) -> None:
+    if not isinstance(raw, str) or len(raw) > 3000:
+        raise LeaseConversionError("INVALID_CLAUSES")
+    # 식별자 검사용 정규화 결과는 원문 근거에 덮어쓰지 않는다.
+    normalized = unicodedata.normalize("NFKC", raw)
+    if len(normalized) > 3000 or any(
+        unicodedata.category(c) in {"Cf", "Cs", "Cc"} and c not in "\t\r\n" for c in normalized
+    ):
+        raise LeaseConversionError("INVALID_CLAUSES")
+    # 원문 전체에서 먼저 검사한다. 줄이나 번호 경계로 식별 정보가 쪼개질 수 있다.
+    compact = re.sub(r"\s+", "", normalized)
+    if _PRIVATE.search(_FEE.sub(r"\1·", compact)) or _NAME.search(normalized):
+        raise LeaseConversionError("UNSAFE_CLAUSES")
+    digits = re.sub(r"\b\d{1,3}(?:,\d{3})+\s*원", "", normalized)
+    if re.search(r"\d{7}", re.sub(r"[^\d\n]", "", digits)):
+        raise LeaseConversionError("UNSAFE_CLAUSES")
+
+
+def _clauses(raw: object) -> tuple[tuple[str, ...], ...]:
+    if raw is None:
+        return ()
+    validate_clause_text(raw)
+    groups: list[list[str]] = []
+    for line in raw.splitlines():
+        for part in _INLINE.split(line.strip()):
+            if not part:
+                continue
+            clause = _NUMBER.sub("", part, count=1).strip()
+            if not clause:
+                raise LeaseConversionError("INVALID_CLAUSES")
+            # 같은 번호의 여러 문장은 학습 때와 같이 서로 다른 근거로 한 요청에 둔다.
+            sentences = re.split(r"(?<=\.)\s+(?=[가-힣])", clause)
+            wrapped = groups and not _NUMBER.match(part) and not groups[-1][-1].endswith(
+                (".", "。", "다", "음", "함")
+            )
+            if groups and (_RELATED.match(clause) or wrapped):
+                groups[-1].extend(sentences)
+            else:
+                groups.append(sentences)
+    return tuple(tuple(g) for g in groups)
+
+
+def convert_lease(upload: dict, *, document: "Document", as_of: date) -> LeaseConversion:
+    """선택한 서류와 같은 소유자 범위에서 받은 확정 응답만 전달한다. DB 조회나 추론은 하지 않는다."""
+    if type(as_of) is not date:
+        raise LeaseConversionError("INVALID_AS_OF")
+    if not isinstance(upload, dict) or upload.get("fileId") != document.id:
+        raise LeaseConversionError("DOCUMENT_MISMATCH")
+    progress = upload.get("progress")
+    verification = upload.get("verification")
+    if not (
+        document.can_analyze() and document.checklist_stage == "CONTRACT" and document.item_id == "2"
+        and isinstance(progress, dict) and progress.get("documentTypeCode") == "LEASE_CONTRACT"
+        and progress.get("stage") == document.checklist_stage and progress.get("itemId") == document.item_id
+        and progress.get("detailedAnalysisAllowed") is True
+        and progress.get("ocrStatus") == progress.get("classificationStatus") == "COMPLETED"
+        and isinstance(verification, dict) and verification.get("confirmed") is True
+    ):
+        raise LeaseConversionError("LEASE_NOT_CONFIRMED")
+    fields = upload.get("fields")
+    if not isinstance(fields, dict):
+        raise LeaseConversionError("INVALID_LEASE_FIELDS")
+    try:
+        lease = LeaseFields.model_validate({k: fields[k] for k in LeaseFields.model_fields if k in fields})
+    except ValidationError:
+        raise LeaseConversionError("INVALID_LEASE_FIELDS") from None
+    return LeaseConversion(as_of, lease, _clauses(fields.get("specialClauses")))

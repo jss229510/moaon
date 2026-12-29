@@ -29,7 +29,7 @@ export async function apiRequest(path, options = {}) {
 
   const response = await fetch(path, { ...options, headers });
   if (!response.ok) {
-    if (response.status === 401 && session?.token) {
+    if (response.status === 401 && session?.token && getServerSession()?.token === session.token) {
       clearServerSession();
       window.dispatchEvent(new Event("housing:session-expired"));
     }

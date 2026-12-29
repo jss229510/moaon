@@ -2,10 +2,11 @@
 package com.housing.domain.admin.controller;
 
 import com.housing.domain.admin.service.AdminAuthService;
+import com.fasterxml.jackson.annotation.JsonAlias;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -26,7 +27,7 @@ public class AdminAuthController {
     @PostMapping("/login")
     public AdminAuthService.AdminSession login(@Valid @RequestBody LoginRequest request,
                                                HttpServletRequest httpRequest) {
-        return adminAuth.login(request.email(), request.password(), httpRequest.getRemoteAddr());
+        return adminAuth.login(request.loginId(), request.password(), httpRequest.getRemoteAddr());
     }
 
     @GetMapping("/me")
@@ -46,5 +47,6 @@ public class AdminAuthController {
         return ResponseEntity.noContent().build();
     }
 
-    public record LoginRequest(@Email @NotBlank String email, @NotBlank String password) {}
+    public record LoginRequest(@JsonAlias("email") @NotBlank @Size(max = 255) String loginId,
+                               @NotBlank String password) {}
 }

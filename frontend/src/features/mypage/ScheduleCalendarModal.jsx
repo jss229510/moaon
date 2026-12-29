@@ -285,7 +285,7 @@ function ScheduleEditor({ date, endDate = null, schedules, initialId, initialMov
               onChange={(event) => set({ title: event.target.value })} aria-invalid={error === "일정 제목을 입력해 주세요."} />
           </label>
 
-          {/* 입주 예정일로 등록하면 이사 준비·입주 후 관리 화면의 '입주 예정일'에 이 일정의 시작 날짜가 표시됩니다. */}
+          {/* 입주 예정일로 등록하면 이사 일정·현황 화면의 '입주 예정일'에 이 일정의 시작 날짜가 표시됩니다. */}
           <label className={`schedule-move-toggle${draft.isMove ? " on" : ""}`}>
             <input type="checkbox" checked={draft.isMove} onChange={(event) => {
               const isMove = event.target.checked;
@@ -295,7 +295,7 @@ function ScheduleEditor({ date, endDate = null, schedules, initialId, initialMov
               <strong>입주 예정일로 등록</strong>
               <small>{replacingMove
                 ? `이미 등록한 입주 예정일(${formatShort(replacingMove.date)})은 이 날짜로 바뀌어요.`
-                : "이사 준비·입주 후 관리 화면의 입주 예정일에 시작 날짜가 표시돼요."}</small>
+                : "이사 일정·현황 화면의 입주 예정일에 시작 날짜가 표시돼요."}</small>
             </span>
           </label>
 

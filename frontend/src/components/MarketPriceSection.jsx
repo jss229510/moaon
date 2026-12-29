@@ -1,8 +1,9 @@
 // 시세 가격 영역 컴포넌트를 표시합니다.
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { fetchMarketPrices, findMarketRegion, formatPrice, sparklinePoints } from "../utils/marketPrices";
+import { fetchMarketPrices, findMarketRegion, formatPrice } from "../utils/marketPrices";
 import { loadRecentRegions, subscribeRecentRegions } from "../utils/recentRegionsStore";
 import { loadUserState, saveUserState } from "../utils/userStateSync";
+import TrendChart from "./TrendChart";
 import "./MarketPriceSection.css";
 
 // 카드 구성: AI 추천 3곳 → 직접 추가한 지역 → 마루·지역 검색에서 최근 본 지역 순으로, 겹치지 않게 최대 12곳.
@@ -175,18 +176,6 @@ function AutoSlider({ items, getKey, renderItem, playing }) {
   );
 }
 
-function Sparkline({ values, direction }) {
-  const width = 96;
-  const height = 34;
-  const points = sparklinePoints(values, width, height, 3);
-
-  return (
-    <svg className={`market-sparkline ${direction}`} viewBox={`0 0 ${width} ${height}`} width={width} height={height} role="img" aria-label="최근 1년 시세 추이">
-      <polyline points={points} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
 function ChangeBadge({ change }) {
   const direction = change > 0 ? "up" : change < 0 ? "down" : "flat";
   const mark = direction === "up" ? "▲" : direction === "down" ? "▼" : "–";
@@ -322,7 +311,6 @@ function MarketPriceSection({ onNavigate, recommendations }) {
   const canSlide = cards.length > 1 && !reducedMotion;
 
   const renderCard = ({ id, source, viewedName, region, snapshot }) => {
-    const direction = snapshot.change > 0 ? "up" : snapshot.change < 0 ? "down" : "flat";
     return (
       <article className="market-card" key={id}>
         <span className={`market-source-badge ${source}`} title={viewedName ? `${viewedName}을(를) 본 기록으로 추가됐어요.` : undefined}>
@@ -340,8 +328,8 @@ function MarketPriceSection({ onNavigate, recommendations }) {
             <ChangeBadge change={snapshot.change} />
             <span className="market-card-period">최근 1년</span>
           </div>
-          <Sparkline values={snapshot.series} direction={direction} />
         </div>
+        <TrendChart values={snapshot.series} />
         <p className="market-card-sample">표본 {snapshot.samples}건</p>
       </article>
     );

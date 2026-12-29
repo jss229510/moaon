@@ -19,8 +19,9 @@ public class AdminAccountEntity {
     @Column(name = "admin_id")
     private Short id;
 
+    // Keep the existing database column for installations with an administrator.
     @Column(name = "email", nullable = false, unique = true, length = 255)
-    private String email;
+    private String loginId;
 
     @Column(name = "password_hash", nullable = false, length = 255)
     private String passwordHash;

@@ -20,7 +20,7 @@ Copy-Item .env.example .env
 
 JWT 서명 키는 로컬 PowerShell에서 `[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))`로 생성하고 `.env`의 `JWT_SECRET`에 입력합니다. 비밀번호나 키를 코드와 Git에 넣지 않습니다.
 
-관리자 로그인이 필요하면 아래 명령으로 이메일과 초기 비밀번호를 입력합니다. 관리자 계정이 이미 있으면 중단합니다. 기존 DB에서 `admin_accounts` 테이블이 없을 때만 [관리자 테이블 생성 SQL](database/postgresql/20261208_create_admin_account.sql)을 먼저 적용합니다.
+관리자 로그인이 필요하면 아래 명령으로 관리자 아이디와 초기 비밀번호를 입력합니다. 아이디는 영문·숫자·밑줄·하이픈 3~40자이며 대소문자를 구분하지 않습니다. 비밀번호는 12자 이상, 문장부호나 기호 1개 이상이며 UTF-8 기준 최대 72바이트입니다. 관리자 계정이 이미 있으면 발급을 중단합니다. 기존 이메일형 관리자 아이디도 로그인할 수 있습니다. 기존 DB에서 `admin_accounts` 테이블이 없을 때만 [관리자 테이블 생성 SQL](database/postgresql/20261208_create_admin_account.sql)을 먼저 적용합니다.
 
 ```powershell
 .\Initialize-Admin.ps1

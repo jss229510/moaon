@@ -36,6 +36,7 @@ import NotificationsPage from "./NotificationsPage";
 import "../styles/my-condition-insights.css";
 import FilterBar, { dealTypes, roomTypes } from "../features/mypage/FilterBar";
 import DashboardOverview from "../features/mypage/DashboardOverview";
+import TrendChart from "../components/TrendChart";
 import MyEmptyState from "../features/mypage/MyEmptyState";
 import ScheduleCalendarModal, { ScheduleGroups, scheduleEnd, sortSchedules, withSchedules } from "../features/mypage/ScheduleCalendarModal";
 import { links } from "../links";
@@ -53,7 +54,7 @@ import {
 } from "../features/onboarding/conditionRows";
 import { formatManwon } from "../features/onboarding/format";
 import { loadUserState, saveUserState } from "../utils/userStateSync";
-import { fetchMarketPrices, findMarketRegion, formatDeposit, formatPrice, sparklinePoints } from "../utils/marketPrices";
+import { fetchMarketPrices, findMarketRegion, formatDeposit, formatPrice } from "../utils/marketPrices";
 import { changePassword, clearMyData } from "../utils/authStore";
 import { clearUserLocalData } from "../utils/userLocalData";
 import "../styles/my-dashboard.css";
@@ -294,25 +295,6 @@ function formatViewedAt(viewedAt) {
   return `${Math.floor(hours / 24)}일 전`;
 }
 
-function Sparkline({ points }) {
-  return (
-    <svg
-      className="dashboard-sparkline"
-      viewBox="0 0 70 22"
-      aria-label="1년 시세 추이"
-    >
-      <polyline
-        points={points}
-        fill="none"
-        stroke="#2a2826"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
 function loadFavoriteRegions() {
   const recentRegions = loadRecentRegions();
   return loadFavoriteRegionNames().flatMap((name) => {
@@ -457,7 +439,7 @@ function Dashboard({ onNavigate, onOpenTab, onCompareRegions, onOpenRegionSearch
                     </>}
                     {showType && <td className="dashboard-combo-type">{price.label}</td>}
                     <td>
-                      {price.snapshot ? <Sparkline points={sparklinePoints(price.snapshot.series, 70, 22)} /> : "-"}
+                      {price.snapshot ? <TrendChart values={price.snapshot.series} compact /> : "-"}
                     </td>
                     <td>
                       <PriceText snapshot={price.snapshot} />
@@ -518,7 +500,7 @@ function Dashboard({ onNavigate, onOpenTab, onCompareRegions, onOpenRegionSearch
                     {showType && <span className="dashboard-region-card-type">{price.label}</span>}
                     <div className="dashboard-region-card-price"><PriceText snapshot={price.snapshot} /></div>
                     <div className="dashboard-region-card-trend">
-                      {price.snapshot && <Sparkline points={sparklinePoints(price.snapshot.series, 70, 22)} />}
+                      {price.snapshot && <TrendChart values={price.snapshot.series} compact />}
                       <span className={changeClass(price.change, "dashboard")}><ChangeText change={price.change} /></span>
                       <small>{price.snapshot ? `표본 ${price.snapshot.samples}건` : ""}</small>
                     </div>

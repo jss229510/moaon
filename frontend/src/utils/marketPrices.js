@@ -108,17 +108,3 @@ export function formatPrice(snapshot) {
   if (snapshot.rent === null) return formatDeposit(snapshot.deposit);
   return `${formatNumber(snapshot.deposit)} / ${snapshot.rent}만`;
 }
-
-export function sparklinePoints(values, width, height, padding = 2) {
-  if (!Array.isArray(values) || values.length < 2) return "";
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const range = max - min || 1;
-  return values
-    .map((value, index) => {
-      const x = padding + (index * (width - padding * 2)) / (values.length - 1);
-      const y = padding + (1 - (value - min) / range) * (height - padding * 2);
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    })
-    .join(" ");
-}

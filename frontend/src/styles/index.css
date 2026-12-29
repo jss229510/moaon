@@ -60,7 +60,21 @@ html { scrollbar-gutter: stable; }
 
 .housing-app > .header { width: 100%; min-height: 76px; height: 76px; flex-shrink: 0; flex-wrap: nowrap; gap: clamp(12px, 2vw, 30px); }
 .housing-app > .header .logo, .housing-app > .header .header-journey-link, .housing-app > .header .header-actions { flex-shrink: 0; white-space: nowrap; }
-.housing-app > .header nav { min-width: 0; gap: clamp(12px, 1.7vw, 30px); }
+.housing-app > .header nav { min-width: 0; overflow: clip; gap: clamp(12px, 1.7vw, 30px); }
+.housing-app > .header .header-menu {
+  display: flex;
+  flex: none;
+  gap: inherit;
+  transition: transform 320ms ease-in-out, opacity 320ms ease-in-out;
+}
+.housing-app > .header nav[inert] .header-menu {
+  transform: translateX(-100%);
+  opacity: 0;
+}
+.housing-app > .header nav button:focus-visible { outline-offset: -2px; }
+@media (prefers-reduced-motion: reduce) {
+  .housing-app > .header .header-menu { transition: none; }
+}
 .housing-app > .header nav button { flex-shrink: 0; white-space: nowrap; }
 @media (min-width: 1101px) {
   .housing-app > .header { padding-inline: clamp(32px, 4vw, 80px); }
@@ -82,6 +96,20 @@ html { scrollbar-gutter: stable; }
 
 /* 로그인 만료 시각: 기존 닉네임 바로 옆, 좁은 화면에서는 아래 줄에 표시 */
 .housing-app > .header .header-user-session { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.header-session-name { display: inline-flex; align-items: center; gap: 5px; }
+.header-session-extend {
+  min-width: 34px;
+  padding: 2px 5px;
+  border: 1px solid var(--color-primary-tint);
+  border-radius: 5px;
+  background: var(--color-surface-soft);
+  color: var(--color-primary-strong);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+.header-session-extend:hover:enabled { background: var(--color-primary-strong); color: white; }
+.header-session-extend:disabled { opacity: .55; cursor: default; }
 .housing-app > .header .header-session-expiry { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 6px; background: var(--color-surface-soft); color: var(--color-text-muted); font-size: 11px; font-weight: 600; line-height: 1.4; white-space: nowrap; }
 .housing-app > .header .header-session-expiry time { color: var(--color-primary-strong); font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .housing-app > .header .header-session-expiry.is-expiring time { color: #b33d33; }

@@ -64,10 +64,9 @@
   text-align: left;
   cursor: pointer;
 }
-.admin-sidebar-account { margin-top: auto; padding-top: 34px; font-size: 11px; }
-.admin-sidebar-account strong { font-size: 12px; }
-.admin-sidebar-account p { color: #a4a39f; line-height: 1.6; }
-.admin-sidebar-account button { width: auto; border: 1px solid #4f4e4b; background: #42413e; font-size: 11px; }
+.admin-sidebar-account { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto; padding-top: 34px; }
+.admin-sidebar-account strong { min-width: 0; overflow-wrap: anywhere; font-size: 12px; }
+.admin-sidebar-account button { flex: none; width: auto; border: 1px solid #4f4e4b; background: #42413e; font-size: 12px; }
 
 .admin-sidebar button:hover,
 .admin-sidebar button[aria-current="page"] {
@@ -247,7 +246,7 @@
   .admin-app { grid-template-columns: 1fr; }
   .admin-sidebar { padding: 16px; }
   .admin-brand { margin-bottom: 14px; }
-  .admin-sidebar-account { display: none; }
+  .admin-sidebar-account { padding-top: 12px; }
   .admin-sidebar nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .admin-content { padding: 0 20px 32px; }
   .admin-content header { margin: 0 -20px 24px; padding: 18px 20px; }

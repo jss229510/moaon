@@ -42,8 +42,8 @@ final class RegionalResidentialSamples {
     private static final String QUERY_URL =
             "https://portal.esrikr.com/arcgis/rest/services/MOIS_KR_Buildings_v2/FeatureServer/0/query";
     private static final String RESIDENTIAL_USES = "('01000','01001','01002','01003','02000','02001','02002','02003')";
-    private static final int PAGE_SIZE = 2000;
-    private static final int MAX_PAGES = 10;
+    private static final int PAGE_SIZE = 1000;
+    private static final int MAX_PAGES = 20;
     private static final int SAMPLE_SIZE = 10;
     private static final Duration CACHE_TTL = Duration.ofHours(24);
     private static final int MAX_CACHED_REGIONS = 512;
@@ -121,9 +121,10 @@ final class RegionalResidentialSamples {
                 + "&outFields=objectid,li_cd,bul_man_no&orderByFields=objectid%20ASC&resultRecordCount=" + PAGE_SIZE
                 + "&where=" + URLEncoder.encode(where, StandardCharsets.UTF_8);
         Map<String, Building> buildings = new LinkedHashMap<>();
+        int offset = 0;
         long lastId = -1;
         for (int page = 0; page < MAX_PAGES; page++) {
-            var request = HttpRequest.newBuilder(URI.create(query + "&resultOffset=" + page * PAGE_SIZE))
+            var request = HttpRequest.newBuilder(URI.create(query + "&resultOffset=" + offset))
                     .timeout(Duration.ofSeconds(8)).GET().build();
             var response = http.send(request, HttpResponse.BodyHandlers.ofByteArray());
             if (response.statusCode() != 200) throw new IOException("Residential building query failed");
@@ -151,7 +152,8 @@ final class RegionalResidentialSamples {
             }
 
             if (!body.path("exceededTransferLimit").asBoolean(false)) return List.copyOf(buildings.values());
-            if (rows.size() != PAGE_SIZE) throw new IOException("Incomplete residential building page");
+            if (rows.isEmpty()) throw new IOException("Residential building page did not advance");
+            offset += rows.size();
         }
         throw new IOException("Residential building query reached its page limit");
     }

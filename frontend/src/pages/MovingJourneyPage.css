@@ -837,7 +837,7 @@
 .journey-card-head h2 { margin: 0; min-width: 0; }
 .journey-card-head button { flex: none; margin: 0 !important; }
 
-/* 이사 준비·입주 후 단계: 입주 예정일 카드 (아이콘 · 날짜 · 수정 버튼을 한 줄에) */
+/* 이사 일정·현황: 입주 예정일 카드 (아이콘 · 날짜 · 수정 버튼을 한 줄에) */
 .journey .journey-date-card {
   display: flex;
   align-items: center;
@@ -1027,6 +1027,99 @@
 .journey button.journey-open-item:hover { border-color: #cfccc7; background: var(--color-surface-soft, #f7f6f4); }
 .journey .journey-open-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #d08a2e; }
 
+/* The ranked listings and final comparison are the Maru-only journey stages. */
+.journey-stage:is(.journey-final-compare, :has(> .journey-stage-content > .journey-ranked-map)) {
+  --maru-journey-charcoal: #2a2826;
+  --maru-journey-paper: #fefefd;
+  --maru-journey-gold: #c2a670;
+  --maru-journey-gold-soft: #f5edd9;
+  --maru-journey-gold-ink: #654b29;
+  --maru-journey-gold-stroke: #8b6b38;
+}
+
+.journey-stage:is(.journey-final-compare, :has(> .journey-stage-content > .journey-ranked-map)) > .journey-residence {
+  background: var(--maru-journey-charcoal);
+  color: var(--maru-journey-paper);
+  border-bottom-color: var(--maru-journey-charcoal);
+}
+
+.journey-stage:is(.journey-final-compare, :has(> .journey-stage-content > .journey-ranked-map)) > .journey-residence :is(dt, .journey-residence-name > span, .journey-residence-name > small) {
+  color: #dedad3;
+}
+
+.journey-stage:is(.journey-final-compare, :has(> .journey-stage-content > .journey-ranked-map)) > .journey-residence > button {
+  color: var(--maru-journey-paper);
+  border-color: rgb(255 255 255 / 0.35);
+  background: transparent;
+}
+
+.journey-stage:is(.journey-final-compare, :has(> .journey-stage-content > .journey-ranked-map)) > .journey-residence > button:hover:not(:disabled) {
+  color: var(--maru-journey-paper);
+  background: rgb(255 255 255 / 0.1);
+}
+
+.journey-stage:is(.journey-final-compare, :has(> .journey-stage-content > .journey-ranked-map)) > .journey-residence > button:focus-visible {
+  outline: 2px solid var(--maru-journey-gold);
+  outline-offset: 2px;
+}
+
+.journey-ranked-map .selected-facility-toggle :is(.rental-case-date, .maru-listing-reasons),
+.journey-ranked-map .journey-ranked-add > [role="status"] > strong {
+  color: var(--maru-journey-gold-ink);
+}
+
+.journey-ranked-map .journey-ranked-add > button:not(:disabled):hover {
+  background: var(--maru-journey-gold-soft);
+  border-color: var(--maru-journey-gold-stroke);
+}
+
+.journey .journey-ranked-map .journey-ranked-actions > button.journey-primary,
+.journey .journey-final-compare .journey-compare-footer button.journey-primary {
+  background: var(--maru-journey-charcoal);
+  border-color: var(--maru-journey-charcoal);
+  color: var(--maru-journey-paper);
+}
+
+.journey .journey-ranked-map .journey-ranked-actions > button.journey-primary:hover:not(:disabled),
+.journey .journey-final-compare .journey-compare-footer button.journey-primary:hover:not(:disabled) {
+  background: #474441;
+  border-color: #474441;
+}
+
+.journey-final-compare .journey-final-table .map-compare-table thead input[type="radio"] {
+  accent-color: var(--maru-journey-gold-stroke);
+}
+
+.journey-final-compare .journey-final-table .map-compare-table thead th:has(input[type="radio"]:checked),
+.journey-final-compare:has(#journey-ranked-costs + div thead th:nth-child(2) input:checked) .journey-lifestyle-table thead th:nth-child(2),
+.journey-final-compare:has(#journey-ranked-costs + div thead th:nth-child(3) input:checked) .journey-lifestyle-table thead th:nth-child(3),
+.journey-final-compare:has(#journey-ranked-costs + div thead th:nth-child(4) input:checked) .journey-lifestyle-table thead th:nth-child(4) {
+  box-shadow: inset 0 2px var(--maru-journey-gold-stroke);
+  background: var(--maru-journey-gold-soft);
+  color: var(--maru-journey-gold-ink);
+}
+
+.journey-final-compare [aria-label="마루 예시 거주 후기"] .bg-emerald-50 {
+  background: var(--maru-journey-gold-soft);
+}
+
+.journey-final-compare [aria-label="마루 예시 거주 후기"] .border-emerald-200 {
+  border-color: #e6d8b7;
+}
+
+.journey-final-compare [aria-label="마루 예시 거주 후기"] :is(.text-emerald-800, .text-emerald-900, .text-emerald-950) {
+  color: var(--maru-journey-gold-ink);
+}
+
+.journey-final-compare [aria-label="마루 예시 거주 후기"] button.bg-emerald-800 {
+  background: var(--maru-journey-charcoal);
+  color: var(--maru-journey-paper);
+}
+
+.journey-final-compare [aria-label="마루 예시 거주 후기"] button.bg-emerald-800:hover:not(:disabled) {
+  background: #474441;
+}
+
 .journey-final-compare .journey-explore-map {
   --ms-green: #23744c;
   --ms-green-dark: #236849;
@@ -1063,16 +1156,16 @@
 .journey-ranked-list, .journey-ranked-detail { min-width: 0; min-height: 0; padding: 16px; overflow: auto; }
 .journey-ranked-detail { border-left: 1px solid var(--color-border); }
 .journey-ranked-detail h3, .journey-ranked-list > h3 { margin: 0 0 10px; font-size: 17px; }
-.journey-ranked-list .selected-facility-toggle[aria-pressed="true"] { background: #edf7f1; border-color: #83af98; }
-.journey-ranked-added { color: #176044; font-weight: 700; }
+.journey-ranked-list .selected-facility-toggle[aria-pressed="true"] { background: var(--maru-journey-gold-soft); border-color: var(--maru-journey-gold-stroke); }
+.journey-ranked-added { color: var(--maru-journey-gold-ink); font-weight: 700; }
 .journey-ranked-actions .journey-ranked-add { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
 .journey-ranked-map .listing-pin.active {
-  background: #236849; border-color: #236849; color: #fff; box-shadow: 0 0 0 3px #25734833;
+  background: var(--maru-journey-gold); border-color: var(--maru-journey-gold-stroke); color: var(--maru-journey-charcoal); box-shadow: 0 2px 8px rgb(42 40 38 / 0.22);
 }
-.journey-ranked-map .listing-pin.active small { color: #e7f6ed; }
-.journey-ranked-map .listing-pin.active::after { border-color: #236849; }
-.journey-ranked-map .listing-pin.selected:not(.active) { background: #e3f3e9; color: #18583a; }
-.journey-ranked-map .listing-pin.selected:not(.active) small { color: #18583a; }
+.journey-ranked-map .listing-pin.active small { color: var(--maru-journey-charcoal); }
+.journey-ranked-map .listing-pin.active::after { border-color: var(--maru-journey-gold-stroke); }
+.journey-ranked-map .listing-pin.selected:not(.active) { background: var(--maru-journey-gold-soft); color: var(--maru-journey-gold-ink); }
+.journey-ranked-map .listing-pin.selected:not(.active) small { color: var(--maru-journey-gold-ink); }
 .journey-final-compare .journey-listing-pin.active { box-shadow: 0 0 0 3px #25734833; }
 .journey-lifestyle-table .map-compare-table th small,
 .journey-lifestyle-table .map-compare-table td small { display: block; margin-top: 3px; }

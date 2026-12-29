@@ -1,0 +1,15 @@
+/* 1년 시세 추이 그래프(nivo) */
+.trend-chart { width: 100%; min-width: 0; height: 132px; margin-bottom: 10px; }
+.trend-chart.compact { width: 150px; height: 48px; margin: 0; }
+.trend-tooltip {
+  padding: 5px 9px;
+  border: 1px solid #e4e3e0;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.12);
+  color: #232220;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.trend-tooltip b { margin-left: 6px; }

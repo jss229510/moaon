@@ -108,6 +108,13 @@ public class UserController {
         return localAuthService.requireUser(extractToken(authorization));
     }
 
+    @PostMapping("/me/session/extend")
+    public LocalAuthService.AuthenticatedUser extendSession(
+            @RequestHeader("Authorization") String authorization
+    ) {
+        return localAuthService.extendSession(extractToken(authorization));
+    }
+
     @PostMapping("/me/password")
     public ResponseEntity<Void> changePassword(
             @RequestHeader(value = "Authorization", required = false) String authorization,

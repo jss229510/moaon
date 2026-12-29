@@ -14,7 +14,7 @@ const pendingReviews = [
   { title: "관악 햇살 원룸", type: "매물 정보 검증", time: "어제" },
 ];
 
-export default function DashboardPage({ onOpenReviews, onOpenAudit }) {
+export default function DashboardPage() {
   return (
     <div className="admin-dashboard">
       <p className="admin-notice">예시 데이터 · 모든 수치와 활동은 가상 정보입니다.</p>
@@ -31,13 +31,11 @@ export default function DashboardPage({ onOpenReviews, onOpenAudit }) {
         <section className="admin-card">
           <div className="admin-section-heading">
             <h2>검토가 필요한 항목</h2>
-            <button type="button" onClick={onOpenReviews}>전체 보기</button>
           </div>
           <ul className="admin-review-list">
             {pendingReviews.map((review) => (
               <li key={review.title}>
                 <div><strong>[예시] {review.title}</strong><small>{review.type} · {review.time}</small></div>
-                <button type="button" onClick={onOpenReviews}>상세 보기</button>
               </li>
             ))}
           </ul>
@@ -46,11 +44,10 @@ export default function DashboardPage({ onOpenReviews, onOpenAudit }) {
           <div className="admin-section-heading"><h2>데이터 동기화</h2><span className="admin-status">정상 · 예시</span></div>
           <p>최근 완료: 2026.12.06 09:00 · 예시</p>
           <p>시설 데이터 1,524건 · 지역 25개 · 예시</p>
-          <button type="button" onClick={onOpenAudit}>실행 이력 확인</button>
         </section>
       </div>
       <section className="admin-card admin-activity">
-        <div className="admin-section-heading"><h2>최근 운영 활동</h2><button type="button" onClick={onOpenAudit}>감사 로그 보기</button></div>
+        <div className="admin-section-heading"><h2>최근 운영 활동</h2></div>
         <p>10:42 매물 승인 · 10:18 시설 정보 수정 · 09:00 시설 동기화 완료 · 모두 예시</p>
       </section>
     </div>
