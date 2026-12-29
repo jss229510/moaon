@@ -151,7 +151,7 @@
         "plcyNm": "전세보증금반환보증 보증료 지원",
         "original_file": "housing.json",
         "duplicate_file": "jeonse.json",
-        "same_content": true
+        "same_content": false
     },
     {
         "plcyNo": "20260513005400213187",
