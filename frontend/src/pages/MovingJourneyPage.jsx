@@ -11,7 +11,7 @@ import DocumentsPage from "./DocumentsPage";
 import JourneyOfferSearch from "../features/journey/JourneyOfferSearch";
 import JourneyPolicyAnalysis from "../features/journey/JourneyPolicyAnalysis";
 import PageHeader from "../components/PageHeader";
-import ScheduleCalendarModal, { ScheduleCalendar, findMoveSchedule, withMoveDate, withSchedules } from "../features/mypage/ScheduleCalendarModal";
+import ScheduleCalendarModal, { ScheduleCalendar, findMoveSchedule, scheduleEnd, withMoveDate, withSchedules } from "../features/mypage/ScheduleCalendarModal";
 import { compareHomes } from "../features/journey/compareHomes";
 import { rentalCaseNote, canReviewHousingPolicy } from "../features/journey/listingToHome";
 import CompareHomeCard, { CompareFooter } from "../features/journey/CompareHomeCard";
@@ -398,10 +398,21 @@ export default function MovingJourneyPage({
     </div>
     <button type="button" className="journey-primary journey-empty-guide-cta" onClick={() => goTo(area ? 2 : 1)}>{area ? "집 비교로 이동" : "동네 찾기로 이동"}<FiArrowRight aria-hidden="true" /></button>
   </div>;
+  // 입주 예정일이 지나면 카드에서 자동으로 내립니다(저장된 일정은 지우지 않아 캘린더의 지난 일정에서 볼 수 있습니다).
+  // 여러 날로 등록한 입주 일정은 마지막 날이 지날 때까지 남겨 둡니다.
+  const activeMoveDate = (() => {
+    const move = dates?.move || "";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(move)) return "";
+    const item = findMoveSchedule(plan.schedules);
+    const end = item?.date === move ? scheduleEnd(item) : move;
+    return end >= new Date().toLocaleDateString("sv-SE") ? move : "";
+  })();
+  // 등록했던 입주 예정일이 지났으면 "아직 등록 안 함" 대신 입주 후 할 일을 안내합니다.
+  const movePassed = !activeMoveDate && /^\d{4}-\d{2}-\d{2}$/.test(dates?.move || "");
   const moveDday = (() => {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(dates?.move || "")) return "";
-    const days = Math.round((new Date(`${dates.move}T00:00:00`) - new Date(`${new Date().toLocaleDateString("sv-SE")}T00:00:00`)) / 86400000);
-    return days > 0 ? `D-${days}` : days === 0 ? "D-day" : `D+${-days}`;
+    if (!activeMoveDate) return "";
+    const days = Math.round((new Date(`${activeMoveDate}T00:00:00`) - new Date(`${new Date().toLocaleDateString("sv-SE")}T00:00:00`)) / 86400000);
+    return days > 0 ? `D-${days}` : days === 0 ? "D-day" : "진행 중";
   })();
   const openItems = [
     selected?.question && !checked.includes(demo ? demoStageTasks[3][1] : tasks[3][3]) ? [selected.question, 3] : null,
@@ -418,8 +429,9 @@ export default function MovingJourneyPage({
     onViewChange(next);
   }
   function openMoveCalendar() {
-    const item = findMoveSchedule(plan.schedules);
-    const date = item?.date ?? (/^\d{4}-\d{2}-\d{2}$/.test(dates?.move || "") ? dates.move : new Date().toLocaleDateString("sv-SE"));
+    // 지난 입주 예정일은 고치지 않고, 오늘 날짜에서 새로 등록하게 합니다.
+    const item = activeMoveDate ? findMoveSchedule(plan.schedules) : null;
+    const date = item?.date ?? (activeMoveDate || new Date().toLocaleDateString("sv-SE"));
     setMoveCalendar({ date, id: item?.id ?? null, move: true });
   }
   const refindDialog = useRef(null);
@@ -536,6 +548,16 @@ export default function MovingJourneyPage({
           : <PageHeader title="이사 여정" description={region ? `${demo ? demoScenario.destination : region} 이사계획을 확인하고 다음 할 일을 진행할 수 있어요.` : "이사계획을 확인하고 다음 할 일을 진행할 수 있어요."}>
             {firstOpen > 0 && <button className="journey-primary" type="button" onClick={() => goTo(firstOpen)}>다음 할 일 · {nextTask}</button>}
           </PageHeader>}
+          {/* 입주 예정일 카드는 마이페이지 "이사 일정·현황"에만 둡니다. 아래 캘린더의 입주 예정일 일정과 연동됩니다. */}
+          {embedded && <section className="journey-tasks journey-date-card">
+            <span className="journey-date-icon" aria-hidden="true"><FiCalendar /></span>
+            <div className="journey-date-body">
+              <h2>입주 예정일</h2>
+              <p className={activeMoveDate ? "set" : ""}>{activeMoveDate || (movePassed ? "입주를 마치셨나요? 입주 후 할 일을 확인해 보세요." : "아직 등록한 입주 예정일이 없어요.")}{moveDday && <span className="journey-date-dday">{moveDday}</span>}</p>
+            </div>
+            {movePassed && <button type="button" className="journey-date-edit" onClick={() => goTo(5)}>입주 후 할 일 보기<FiArrowRight aria-hidden="true" /></button>}
+            <button type="button" className="journey-date-edit" aria-haspopup="dialog" onClick={openMoveCalendar}><FiEdit2 aria-hidden="true" />{activeMoveDate ? "일정 수정" : "날짜 등록"}</button>
+          </section>}
           <div className="journey-cards">
             <section className="journey-card journey-home-card">
               <div className="journey-card-head">
@@ -687,15 +709,6 @@ export default function MovingJourneyPage({
             <JourneyPolicyAnalysis key={`${region}:${selected?.id || "none"}`} home={selected} area={area} conditions={conditions} demo={demo} savePending={policySavePending} onChooseHome={() => goTo(2)} onConditions={onMaru} />
           </>}
           {view >= 3 && view <= 5 && <>
-            {/* 입주 예정일 카드는 이사 준비 단계에만 둡니다(입주 후 마무리에서는 겹쳐서 뺐습니다). */}
-            {view === 4 && <section className="journey-tasks journey-date-card">
-              <span className="journey-date-icon" aria-hidden="true"><FiCalendar /></span>
-              <div className="journey-date-body">
-                <h2>입주 예정일</h2>
-                <p className={dates.move ? "set" : ""}>{dates.move || "아직 등록한 입주 예정일이 없어요."}{moveDday && <span className="journey-date-dday">{moveDday}</span>}</p>
-              </div>
-              <button type="button" className="journey-date-edit" aria-haspopup="dialog" onClick={openMoveCalendar}><FiEdit2 aria-hidden="true" />{dates.move ? "일정 수정" : "날짜 등록"}</button>
-            </section>}
             {/* 마이페이지 '이사 체크리스트'는 stageExtra 함수로 화면을 그립니다. 이사 준비·입주 후 할 일과 안내를 넘겨 한 목록에 합칩니다. */}
             {mergedChecklist ? stageExtra({
               home: selected,

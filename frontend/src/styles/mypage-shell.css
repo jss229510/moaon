@@ -1101,17 +1101,18 @@
   .my-page .my-content .dashboard-region-card .dashboard-region-card-detail:hover { border-color: var(--btn-soft-hover-border, #cfccc7); background: var(--btn-soft-hover-bg, #e2e0dc); }
 }
 
-/* 이사 준비·입주 후 관리(마이페이지): 입주 예정일 카드는 그리드 대신 한 줄 배치, 버튼 모양 맞춤 */
-.my-page .journey-embedded .journey-stage-content > .journey-tasks.journey-date-card {
+/* 이사 일정·현황(마이페이지): 입주 예정일 카드는 캘린더 위에 한 줄로 배치 */
+.my-page .journey-embedded .journey-main > .journey-tasks.journey-date-card {
   display: flex;
   align-items: center;
   gap: 14px;
+  margin: 13px 0 0;
   padding: 16px 18px;
   border-radius: 16px;
 }
-.my-page .journey-embedded .journey-stage-content > .journey-tasks.journey-date-card > button { margin: 0; }
-.my-page .journey-embedded .journey-stage-content > .journey-tasks.journey-date-card .journey-date-body p { color: var(--color-text-muted); }
-.my-page .journey-embedded .journey-stage-content > .journey-tasks.journey-date-card .journey-date-body p.set { color: var(--color-primary-strong); }
+.my-page .journey-embedded .journey-main > .journey-tasks.journey-date-card > button { margin: 0; }
+.my-page .journey-embedded .journey-main > .journey-tasks.journey-date-card .journey-date-body p { color: var(--color-text-muted); }
+.my-page .journey-embedded .journey-main > .journey-tasks.journey-date-card .journey-date-body p.set { color: var(--color-primary-strong); }
 .my-page .my-content .journey-embedded .journey-workspace-footer button.journey-back {
   min-height: 46px;
   padding: 0 20px 0 16px;
@@ -1119,8 +1120,8 @@
 }
 .my-page .my-content .journey-embedded button.journey-empty-guide-cta { border-radius: 13px; }
 @media (max-width: 560px) {
-  .my-page .journey-embedded .journey-stage-content > .journey-tasks.journey-date-card { flex-wrap: wrap; }
-  .my-page .journey-embedded .journey-stage-content > .journey-tasks.journey-date-card > button { width: 100%; justify-content: center; }
+  .my-page .journey-embedded .journey-main > .journey-tasks.journey-date-card { flex-wrap: wrap; }
+  .my-page .journey-embedded .journey-main > .journey-tasks.journey-date-card > button { width: 100%; justify-content: center; }
 }
 
 /* 이사 체크리스트(이사 준비 + 입주 후 관리 통합) */
