@@ -107,8 +107,15 @@ def map_snapshot(raw_conditions, journey, files, *, address_region=None) -> Cont
         except ValueError:
             return None
 
-    properties = [Property(id=item["id"], title=item["title"], 
+    def selected_lease(item):
+        lease = item.get("lease")
+        if not address_region or item["id"] != group.get("selectedId") or not isinstance(lease, str):
+            return None
+        return {"월세": "MONTHLY", "전세": "JEONSE"}.get(lease)
+
+    properties = [Property(id=item["id"], title=item["title"],
                            region=address_region(item.get("address")) if address_region and item["id"] == group.get("selectedId") else None,
+                           lease_type=selected_lease(item),
                            deposit_won=won(item.get("deposit")), monthly_rent_won=won(item.get("rent")),
                            maintenance_won=won(item.get("maintenance")), area_square_meters=item.get("area"),
                            source_kind=item.get("sourceKind") if item.get("sourceKind") in ("SAMPLE", "RENTAL_TRANSACTION") else None,

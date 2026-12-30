@@ -261,7 +261,8 @@ def create_app(orchestrator=None, *, service_token=None, testing=False, property
                     from policy_agent.service import policy_adapter
                     if Agent.POLICY not in agents.adapters:
                         from app.orchestration.policy_integration import register_policy_agent
-                        adapter = policy_adapter(spring)
+                        adapter = policy_adapter(spring, mode=os.getenv("MARU_POLICY_MODE", "basic"),
+                                                 es_password=os.getenv("MARU_ELASTIC_PASSWORD"))
                         agents = register_policy_agent(agents, adapter.call, version=adapter.version,
                                                        retry_safe=adapter.retry_safe)
                     gateway = SpringGateway(spring, address_region=region_from_address)

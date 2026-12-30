@@ -1,6 +1,7 @@
 """마루 정책 어댑터. 공개 자료만 조회하고 매물과 개인 조건은 로컬에서 비교한다."""
 
 import json
+import time
 
 import httpx
 
@@ -46,10 +47,16 @@ async def read_library(url: str, transport: httpx.AsyncBaseTransport | None) -> 
 
 
 def policy_adapter(spring: str, *, transport: httpx.AsyncBaseTransport | None = None,
-                   source: str | None = None) -> Adapter:
+                   source: str | None = None, mode: str = "basic", es_password: str | None = None) -> Adapter:
     url = origin(spring) + "/api/housing-policies/library"
+    if mode not in {"basic", "unified", "search", "qwen"}:
+        raise ValueError("지원하지 않는 MARU_POLICY_MODE")
+    if mode != "basic":
+        from .coordinator_search import UnifiedSearch
+        search = UnifiedSearch(mode, es_password)
 
     async def run(call: AgentCall) -> AgentReply:
+        started = time.monotonic()
         home = call.property
         context = dict(request_id=call.request_id, conversation_id=call.conversation_id,
                        condition_version=call.condition_version, agent=call.agent,
@@ -57,13 +64,19 @@ def policy_adapter(spring: str, *, transport: httpx.AsyncBaseTransport | None = 
         if not home or not province(home.region):
             field = "selected_property_region" if home else "selected_property"
             return AgentReply(**context, status="needs_input", missing_fields=[field])
+        if home.source_kind == "SAMPLE":
+            return AgentReply(**context, status="needs_input", missing_fields=["selected_property_verified"])
         items = await read_library(url, transport)
         if source:
             items = [row for row in items if isinstance(row, dict) and row.get("source") == source]
-        policies = recommend(items, home, call.conditions)
+        if mode == "basic":
+            policies = recommend(items, home, call.conditions)
+        else:
+            policies = await search.run(items, home, call.conditions, started)
         if not policies:
             return AgentReply(**context, status="empty")
         result = PolicyResult(policies=policies)
         return AgentReply(**context, status="ok", data=result.model_dump(mode="json"))
 
-    return Adapter(run, version=f"policy-v1-{source}" if source else "policy-v1")
+    version = "policy-v1" if mode == "basic" else f"policy-v2-{mode}"
+    return Adapter(run, version=f"{version}-{source}" if source else version)

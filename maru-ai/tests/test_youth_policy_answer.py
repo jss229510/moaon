@@ -28,6 +28,8 @@ def run(monkeypatch, sources, payload=None, *, request_log=None, query="월세 �
             pytest.fail("예상 밖 모델 호출")
         if payload == "timeout":
             raise httpx.ReadTimeout("timeout", request=req)
+        if payload == "server_error":
+            return httpx.Response(500, json={"error": "server failed"})
         return httpx.Response(200, json={"message": {"content": json.dumps(payload)}})
 
     return ya.answer(None, query, today=TODAY, transport=httpx.MockTransport(reply), **kw)
@@ -122,3 +124,29 @@ def test_timeout_once(monkeypatch):
 def test_missing_docs_no_model(monkeypatch):
     result = run(monkeypatch, [], kind="documents")
     assert result["items"] == [] and "없다는 뜻은 아닙니다" in result["notice"]
+
+
+@pytest.mark.parametrize("payload", [
+    "server_error", "timeout", {"line_ids": [2, 4], "guide": "월세 대출 한도를 확인하세요."},
+])
+def test_loan_limit_body_survives_heading_selection_and_model_errors(monkeypatch, payload):
+    raw = "□ 대출금리\n월세금 연 1%\n※ 추가 조건\n□ 대출한도\n월세금 최대 100만원\n□ 대출기간\n12개월"
+    log = []
+    item, = run(monkeypatch, rows(plcySprtCn=raw), payload, kind="benefit", request_log=log)["items"]
+    assert log[0]["options"]["num_ctx"] == 4096
+    assert item["selected"] == ([2, 4, 5] if isinstance(payload, dict) else [1, 2, 3, 4, 5])
+    line = item["evidence"][4]
+    assert raw[line["start"]:line["end"]] == line["quote"] == "월세금 최대 100만원"
+    if payload == "server_error":
+        assert item["fallback_reason"] == "Ollama HTTP 500" and not item["guide"]
+
+
+def test_no_detail_across_unretrieved_text_or_unrelated_contract():
+    heading, = rows(plcySprtCn="□ 대출한도")
+    body, = rows(plcySprtCn="전세금 최대 100만원")
+    gap = dict(body, start=100, end=100 + len(body["quote"]))
+    lines = ya.make_lines([heading, gap])
+    assert ya.include_details(lines, [1], None) == [1]
+    lines = ya.make_lines(rows(plcySprtCn="□ 대출한도\n전세금 최대 100만원"))
+    assert ya.include_details(lines, [1], []) == [1]
+    assert ya.include_details(lines, [1, 2], None) == [1, 2]

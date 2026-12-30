@@ -215,8 +215,10 @@ Spring 여정 스냅샷의 지역 그룹은 검색 지역이다. 중복 매물 I
 추가 정보 부족, 결과 없음, 오류를 각각 needs_input/empty/error로 구분한다.
 중복 수급과 기간이 확인된 비용 조합은 정책 담당 에이전트의 별도 결과 계약 합의가 필요하다.
 
-기본 앱은 `MARU_POLICY_ENABLED=1`일 때 `policy_agent.service.policy_adapter(spring)`을
-등록한다. 명시적으로 전달된 레지스트리는 그대로 사용한다.
+기본 앱은 `MARU_POLICY_ENABLED=1`일 때 `policy_agent.service.policy_adapter`를 등록한다.
+기존 추천이 기본값이다. 선택한 집의 시군구와 계약 유형을 대조하려면
+[`MARU_POLICY_MODE` 설정과 통합 테스트](policy_agent/README.md#총괄에서-통합-정책-검색-켜기)를 참고한다.
+이미 등록된 정책 어댑터가 있으면 그 구현을 유지한다.
 `testing=True`/`test_only=True`는 테스트 전용이다.
 운영 앱은 테스트 레지스트리의 탑재와 `source_kind=mock` 결과를 모두 거부한다.
 

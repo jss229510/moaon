@@ -13,6 +13,7 @@ from policy_agent import youth_index as idx
 from policy_agent.elastic_client import create_client
 from policy_agent.hybrid_retriever import compact, fuse_rrf
 from policy_agent.matching import PROVINCES
+from policy_agent.region_scope import search_codes
 from policy_agent.youth_chunker import FIELDS
 
 
@@ -33,7 +34,9 @@ def region_codes(region):
     if region is None:
         return ()
     value = region.strip()
-    if re.fullmatch(r"[0-9]{2}(?:[0-9]{3})?", value):
+    if re.fullmatch(r"[0-9]{5}", value):
+        return search_codes(value)
+    if re.fullmatch(r"[0-9]{2}", value):
         return (value,)
     name = PROVINCES.get(value, value)
     if name not in REGIONS:

@@ -35,6 +35,7 @@ PROVINCES = {
         ("충북", "충청북도"), ("충남", "충청남도"), ("전북", "전북특별자치도", "전라북도"),
         ("전남", "전라남도"), ("경북", "경상북도"), ("경남", "경상남도"),
         ("제주", "제주도", "제주특별자치도"),
+        ("전남광주통합특별시", "광주특별시"),
     )
     for alias in names
 }
@@ -92,7 +93,7 @@ def region_score(item: Notice, address: str) -> int:
     for area in areas:
         if area == "전국":
             return 1
-        if province(area) != province(address):
+        if not province(address) or province(area) != province(address):
             continue
         parts = area.split()[1:]
         if parts and districts[:len(parts)] != parts:

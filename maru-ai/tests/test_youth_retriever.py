@@ -62,6 +62,28 @@ def test_one_per_policy_but_multiple_with_id():
             assert {"term": {"policy_id": "youth-007"}} in scope
 
 
+def test_district_search_includes_parent_across_both_searches_and_period(monkeypatch):
+    benefit, _, period = chunks("1", code="44130")
+    client, sent = fake_client([benefit], [benefit], [period])
+    monkeypatch.setattr(yr, "question_vector", lambda *_: [0.1] * 1024)
+    with client:
+        result = yr.search(client, "월세", region="44131", kind="benefit")
+    assert result[0]["period_chunk_id"] == period["chunk_id"]
+    for body in sent:
+        filters = (body["knn"]["filter"] if "knn" in body else body["query"])["bool"]["filter"]
+        scope = next(f["bool"]["should"] for f in filters if "bool" in f)
+        assert {i["term"]["region_codes"] for i in scope} == {"44130", "44131"}
+    assert set(yr.region_codes("44130")) == {"44130", "44131", "44133"}
+    assert set(yr.region_codes("41597")) == {"41590", "41597"}
+    assert yr.region_codes("11110") == ("11110",)
+
+
+def test_district_search_rejects_sibling_even_on_same_city_hit():
+    client, _ = fake_client([chunks("1", code="44133")[0]])
+    with client, pytest.raises(ValueError, match="범위"):
+        yr.search(client, "월세", region="44131", bm25_only=True)
+
+
 def test_bm25_only_focus_no_period(monkeypatch):
     a = chunks("1", "기숙사")[0]
     b = chunks("2")[0]

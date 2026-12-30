@@ -16,6 +16,11 @@ def load_json(file_path):
     with open(file_path, "r", encoding="utf-8-sig") as f:
         return json.load(f)
     
+def _comparison_fields(policy):
+    # 수집 시점마다 달라질 수 있는 조회수는 비교에서만 제외한다.
+    return {key: value for key, value in policy.items() if key != "inqCnt"}
+
+
 # 2. JSON 파일 비교 및 중복 제거
 def compare_policies():
     unique_policies = {}
@@ -58,7 +63,10 @@ def compare_policies():
                     "plcyNm": policy.get("plcyNm"),
                     "original_file": unique_policies[policy_id]["source_file"],
                     "duplicate_file": file_path.name,
-                    "same_content": (unique_policies[policy_id]["data"] == policy)
+                    "same_content": (
+                        _comparison_fields(unique_policies[policy_id]["data"])
+                        == _comparison_fields(policy)
+                    )
                 })
                 
             else:

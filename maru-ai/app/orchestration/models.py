@@ -74,6 +74,8 @@ class Property(Schema):
     # 출처를 알 수 없는 이전 자료는 None으로 남긴다. 실거래 사례는 현재 매물과 다르다.
     source_kind: Literal["SAMPLE", "RENTAL_TRANSACTION"] | None = None
     contract_date: date | None = None
+    # 선택한 집의 계약 유형은 사용자가 희망하는 계약 유형과 다를 수 있다.
+    lease_type: Literal["MONTHLY", "JEONSE"] | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class BroadRegion(Schema):
