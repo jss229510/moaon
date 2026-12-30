@@ -1,14 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { build } from "esbuild";
-import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
+import { readFile, writeFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
+import { chrome, withBrowser } from "./testBrowser.js";
 
-const chrome = process.env.CHROME_PATH ?? "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const entry = String.raw`
 import React, {useState} from 'react';
 import {createRoot} from 'react-dom/client';
@@ -37,9 +34,9 @@ window.fetch=async(url,options={})=>{
   if(!path.endsWith('/turns'))return json({conversation_id:key,...state});
   if(body.expectedRevision!==state.revision)return new Response(JSON.stringify({error_code:'REVISION_CONFLICT'}),{status:409});
   const updates={};
-  if(body.message.includes('버스만'))updates.transport_mode='BUS_ONLY';
+  if(body.transportMode)updates.transport_mode=body.transportMode;
   const minutes=body.message.match(/통근\s*(\d+)분/);
-  if(minutes)updates.max_commute_minutes=Number(minutes[1]);
+  if(body.maxCommuteMinutes || minutes)updates.max_commute_minutes=body.maxCommuteMinutes ?? Number(minutes[1]);
   const conflict=Object.entries(updates).some(([field,value])=>state.conditions[field]!=null&&state.conditions[field]!==value);
   if(body.conditionDecision==='confirm'){Object.assign(state.conditions,state.proposed);state.proposed=null;}
   else if(body.conditionDecision==='cancel')state.proposed=null;
@@ -59,6 +56,7 @@ window.fetch=async(url,options={})=>{
    intent:'neighborhood',status:missing.length?'needs_input':window.emptyCandidates?'empty':'ok',missing_fields:missing,data,
    message:missing.length?'통근 조건을 알려주세요.':'통근 조건으로 조회한 지역 후보예요.'});
  }
+ if(path==='/api/my/maru/ranking')return json({status:'ready',ranking:{stage:'FINAL',candidates:[]}});
  if(path==='/api/recommendations/neighborhoods/stream'){
   return new Response('event: result\ndata: '+JSON.stringify({stage:'FINAL',candidates:[]})+'\n\n',
    {headers:{'Content-Type':'text/event-stream'}});
@@ -82,37 +80,12 @@ createRoot(document.getElementById('root')).render(React.createElement(Harness))
 // The search UI still uses its original selector; only its SDK is replaced with fixed results.
 const maps = `export async function loadKakaoMaps(){return {maps:{services:{Status:{OK:'OK',ZERO_RESULT:'ZERO_RESULT'},
  Geocoder:class{addressSearch(query,done){const b=query.includes('B');done([{place_name:b?'근무지B':'근무지A',
- x:b?'127.06':'129.13',y:b?'37.51':'35.17',address_name:'부산 수영구 테스트로 '+(b?'2':'1'),
+ address_type:'ROAD_ADDR',x:b?'127.06':'129.13',y:b?'37.51':'35.17',address_name:'부산 수영구 테스트로 '+(b?'2':'1'),
  address:{region_1depth_name:'부산'}}],'OK');}},Places:class{keywordSearch(q,done){done([],'ZERO_RESULT');}}}}};}`;
 
-async function connect(url) {
-  const socket = new WebSocket(url);
-  await new Promise((done, reject) => { socket.onopen = done; socket.onerror = reject; });
-  let next = 0;
-  const pending = new Map();
-  socket.onmessage = event => {
-    const message = JSON.parse(event.data);
-    const listener = pending.get(message.id);
-    if (!listener) return;
-    pending.delete(message.id);
-    if (message.error) listener.reject(new Error(JSON.stringify(message.error)));
-    else listener.resolve(message.result);
-  };
-  socket.onclose = () => { for (const item of pending.values()) item.reject(new Error("CDP closed")); pending.clear(); };
-  return {
-    call(method, params = {}) {
-      return new Promise((resolve, reject) => { const id = ++next; pending.set(id, { resolve, reject }); socket.send(JSON.stringify({ id, method, params })); });
-    },
-    close: () => socket.close(),
-  };
-}
-
-test("real React DOM shows first candidates, preserves FINAL/SSE, and resets coordinates on workplace change", {
+test("real React DOM shows first candidates, sends authenticated FINAL, and resets coordinates on workplace change", {
   skip: !existsSync(chrome), timeout: 60000,
 }, async () => {
-  const temp = await mkdtemp(join(tmpdir(), "maru-coordinator-browser-"));
-  let browser, cdp;
-  try {
     const bundle = await build({ stdin: { contents: entry, resolveDir: process.cwd(), loader: "jsx" },
       bundle: true, write: false, format: "iife", platform: "browser", define: { "process.env.NODE_ENV": '"test"' },
       loader: { ".png": "dataurl", ".css": "empty" },
@@ -121,47 +94,13 @@ test("real React DOM shows first candidates, preserves FINAL/SSE, and resets coo
         api.onLoad({ filter: /.*/, namespace: "mock" }, () => ({ contents: maps, loader: "js" }));
       } }],
     });
-    browser = spawn(chrome, ["--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
-      "--disable-background-networking", "--disable-component-update", "--disable-sync", "--no-proxy-server",
-      "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost", "--remote-debugging-port=0",
-      "--user-data-dir=" + temp, "about:blank"], { windowsHide: true, stdio: "ignore" });
-    const activePort = join(temp, "DevToolsActivePort");
-    const startup = Date.now();
-    while (!existsSync(activePort)) {
-      if (Date.now() - startup > 15000 || browser.exitCode != null) throw new Error("Isolated headless Chrome did not start");
-      await delay(50);
-    }
-    const port = (await readFile(activePort, "utf8")).split("\n")[0];
-    const tabs = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-    cdp = await connect(tabs.find(tab => tab.type === "page").webSocketDebuggerUrl);
-    await cdp.call("Page.enable");
-    await cdp.call("Network.enable");
-    await cdp.call("Network.setBlockedURLs", { urls: ["http://*", "https://*"] });
-    const frame = (await cdp.call("Page.getFrameTree")).frameTree.frame.id;
     const css = await readFile("src/styles/theme.css", "utf8") + "\n" + await readFile("src/pages/AiRecommendationPage.css", "utf8");
-    const js = bundle.outputFiles[0].text.replaceAll("</script", "<\\/script");
-    await cdp.call("Page.setDocumentContent", { frameId: frame, html: `<html lang="ko"><head><style>${css}</style></head><body><div id="root"></div><script>${js}</script></body></html>` });
-    const evaluate = async expression => {
-      const result = await cdp.call("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
-      if (result.exceptionDetails) throw new Error(result.exceptionDetails.text + ": " + result.exceptionDetails.exception?.description);
-      return result.result.value;
-    };
-    const wait = async expression => {
-      const start = Date.now();
-      while (!await evaluate(expression)) {
-        if (Date.now() - start > 7000) throw new Error("UI wait failed: " + expression + "\n" + await evaluate("document.body.innerText"));
-        await delay(30);
-      }
-    };
-    const click = async text => {
-      await wait(`Array.from(document.querySelectorAll('button')).some(b=>b.textContent.trim()===${JSON.stringify(text)}&&!b.disabled)`);
-      await evaluate(`Array.from(document.querySelectorAll('button')).find(b=>b.textContent.trim()===${JSON.stringify(text)}&&!b.disabled).click()`);
-    };
+    await withBrowser(bundle, async ({evaluate, wait, click, cdp}) => {
     const search = async name => {
-      await wait(`Boolean(document.querySelector('input[aria-label="마루에게 답하기"]'))`);
-      await evaluate(`(()=>{const input=document.querySelector('input[aria-label="마루에게 답하기"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,${JSON.stringify(name)});input.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+      await wait(`Boolean(document.querySelector('.maru-composer input'))`);
+      await evaluate(`(()=>{const input=document.querySelector('.maru-composer input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,${JSON.stringify(name)});input.dispatchEvent(new Event('input',{bubbles:true}));})()`);
       await delay(30);
-      await evaluate(`document.querySelector('input[aria-label="마루에게 답하기"]').form.requestSubmit()`);
+      await evaluate(`document.querySelector('.maru-composer input').form.requestSubmit()`);
       await wait(`Array.from(document.querySelectorAll('button')).some(b=>b.textContent.includes(${JSON.stringify(name + " · ")}))`);
       await evaluate(`Array.from(document.querySelectorAll('button')).find(b=>b.textContent.includes(${JSON.stringify(name + " · ")})).click()`);
     };
@@ -170,8 +109,8 @@ test("real React DOM shows first candidates, preserves FINAL/SSE, and resets coo
     await click("30분");
     await wait(`Boolean(document.querySelector('[aria-label="총괄 AI 1차 지역 후보"] button[aria-pressed]'))`);
     const first = await evaluate("window.calls.filter(c=>c.path.endsWith('/turns'))");
-    assert.equal(first.length, 3);
-    assert.deepEqual(first.map(call => call.body.expectedRevision), [0, 1, 2]);
+    assert.deepEqual(first.map(call => call.body.expectedRevision), [0, 1]);
+    assert.equal(first.at(-1).body.maxCommuteMinutes, 30);
     assert.ok(first.every(call => call.body.workplaceSelection.workplaceLatitude === 35.17));
     assert.equal(await evaluate("window.calls.filter(c=>c.path==='/api/recommendations/neighborhoods').length"), 0);
     await evaluate(`document.querySelector('[aria-label="총괄 AI 1차 지역 후보"] button[aria-pressed]').click()`);
@@ -191,11 +130,12 @@ test("real React DOM shows first candidates, preserves FINAL/SSE, and resets coo
     await click("1시간");
     await click("변경 취소");
     await wait(`Boolean(document.querySelector('[aria-label="총괄 AI 1차 지역 후보"] button[aria-pressed]'))`);
-    assert.equal(await evaluate("window.calls.filter(c=>c.path.endsWith('/turns')).length"), 7);
+    const beforeFinal = await evaluate("window.calls.filter(c=>c.path.endsWith('/turns')).length");
+    assert.equal(beforeFinal, first.length + 4);
     await click("주택·선호도 조건으로 계속");
     await evaluate("window.prepareFinal()");
-    await wait("window.calls.some(c=>c.path==='/api/recommendations/neighborhoods/stream')");
-    const final = await evaluate("window.calls.find(c=>c.path==='/api/recommendations/neighborhoods/stream').body");
+    await wait("window.calls.some(c=>c.path==='/api/my/maru/ranking')");
+    const final = await evaluate("window.calls.find(c=>c.path==='/api/my/maru/ranking').body.request");
     assert.equal(final.stage, "FINAL");
     assert.equal(final.commute.workplaceLatitude, 35.17);
     assert.equal(final.commute.workplaceLongitude, 129.13);
@@ -206,8 +146,8 @@ test("real React DOM shows first candidates, preserves FINAL/SSE, and resets coo
     await click("30분");
     await wait("document.body.innerText.includes('가상동B')");
     const turns = await evaluate("window.calls.filter(c=>c.path.endsWith('/turns'))");
-    assert.equal(turns.length, 10);
-    assert.ok(turns.slice(7).every(call => call.body.workplaceSelection.workplaceLatitude === 37.51
+    assert.equal(turns.length, beforeFinal + first.length);
+    assert.ok(turns.slice(beforeFinal).every(call => call.body.workplaceSelection.workplaceLatitude === 37.51
       && call.body.workplaceSelection.workplaceLongitude === 127.06));
     assert.equal(await evaluate("window.calls.filter(c=>c.path==='/api/my/maru/conversations').length"), 2);
     await evaluate("window.emptyCandidates=true");
@@ -216,15 +156,5 @@ test("real React DOM shows first candidates, preserves FINAL/SSE, and resets coo
     await click("변경 확인");
     await wait("document.body.innerText.includes('현재 통근 조건에 맞는 지역 후보가 없어요.')");
     assert.equal(await evaluate("document.querySelectorAll('[aria-label=\"총괄 AI 1차 지역 후보\"] button[aria-pressed]').length"), 0);
-  } finally {
-    if (cdp) {
-      await cdp.call("Browser.close").catch(() => {});
-      cdp.close();
-    }
-    browser?.kill();
-    // Only remove this test's newly created temporary profile.
-    if (dirname(resolve(temp)) === resolve(tmpdir()) && basename(temp).startsWith("maru-coordinator-browser-")) {
-      await rm(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }).catch(() => {});
-    }
-  }
+    }, css);
 });

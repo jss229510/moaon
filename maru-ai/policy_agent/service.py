@@ -70,9 +70,9 @@ def policy_adapter(spring: str, *, transport: httpx.AsyncBaseTransport | None = 
         if source:
             items = [row for row in items if isinstance(row, dict) and row.get("source") == source]
         if mode == "basic":
-            policies = recommend(items, home, call.conditions)
+            policies = recommend(items, home, call.conditions, topic=call.policy_topic, excluded_topics=call.excluded_topics)
         else:
-            policies = await search.run(items, home, call.conditions, started)
+            policies = await search.run(items, home, call.conditions, started, topic=call.policy_topic, excluded_topics=call.excluded_topics)
         if not policies:
             return AgentReply(**context, status="empty")
         result = PolicyResult(policies=policies)

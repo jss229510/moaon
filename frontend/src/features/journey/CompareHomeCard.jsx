@@ -63,11 +63,12 @@ export default function CompareHomeCard({ entry, picked, onPick, monthlyNote, no
 }
 
 /** 집 비교하기 하단 버튼 두 개 */
-export function CompareFooter({ hasHomes, canAdd, addHint, picked, onAdd, onConfirm, confirmDisabled = false, confirmLabel = "선택한 매물 계약·보증 확인으로 이동" }) {
+export function CompareFooter({ hasHomes, canAdd, addHint, picked, onAdd, onSave, saved, onConfirm, confirmDisabled = false, confirmLabel = "선택한 매물 계약·보증 확인으로 이동" }) {
   return (
     <div className="journey-compare-footer">
       <div className="journey-compare-buttons">
         <button type="button" disabled={!canAdd} onClick={onAdd}>{hasHomes ? "다른 매물 추가" : "매물 추가"}</button>
+        {onSave && <button type="button" disabled={!picked || saved} onClick={onSave}>{saved ? "선택 저장됨" : "이 매물 선택해 두기"}</button>}
         <button className="journey-primary" type="button" disabled={!picked || confirmDisabled} aria-describedby="journey-compare-hint" onClick={onConfirm}>
           {confirmLabel}
         </button>

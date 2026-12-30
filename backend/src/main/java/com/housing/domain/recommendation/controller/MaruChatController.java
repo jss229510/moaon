@@ -177,13 +177,14 @@ public class MaruChatController {
         }
     }
 
-    public record SavedHomeSelection(@NotBlank @Size(max = 128) String selectedId) {}
+    public record SavedHomeSelection(@NotBlank @Size(max = 128) String selectedId,
+            @Size(max = 500) String userRequest, @Size(max = 40) String policyTopic, @Size(max = 12) java.util.List<@NotBlank @Size(max = 40) String> excludedTopics) {}
 
     @PostMapping("/api/my/maru/policies/selected-home")
     public ResponseEntity<byte[]> savedHomePolicies(@Valid @RequestBody SavedHomeSelection selection,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization, Principal principal) {
         try {
-            byte[] body = FACTS_READER.writeValueAsBytes(Map.of("selected_id", selection.selectedId()));
+            byte[] body = FACTS_READER.writeValueAsBytes(policySelection(selection.selectedId(), selection.userRequest(), selection.policyTopic(), selection.excludedTopics()));
             return forwardCoordinator("/internal/ai/v1/policies/selected-home", body, authorization, principal);
         } catch (JacksonException failure) {
             return ResponseEntity.badRequest().build();
@@ -210,8 +211,21 @@ public class MaruChatController {
         }
     }
 
+    public record SearchCriteria(@Size(max = 80) String region, @PositiveOrZero @jakarta.validation.constraints.Max(1000000) Integer rent_manwon,
+            @PositiveOrZero @jakarta.validation.constraints.Max(10000000) Integer deposit_manwon, @Size(max = 100) String workplace,
+            @Size(max = 12) String commute_mode, @jakarta.validation.constraints.Min(1) @jakarta.validation.constraints.Max(1440) Integer commute_minutes) {}
+
     public record JourneyTurn(@NotNull UUID requestId, @NotNull @PositiveOrZero Long expectedRevision,
-                              @Size(min = 1, max = 128) String selectedId, UUID offerRequestId) {}
+                              @Size(min = 1, max = 128) String selectedId, UUID offerRequestId, @Valid SearchCriteria searchCriteria, @Size(max = 500) String userRequest, @Size(max = 40) String policyTopic, @Size(max = 12) java.util.List<@NotBlank @Size(max = 40) String> excludedTopics) {}
+
+    private static Map<String, Object> policySelection(String id, String request, String topic, java.util.List<String> excluded) {
+        var data = new java.util.HashMap<String, Object>();
+        if (id != null) data.put("selected_id", id);
+        if (excluded != null && !excluded.isEmpty()) data.put("excluded_topics", excluded);
+        if (request != null && !request.isBlank()) data.put("user_request", request);
+        if (topic != null && !topic.isBlank()) data.put("policy_topic", topic);
+        return data;
+    }
 
     @PostMapping("/api/my/maru/conversations/{conversationId}/journey")
     public ResponseEntity<byte[]> journeyTurn(@PathVariable UUID conversationId, @Valid @RequestBody JourneyTurn input,
@@ -219,10 +233,13 @@ public class MaruChatController {
         boolean searching = input.selectedId() == null;
         if (searching != (input.offerRequestId() == null)) return ResponseEntity.badRequest().build();
         try {
+            Map<String, Object> journey = policySelection(input.selectedId(), input.userRequest(), input.policyTopic(), input.excludedTopics());
+            if (searching && input.searchCriteria() != null) journey.put("search_criteria", input.searchCriteria());
+            if (!searching) journey.put("offer_request_id", input.offerRequestId());
             byte[] body = FACTS_READER.writeValueAsBytes(Map.of(
                     "request_id", input.requestId(), "expected_revision", input.expectedRevision(),
                     "message", searching ? "매물 검색" : "정책 분석",
-                    "journey", searching ? Map.of() : Map.of("selected_id", input.selectedId(), "offer_request_id", input.offerRequestId())));
+                    "journey", journey));
             return forwardCoordinator("/internal/ai/v1/conversations/" + conversationId + "/turns", body, authorization, principal);
         } catch (JacksonException failure) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();

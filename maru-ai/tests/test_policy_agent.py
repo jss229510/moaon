@@ -179,3 +179,14 @@ def test_opt_in_v1_turn_with_owner_snapshot(monkeypatch, tmp_path, address, expe
     if expected == "ok":
         assert response.json()["data"]["policies"][0]["id"] == ROW["id"]
         assert "공릉로" not in response.text
+
+
+def test_requested_exclusion_removes_matching_policy():
+    items = [ROW, ROW | {"id": "other", "title": "청년 주거 지원"}]
+    assert [p.id for p in recommend(items, HOME, USER, excluded_topics=["월세"])] == ["other"]
+
+
+def test_excluding_loans_recognizes_financing_but_keeps_unrelated_benefits():
+    rows = [ROW | {"id":"loan","title":"청년 주거 융자"},
+            ROW | {"id":"cash","title":"청년 월세 지원","benefit":"대출 이용 여부와 무관하게 지급"}]
+    assert [p.id for p in recommend(rows, HOME, USER, excluded_topics=["대출"])] == ["cash"]

@@ -83,29 +83,27 @@
   .agent-dialog[open] { opacity: 1; transform: none; }
   @starting-style { .agent-dialog[open] { opacity: 0; transform: translateY(12px) scale(.94); } }
 
+  :root { --maru-fold-duration: 500ms; --maru-fold-easing: cubic-bezier(.16, .8, .36, 1); }
   .housing-app:has(> main[data-agent-folding]) { overflow: clip; background: var(--color-surface); }
   main[data-agent-folding] .agent-home-inner { animation: none; }
   main[data-agent-folding], .agent-dialog[open][data-folding] {
     transform-origin: center;
     overflow: hidden; isolation: isolate; pointer-events: none;
-    animation: maru-fold-to-dock 560ms cubic-bezier(.42, 0, .24, 1) both;
+    animation: maru-fold-to-dock var(--maru-fold-duration) var(--maru-fold-easing) both;
   }
   main[data-agent-folding] { position: relative; background-color: var(--color-surface-soft); }
-  .agent-dialog[data-folding]::backdrop { background: transparent; transition: background 220ms ease; }
+  .agent-dialog[data-folding]::backdrop { background: transparent; transition: background var(--maru-fold-duration) var(--maru-fold-easing); }
   .agent-dialog[data-folding]::after, main[data-agent-folding]::after {
     content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
     background: linear-gradient(135deg, var(--color-surface) 22%, var(--color-accent-soft) 66%, var(--color-border));
-    animation: maru-paper-crease 560ms ease-in-out both;
+    animation: maru-paper-crease var(--maru-fold-duration) var(--maru-fold-easing) both;
   }
   @keyframes maru-paper-crease {
     0% { clip-path: polygon(100% 0, 100% 0, 100% 0); }
-    46% { clip-path: polygon(76% 0, 100% 46%, 75% 50%); }
     100% { clip-path: polygon(40% 0, 100% 84%, 39% 87%); }
   }
   @keyframes maru-fold-to-dock {
     0% { transform: none; opacity: 1; clip-path: polygon(0 0, 100% 0, 100% 0, 100% 100%, 0 100%); }
-    28% { transform: translateY(-8px) perspective(var(--fold-depth, 900px)) rotateX(10deg) rotateY(-9deg) rotateZ(calc(var(--fold-roll, -10deg) * .2)) scale(.96); }
-    62% { transform: translate(calc(var(--dock-x) * .44), calc(var(--dock-y) * .36)) perspective(var(--fold-depth, 900px)) rotateX(38deg) rotateY(-28deg) rotateZ(var(--fold-roll, -10deg)) scale(.56); opacity: .94; }
     100% { transform: translate(var(--dock-x), var(--dock-y)) perspective(var(--fold-depth, 900px)) rotateX(60deg) rotateY(-32deg) rotateZ(calc(var(--fold-roll, -10deg) * 1.4)) scale(.065); opacity: 0; clip-path: polygon(0 0, 40% 0, 100% 84%, 100% 100%, 0 100%); }
   }
 
@@ -123,15 +121,15 @@
   }
   :root:has(main[data-chat-fold="from"]) .agent-launcher { visibility: hidden; }
   ::view-transition-group(maru-chat-sheet), ::view-transition-group(maru-chat-dialog) {
-    animation-duration: 560ms; animation-timing-function: cubic-bezier(.42, 0, .24, 1);
+    animation-duration: var(--maru-fold-duration); animation-timing-function: var(--maru-fold-easing);
   }
   ::view-transition-old(maru-chat-sheet), ::view-transition-old(maru-chat-dialog) {
     --dock-x: 0px; --dock-y: 0px; height: 100%; object-fit: cover;
-    animation: maru-fold-to-dock 560ms cubic-bezier(.42, 0, .24, 1) both;
+    animation: maru-fold-to-dock var(--maru-fold-duration) var(--maru-fold-easing) both;
     z-index: 1;
   }
   ::view-transition-new(maru-chat-sheet), ::view-transition-new(maru-chat-dialog) {
-    animation: maru-chat-reveal 560ms ease-out both;
+    animation: maru-chat-reveal var(--maru-fold-duration) var(--maru-fold-easing) both;
   }
   @keyframes maru-chat-reveal { 0%, 25% { opacity: 0; } 100% { opacity: 1; } }
 

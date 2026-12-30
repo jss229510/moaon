@@ -14,28 +14,38 @@ async function journeyTurn(conversation, revision, selection, signal, request) {
   return reply;
 }
 
-export async function searchJourneyOffers(sessionRef, signal, request = apiRequest) {
+export async function searchJourneyOffers(sessionRef, signal, request = apiRequest, agentRequest) {
   const preparation = await request("/api/my/maru/first-stage-preparation", { signal });
   if (preparation.status !== "ready") throw new Error("기본정보에서 근무 지역을 먼저 입력해 주세요.");
   const session = sessionRef.current ? await request(base + "/" + sessionRef.current, { signal }) :
     await request(base, { method: "POST", body: "{}", signal });
   sessionRef.current = session.conversation_id;
-  const reply = await journeyTurn(session.conversation_id, session.revision, {}, signal, request);
+  const selection = {};
+  if (agentRequest) {
+    const { region, rent_manwon, deposit_manwon, workplace, commute_mode, commute_minutes } = agentRequest;
+    selection.searchCriteria = { region, rent_manwon, deposit_manwon, workplace, commute_mode, commute_minutes };
+    selection.userRequest = agentRequest.text;
+  }
+  const reply = await journeyTurn(session.conversation_id, session.revision, selection, signal, request);
   return { conversation: session.conversation_id, search: reply.request_id,
     homes: (reply.data.candidates ?? []).flatMap(candidate => candidate.properties) };
 }
 
-export async function analyzeJourneyOffer(home, signal, request = apiRequest) {
+export async function analyzeJourneyOffer(home, signal, request = apiRequest, agentRequest) {
   const { conversation, search } = home.agentOffer;
   const session = await request(base + "/" + encodeURIComponent(conversation), { signal });
-  const reply = await journeyTurn(conversation, session.revision, { selectedId: home.id, offerRequestId: search }, signal, request);
+  const reply = await journeyTurn(conversation, session.revision, { selectedId: home.id, offerRequestId: search, ...policyContext(agentRequest) }, signal, request);
   return policyItems(home, { ...reply.data, policies: reply.data.policies ?? [] });
 }
 
-export async function analyzeSavedHome(home, signal, request = apiRequest) {
+function policyContext(request) {
+  return request ? { userRequest: request.text, policyTopic: request.policy_topic || "", ...(request.excluded_topics?.length && { excludedTopics: request.excluded_topics }) } : {};
+}
+
+export async function analyzeSavedHome(home, signal, request = apiRequest, agentRequest) {
   try {
     const data = await request("/api/my/maru/policies/selected-home", {
-      method: "POST", signal, body: JSON.stringify({ selectedId: home.id }),
+      method: "POST", signal, body: JSON.stringify({ selectedId: home.id, ...policyContext(agentRequest) }),
     });
     return policyItems(home, data);
   } catch (error) {

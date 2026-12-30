@@ -287,7 +287,23 @@ class WorkplaceSelection(Schema):
 
 
 # 사용자 요청과 에이전트 간 입출력 형식을 정의한다.
+class SearchCriteria(Schema):
+    region: str | None = Field(default=None, max_length=80)
+    rent_manwon: int | None = Field(default=None, ge=0, le=1000000)
+    deposit_manwon: int | None = Field(default=None, ge=0, le=10000000)
+    workplace: str | None = Field(default=None, max_length=100)
+    commute_mode: Literal["자차", "지하철", "버스", "버스+지하철"] | None = None
+    commute_minutes: int | None = Field(default=None, ge=1, le=1440)
+
+
+ExcludedTopics = Annotated[list[Annotated[str, Field(min_length=1, max_length=40)]], Field(max_length=12)]
+
+
 class JourneyHandoff(Schema):
+    search_criteria: SearchCriteria | None = Field(default=None, exclude_if=lambda v: v is None)
+    user_request: str | None = Field(default=None, max_length=500, exclude_if=lambda v: v is None)
+    excluded_topics: ExcludedTopics = Field(default_factory=list, exclude_if=lambda v: not v)
+    policy_topic: str | None = Field(default=None, max_length=40, exclude_if=lambda v: v is None)
     # 선택 요청은 ID만 받는다. 금액과 지역은 저장된 1단계 응답에서 복원한다.
     selected_id: Text | None = None
     offer_request_id: UUID | None = None
@@ -300,6 +316,9 @@ class JourneyHandoff(Schema):
 
 
 class SavedHomeSelection(Schema):
+    user_request: str | None = Field(default=None, max_length=500, exclude_if=lambda v: v is None)
+    excluded_topics: ExcludedTopics = Field(default_factory=list, exclude_if=lambda v: not v)
+    policy_topic: str | None = Field(default=None, max_length=40, exclude_if=lambda v: v is None)
     selected_id: Text
 
 
@@ -350,6 +369,10 @@ class FirstStagePreparation(Schema):
 
 
 class AgentCall(Schema):
+    search_criteria: SearchCriteria | None = Field(default=None, exclude_if=lambda v: v is None)
+    user_request: str | None = Field(default=None, max_length=500, exclude_if=lambda v: v is None)
+    excluded_topics: ExcludedTopics = Field(default_factory=list, exclude_if=lambda v: not v)
+    policy_topic: str | None = Field(default=None, max_length=40, exclude_if=lambda v: v is None)
     preparation: FirstStagePreparation | None = Field(default=None, exclude_if=lambda value: value is None)
     request_id: UUID
     conversation_id: UUID
@@ -421,6 +444,7 @@ class Conversation(Schema):
     pending_missing_fields: Annotated[list[Text], Field(max_length=15)] = Field(default_factory=list)
     pending_refresh: bool = False
     journey_search_id: UUID | None = None
+    journey_offer_region: str | None = None
     journey_offers: CachedResult | None = None
     result_cache: dict[str, CachedResult] = Field(default_factory=dict)
     summary: Annotated[str, Field(max_length=1000)] = ""

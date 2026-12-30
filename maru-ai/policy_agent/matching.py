@@ -267,19 +267,42 @@ def candidate(item: Notice, home: Property, user: Conditions, today: date) -> tu
                          evidence=sources, checks=checks[:10])
 
 
-def recommend(items: list, home: Property, user: Conditions, *, limit: int = 5) -> list[Policy]:
+def excludes_benefit(notice, topics):
+    # 자격 설명에 언급된 대출과 정책이 제공하는 대출을 구분한다.
+    aliases = {"대출": ("대출", "융자"), "융자": ("대출", "융자"),
+               "이사비": ("이사비", "이사비용"), "중개보수": ("중개보수", "중개수수료", "복비")}
+    for topic in topics:
+        key = re.sub(r"\s+", "", topic)
+        if not key:
+            continue
+        terms = "|".join(map(re.escape, aliases.get(key, (key,))))
+        for field in (notice.title, notice.benefit or ""):
+            compact = re.sub(r"\s+", "", field)
+            incidental = rf"(?:{terms})(?:의|을|를|은|는)?(?:이용|이용여부|여부|유무|신청여부|보유여부)?(?:와|과|에|에관계)?(?:무관|관계없|상관없|없이|제외|미제공|아님)"
+            if re.search(terms, re.sub(incidental, "", compact)):
+                return True
+    return False
+
+
+def recommend(items: list, home: Property, user: Conditions, *, limit: int = 5, topic: str | None = None, excluded_topics=()) -> list[Policy]:
     if not province(home.region):
         return []
     today = date.today()
     ranked = []
     for raw in items:
         try:
-            result = candidate(Notice.model_validate(raw), home, user, today)
+            notice = Notice.model_validate(raw)
+            result = candidate(notice, home, user, today)
         except ValidationError:
             continue  # 원문 URL·날짜 등 필수 근거가 불완전한 행은 제외한다.
         if result:
+            if excludes_benefit(notice, excluded_topics):
+                continue
             ranked.append(result)
     ranked.sort(key=lambda pair: (-pair[0], -pair[1].evidence[0].as_of.toordinal(), pair[1].id))
+    if topic:
+        # 자격 판단은 유지하고 요청한 주제가 제목에 있는 공고를 먼저 보여 준다.
+        ranked.sort(key=lambda pair: topic.replace(" ", "") not in pair[1].title.replace(" ", ""))
     unique = {}
     seen = set()
     for _, policy in ranked:

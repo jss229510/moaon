@@ -114,3 +114,32 @@ def test_spring_saving_selected_area_during_policy_does_not_drop_the_offer(flow)
     service.gateway.snapshot = updated_snapshot
     result = send({"selected_id": "picked", "offer_request_id": found["request_id"]}).json()
     assert result["status"] == "ok" and result["data"]["selected_property"]["id"] == "picked"
+
+
+def test_search_uses_requested_location_and_budget_even_after_restore(flow):
+    send, calls, _, context, service = flow
+    context.work_region = BroadRegion(sido="서울특별시", sigungu="강남구")
+    criteria = {"region": "경기도 광명시", "rent_manwon": 60, "deposit_manwon": 1300,
+                "commute_mode": "지하철", "commute_minutes": 30, "workplace": "시청역"}
+    found = send({"search_criteria": criteria, "user_request": "광명시에서 월세 60 이하"}).json()
+    assert found["status"] == "ok"
+    assert [h["id"] for c in found["data"]["candidates"] for h in c["properties"]] == ["picked"]
+    assert send({"selected_id":"first","offer_request_id":found["request_id"]}).json()["status"] == "waiting"
+    assert calls[0].conditions.region == criteria["region"]
+    assert calls[0].conditions.monthly_rent_won == 600000
+    assert calls[0].conditions.deposit_won == 13000000
+    assert calls[0].search_criteria.model_dump() == criteria
+    service.store = StateStore(service.store.path)
+    assert send({"selected_id": "picked", "offer_request_id": found["request_id"]}).json()["status"] == "ok"
+
+
+def test_budget_exact_boundary_and_no_matches(flow):
+    send, _, offers, _, _ = flow
+    offers[0].update(deposit_won=10000000, monthly_rent_won=500000)
+    offers[1].update(deposit_won=10000001, monthly_rent_won=500000)
+    request = {"search_criteria": {"deposit_manwon": 1000, "rent_manwon": 50}}
+    found = send(request).json()
+    assert [h["id"] for c in found["data"]["candidates"] for h in c["properties"]] == ["first"]
+    offers[0]["monthly_rent_won"] = None
+    empty = send(request).json()
+    assert empty["status"] == "empty" and empty["data"]["candidates"] == []

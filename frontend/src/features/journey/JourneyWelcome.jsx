@@ -44,7 +44,7 @@ function RequestForm({ onSend, label, placeholder, pending = false, clearOnSend 
   </form>;
 }
 
-export default function JourneyWelcome({ activeAgent, onSelectAgent, page, transitionRef }) {
+export default function JourneyWelcome({ activeAgent, onSelectAgent, onOpenChatHome, page, transitionRef }) {
   const dialog = useRef(null);
   const thread = useRef(null);
   const launcher = useRef(null);
@@ -56,6 +56,7 @@ export default function JourneyWelcome({ activeAgent, onSelectAgent, page, trans
   const [isOpen, setIsOpen] = useState(false);
   const [homeHint, setHomeHint] = useState("");
   const homeRequest = useRef(null);
+  const [pendingChoice, setPendingChoice] = useState(null);
   const [routing, setRouting] = useState(false);
   const home = !activeAgent;
   const folding = Boolean(handoff && handoff.from === activeAgent);
@@ -179,11 +180,11 @@ export default function JourneyWelcome({ activeAgent, onSelectAgent, page, trans
     };
   }, [handoff, activeAgent, page]);
 
-  function selectAgent(id) {
+  function selectAgent(id, request = null) {
     if (folding) return;
     cancelHomeRequest();
     if (id === activeAgent) dialog.current?.close();
-    else onSelectAgent(id);
+    else onSelectAgent(id, request);
   }
 
   async function routeHome(text) {
@@ -192,6 +193,14 @@ export default function JourneyWelcome({ activeAgent, onSelectAgent, page, trans
     if (!token) {
       setHomeHint("로그인한 뒤 요청을 보내 주세요.");
       return;
+    }
+    if (pendingChoice && text !== pendingChoice.text) {
+      const combined = pendingChoice.text + "\n" + text;
+      if (combined.length > 500) {
+        setHomeHint("기존 조건을 유지하려면 아래 카드를 선택하거나 요청을 500자 이내로 다시 입력해 주세요.");
+        return;
+      }
+      text = combined;
     }
     const request = new AbortController();
     homeRequest.current = request;
@@ -208,8 +217,8 @@ export default function JourneyWelcome({ activeAgent, onSelectAgent, page, trans
         : "어떤 일을 먼저 할까요? 원하는 작업을 말하거나 아래 카드를 골라 주세요.";
       const message = { id: ++messageId.current, text, reply, options: target ? [target] : agents };
       setHistory(previous => [...previous.slice(-11), message]);
-      if (target) selectAgent(target.id);
-      else setHomeHint(reply);
+      if (target) { setPendingChoice(null); selectAgent(target.id, { ...route, text }); }
+      else { setPendingChoice({ ...route, text }); setHomeHint(reply); }
     } catch (error) {
       if (request.signal.aborted) return;
       if (error.status === 401 || error.status === 403) setHomeHint("로그인을 확인한 뒤 다시 보내 주세요.");
@@ -224,6 +233,13 @@ export default function JourneyWelcome({ activeAgent, onSelectAgent, page, trans
   }
 
   function send(text) {
+    const command = text.replace(/\s+/g, "").replace(/[.!?]+$/, "");
+    if (/^(?:마루(?:와|의)?|처음|첫|메인|새)*(?:채팅|대화)(?:창|방|페이지|화면)?(?:으로|로|에)?(?:다시)?(?:돌아가|이동|열어|보내|시작|가)(?:기|줘|해줘|주세요|자)?$/.test(command)
+      || /^(?:마루와)?(?:첫|새|메인)?(?:채팅|대화)(?:창|방|페이지|화면)?$/.test(command)) {
+      dialog.current?.close();
+      onOpenChatHome();
+      return;
+    }
     const matches = agents.filter(agent => agent.matches.test(text));
     const options = matches.length && !/말고|빼고|제외|아니/.test(text) ? matches : agents;
     const target = options.length === 1 ? options[0] : null;
@@ -244,7 +260,7 @@ export default function JourneyWelcome({ activeAgent, onSelectAgent, page, trans
         <RequestForm onSend={routeHome} pending={routing} descriptionId="agent-route-notice" label="마루에게 요청하기" placeholder="마루에게 물어보세요" />
         {homeHint && <p className="agent-hint" role="status">{homeHint}</p>}
         <div className="agent-home-navigation"><h2>에이전트로 시작하기</h2>
-          <AgentCards onSelect={selectAgent} />
+          <AgentCards onSelect={id => { selectAgent(id, pendingChoice && { ...pendingChoice, agent: id }); setPendingChoice(null); }} />
         </div>
       </div>
     </section>

@@ -24,11 +24,15 @@ test("선택한 후보의 검색 요청과 ID만 전달하고 다른 매물의 �
     const sent = JSON.parse(options.body);
     assert.equal(sent.expectedRevision, revision);
     if (sent.selectedId) selected = sent;
+    else {
+      assert.equal(sent.userRequest, "광명시 월세 60 이하");
+      assert.deepEqual(sent.searchCriteria, {region:"경기도 광명시",rent_manwon:60});
+    }
     return {conversation_id:"test", revision:++revision, request_id:sent.requestId, status:"ok",
       data: sent.selectedId ? {policies:[], selected_property:{...home, deposit_won:wrongPrice ? 1 : home.deposit_won}} :
         {candidates:[{properties:[home]}]}};
   };
-  const result = await searchJourneyOffers(session, undefined, request);
+  const result = await searchJourneyOffers(session, undefined, request, {text:"광명시 월세 60 이하", region:"경기도 광명시", rent_manwon:60});
   const picked = {id:home.id, agentRegion:home.region, deposit:1234.5678,rent:54.321,
     agentOffer:{conversation:result.conversation,search:result.search}};
   assert.deepEqual(await analyzeJourneyOffer(picked, undefined, request), []);

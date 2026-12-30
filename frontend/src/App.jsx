@@ -213,6 +213,7 @@ function App() {
     const current = navigationRef.current;
     const next = {
       ...current,
+      ...(!journeySteps.has(nextStep) || nextStep === "moving-journey" && changes.journeyView === -1 ? { agentRequest: null } : {}),
       ...(nextStep !== current.step && {
         maruFlow: journeySteps.has(current.step) && journeySteps.has(nextStep) ? current.maruFlow : null,
         section: null, demoMode: false, journeyImport: null,
@@ -221,6 +222,8 @@ function App() {
       ...changes,
       step: nextStep,
     };
+    if (next.step === "property-map-search" && next.journeyImport) next.agentRequest = current.agentRequest;
+    if (current.step === "property-map-search" && current.journeyImport && next.step === "moving-journey") next.agentRequest = current.agentRequest;
     if (Object.keys(next).every(key => Object.is(next[key], current[key]))) return;
     if (!replace) next.depth += 1;
     const state = { ...window.history.state, [navigationKey]: next };
@@ -315,8 +318,26 @@ function App() {
       window.scrollTo(0, 0);
       return;
     }
-    enterJourneyScreen("moving-journey", { journeyView: view, demoMode: view !== -1 && Boolean(navigationRef.current.demoMode) });
+    const current = navigationRef.current;
+    const previous = current.step === "mypage" && !current.demoMode
+      ? readSavedJourney()?.agentRequest
+      : current.agentRequest;
+    const agent = journeyAgent("moving-journey", view);
+    enterJourneyScreen("moving-journey", { journeyView: view, agentRequest: previous && agent ? { ...previous, agent } : null, demoMode: view !== -1 && Boolean(navigationRef.current.demoMode) });
   };
+
+  const resumeKey = authUser && `maru:last-journey:${authUser.userId}`;
+  function readSavedJourney() {
+    try {
+      return resumeKey ? JSON.parse(sessionStorage.getItem(resumeKey)) : null;
+    } catch {
+      return null;
+    }
+  }
+  useEffect(() => {
+    if (!resumeKey || demoMode || !journeyAgent(step, journeyView)) return;
+    sessionStorage.setItem(resumeKey, JSON.stringify({ step, journeyView, maruFlow, documentPoint: navigation.documentPoint, agentRequest: navigation.agentRequest }));
+  }, [resumeKey, demoMode, step, journeyView, maruFlow, navigation.agentRequest, navigation.documentPoint]);
 
   const resumeJourney = () => {
     if (authUser && !isJourneyStateHydrated) {
@@ -324,35 +345,33 @@ function App() {
       return;
     }
     const current = navigationRef.current;
-    if (journeySteps.has(current.step) || (!journeyPlan.area && !current.maruFlow?.started)) return openJourney(-1);
+    if (journeySteps.has(current.step) || (!sessionStorage.getItem(resumeKey) && !journeyPlan.area && !current.maruFlow?.started)) return openJourney(-1);
     journeyChoice.current?.showModal();
   };
 
   const continueSavedJourney = () => {
     journeyChoice.current?.close();
-    const { area, regions } = journeyPlan;
-    if (!area) {
-      navigate("journey-analysis", { demoMode: false });
-      window.scrollTo(0, 0);
-      return;
-    }
-    const group = regions[area.city + " " + area.name];
-    const selected = group?.homes?.some(home => home.id === group.selectedId);
-    openJourney(selected ? 6 : 2);
+    const saved = readSavedJourney();
+    if (saved && journeyAgent(saved.step, saved.journeyView)) {
+      enterJourneyScreen(saved.step, { journeyView: saved.journeyView, maruFlow: saved.maruFlow, documentPoint: saved.documentPoint, agentRequest: saved.agentRequest });
+    } else openJourney(journeyPlan.area ? 2 : -1);
   };
 
   const startJourneyAnalysis = (useDemo = false) => {
     enterJourneyScreen("journey-analysis", { demoMode: useDemo === true, maruFlow: { started: true } });
   };
 
-  const openJourneyAgent = agent => {
+  const openJourneyAgent = (agent, agentRequest = null) => {
+    const previous = navigationRef.current.agentRequest;
+    if (!agentRequest && activeAgent && previous) agentRequest = { ...previous, agent };
     if (agent === "homes") {
       const current = navigationRef.current;
       if (current.step === "journey-analysis") return;
       if (current.step === "moving-journey" && [1, 2].includes(current.journeyView)) return;
-      enterJourneyScreen("journey-analysis", { demoMode: Boolean(current.demoMode), maruFlow: { ...current.maruFlow, started: true } });
-    } else if (agent === "policy") openJourney(6);
-    else if (agent === "contract") openJourney(3);
+      enterJourneyScreen("journey-analysis", { demoMode: Boolean(current.demoMode), agentRequest, maruFlow: { ...(agentRequest ? {} : current.maruFlow), started: true } });
+    } else if (agent === "policy" || agent === "contract") {
+      enterJourneyScreen("moving-journey", { journeyView: agent === "policy" ? 6 : 3, documentPoint: null, agentRequest });
+    }
   };
 
   const areaFromMaruSearch = (conditions) => {
@@ -570,6 +589,7 @@ function App() {
   const logout = () => {
     if ((journeyError === "save" || getPendingJourney(authUser?.userId)) &&
         !window.confirm("아직 저장되지 않은 이사계획이 있어요. 변경 내용을 버리고 로그아웃할까요?")) return;
+    if (resumeKey) sessionStorage.removeItem(resumeKey);
     logoutAccount();
     resetUserCache();
     setAuthUser(null);
@@ -626,7 +646,7 @@ function App() {
         <Suspense fallback={<p role="status">화면을 불러오고 있어요.</p>}>
         {waitingForPlan && (step !== "mypage" || journeyError) && <p role="status">{journeyError ? "저장한 이사계획을 확인한 후 편집할 수 있어요." : "이사계획을 불러오고 있어요."}</p>}
         {!waitingForPlan && (journeyHome || activeAgent) && <JourneyWelcome activeAgent={activeAgent}
-          onSelectAgent={openJourneyAgent} page={page} transitionRef={journeyTransition} />}
+          onSelectAgent={openJourneyAgent} onOpenChatHome={() => openJourney(-1)} page={page} transitionRef={journeyTransition} />}
         {step === "landing" && (
           <LandingPage properties={properties} onStartAnalysis={resumeJourney} hasJourney={Boolean(isJourneyStateHydrated && journeyPlan.area)}
             onNavigate={setStep} onPropertyDetail={openPropertyDetail} onOpenRegionSearch={openRegionSearch} />
@@ -643,7 +663,11 @@ function App() {
             view={[0, 4, 5].includes(journeyView) ? 1 : journeyView}
             onMyPage={() => navigate("mypage", { section: "dashboard" })}
             onViewChange={openJourney}
-            onBack={() => goBack(() => openJourney(journeyView - 1))}
+            documentPoint={navigation.documentPoint} onDocumentPoint={point => {
+              if (journeyAgent(navigationRef.current.step, navigationRef.current.journeyView) === "contract") navigate("moving-journey", { documentPoint: point }, true);
+            }}
+            agentRequest={navigation.agentRequest?.agent === activeAgent ? navigation.agentRequest : null}
+            onBack={() => goBack(() => openJourney(-1))}
             demo={Boolean(demoMode)}
             onImportListings={openJourneyImport}
             recommendingRegion={demoMode ? null : recommendingRegion}
@@ -664,10 +688,13 @@ function App() {
             onDocuments={() => setStep("journey-documents")}
           />
         )}
+        {!waitingForPlan && step === "journey-analysis" && navigation.agentRequest?.agent === "homes" &&
+          <p className="journey-meta">매물 요청 · {navigation.agentRequest.text}</p>}
         {!waitingForPlan && step === "journey-analysis" && (
           <AiRecommendationPage
             flow={maruFlow} onFlowChange={updateMaru}
-            onBack={demoMode ? () => openJourney(-1) : () => openJourney(1)}
+            agentRequest={navigation.agentRequest?.agent === "homes" ? navigation.agentRequest : null}
+            onBack={() => goBack(() => openJourney(-1))}
             demoScenario={demoMode ? demoScenario : undefined}
             onSaveNeighborhood={saveJourneyArea} onFindListings={openMaruListingSearch} startInConversation={Boolean(demoMode)}
           />
@@ -687,7 +714,7 @@ function App() {
         )}
         {["property-map-search", "property-recommendations", "property-compare"].includes(step) && <PropertyMapSearchPage initialSearchRegion={navigation.mapSearchRegion ?? ""} initialCompareRegions={navigation.mapCompareRegions ?? []}
           initialListingSearch={navigation.maruListingSearch} journeyImport={navigation.journeyImport ?? null} onImportToJourney={importToJourney}
-          onCancelJourneyImport={() => navigation.journeyImport?.fromMaru ? goBack(resumeJourney) : openJourney(2)} />}
+          onCancelJourneyImport={() => goBack(() => openJourney(2))} />}
         {step === "property-detail" && <PropertyDetailPage property={selectedProperty} activeCategoryId={navigation.section ?? "overview"} onCategoryChange={section => navigate(step, { section })} onBack={() => goBack(() => setStep("property-map-search"))} onNext={() => setStep("support")} />}
         {step === "support" && <SupportPage onDocuments={() => setStep("documents")} />}
         {step === "documents" && <DocumentsPage onNotify={notify} onPolicies={() => setStep("support")} />}

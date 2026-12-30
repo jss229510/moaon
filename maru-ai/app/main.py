@@ -3,6 +3,7 @@ import hmac
 import asyncio
 import os
 import sqlite3
+from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from typing import Annotated, Literal
@@ -308,7 +309,7 @@ def create_app(orchestrator=None, *, service_token=None, testing=False, property
     async def selected_home_policies(body: SavedHomeSelection, response: Response, who: Principal = Depends(principal),
                                      service=Depends(coordinator)):
         response.headers["Cache-Control"] = "no-store"
-        return await service.saved_home_policies(who, body.selected_id)
+        return await service.saved_home_policies(who, body.selected_id, body.user_request, body.policy_topic, body.excluded_topics)
 
     @application.get("/internal/ai/v1/first-stage-preparation", response_model=FirstStagePreparation)
     async def first_stage_preparation(response: Response, who: Principal = Depends(principal), service=Depends(coordinator)):
@@ -324,4 +325,28 @@ def create_app(orchestrator=None, *, service_token=None, testing=False, property
     return application
 
 
+def load_local_setting(path: Path, key: str) -> None:
+    """서버 환경변수가 없을 때만 지정된 로컬 파일에서 필요한 설정 하나를 읽는다."""
+    if key in os.environ:
+        return
+    try:
+        lines = path.read_text(encoding="utf-8-sig").splitlines()
+    except FileNotFoundError:
+        return
+    for line in lines:
+        name, separator, value = line.partition("=")
+        if separator and name.strip() == key:
+            value = value.strip()
+            if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+                value = value[1:-1]
+            if value:
+                os.environ[key] = value
+            return
+
+
+maru_root = Path(__file__).resolve().parents[1]
+for setting in ("OPENAI_API_KEY", "MARU_STATE_DB", "MARU_SPRING_ORIGIN"):
+    load_local_setting(maru_root / ".env", setting)
+# 로컬에서는 Spring과 같은 토큰 파일을 사용해 값을 바꿀 때도 두 서버가 일치한다.
+load_local_setting(maru_root.parent / "backend" / ".env", "MARU_SERVICE_TOKEN")
 app = create_app()

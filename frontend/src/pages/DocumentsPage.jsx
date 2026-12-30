@@ -130,7 +130,8 @@ function formatSize(bytes) {
 }
 
 function AnalysisContent({ analysis, overview, onPreview }) {
-  const fields = [["보증금", analysis.deposit], ["월세", analysis.monthlyRent], ["계약기간", analysis.period]];
+  const fields = [["보증금", analysis.deposit], ["월세", analysis.monthlyRent], ["계약기간", analysis.period]]
+    .filter(([label]) => !analysis.excludedFields?.includes(label));
   const found = fields.filter(([, value]) => value).length;
   const warnings = Array.isArray(analysis.warnings) ? analysis.warnings : [];
   return <>
@@ -140,7 +141,7 @@ function AnalysisContent({ analysis, overview, onPreview }) {
     </section>}
     <div className="doc-analysis-fields">{fields.map(([label, value]) => <div key={label}><span>{label}</span><b>{value || "문서에서 확인되지 않음"}</b></div>)}</div>
     <div className="doc-analysis-columns">
-      <section className="doc-analysis-box"><h3>계약 주요 항목</h3><div className="doc-donut" style={{ "--complete": `${found / fields.length * 100}%` }}><strong>{found}/{fields.length}</strong><small>확인된 항목</small></div><p>계약서에서 읽힌 금액과 기간만 표시합니다. 검토 점수는 산정하지 않습니다.</p></section>
+      {fields.length > 0 && <section className="doc-analysis-box"><h3>계약 주요 항목</h3><div className="doc-donut" style={{ "--complete": `${found / fields.length * 100}%` }}><strong>{found}/{fields.length}</strong><small>확인된 항목</small></div><p>계약서에서 읽힌 금액과 기간만 표시합니다. 검토 점수는 산정하지 않습니다.</p></section>}
       <section className="doc-analysis-box">
         <h3>단계별 서류 준비 현황</h3>
         <ul>{overview.groups.map(({ title, items, completed, optional }) => (
@@ -153,15 +154,15 @@ function AnalysisContent({ analysis, overview, onPreview }) {
   </>;
 }
 
-function DocumentsPage({ onNotify, embedded = false, children }) {
-  const [activeStage, setActiveStage] = useState(0);
+function DocumentsPage({ onNotify, embedded = false, children, agentRequest, documentPoint, onDocumentPoint }) {
+  const [activeStage, setActiveStage] = useState(documentPoint?.stage ?? (agentRequest?.document === "lease" ? 1 : 0));
   const [queue, setQueue] = useState([]);
   const [files, setFiles] = useState([]);
   const [policies, setPolicies] = useState([]);
   const [fileTypes, setFileTypes] = useState({});
   const [checks, setChecks] = useState({});
   const [sharing, setSharing] = useState(null);
-  const [uploadTarget, setUploadTarget] = useState("");
+  const [uploadTarget, setUploadTarget] = useState(documentPoint?.target ?? ({ lease: "2", registry: "registry", building: "building" })[agentRequest?.document] ?? "");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -178,6 +179,14 @@ function DocumentsPage({ onNotify, embedded = false, children }) {
   const inputRef = useRef(null);
   const targetIndexRef = useRef(null);
   const dialogRef = useRef(null);
+  function savedSummary(fileId) {
+    const query = new URLSearchParams();
+    for (const topic of agentRequest?.excluded_topics ?? []) query.append("exclude", topic);
+    return apiRequest(`/api/my/contract-files/${encodeURIComponent(fileId)}/analysis${query.size ? "?" + query : ""}`);
+  }
+  const initialPoint = useRef(documentPoint);
+  const reviewVersion = useRef(0);
+  const remember = (changes) => onDocumentPoint?.({ stage: activeStage, target: uploadTarget, ...changes });
 
   useEffect(() => {
     let cancelled = false;
@@ -192,6 +201,14 @@ function DocumentsPage({ onNotify, embedded = false, children }) {
           .filter(([id, index]) => fileIds.has(id) && Number.isInteger(index) && index >= 0 && index <= 4));
         setFileTypes({ ...legacy, ...saved?._fileTypes });
         setChecks(restoreChecks(saved?._checks));
+        const point = initialPoint.current;
+        const file = storedFiles?.find?.(item => item.fileId === point?.fileId);
+        if (file && point.analysis && reviewVersion.current === 0) {
+          savedSummary(file.fileId)
+            .then(result => { if (!cancelled && reviewVersion.current === 0) { setAnalysisFile(file); setAnalysis(result); } })
+            .catch(() => { if (!cancelled) setError("저장된 분석 결과를 다시 열지 못했어요."); });
+        }
+        if (file && embedded && reviewVersion.current === 0) openPreview(file, false);
       })
       .catch(() => { if (!cancelled) setError("서류 목록을 불러오지 못했어요. 로그인 상태와 서버 연결을 확인해 주세요."); })
       .finally(() => { if (!cancelled) setLoading(false); });
@@ -300,7 +317,13 @@ function DocumentsPage({ onNotify, embedded = false, children }) {
     } finally { setBusy(false); }
   };
 
-  const openPreview = async (file) => {
+  const openPreview = async (file, track = true) => {
+    if (track) reviewVersion.current += 1;
+    const recordOpenedFile = () => {
+      if (!track) return;
+      remember({ fileId: file.fileId, analysis: analysisFile?.fileId === file.fileId });
+      if (analysisFile?.fileId !== file.fileId) { setAnalysis(null); setAnalysisFile(null); }
+    };
     if (embedded) {
       const request = ++previewRequest.current;
       setPreviewLoading(true);
@@ -310,6 +333,8 @@ function DocumentsPage({ onNotify, embedded = false, children }) {
         if (request !== previewRequest.current) return;
         if (!["application/pdf", "image/png", "image/jpeg"].includes(blob.type.split(";")[0])) throw new Error("이 파일 형식은 화면에서 미리 볼 수 없습니다.");
         setPreview({ url: URL.createObjectURL(blob), type: blob.type, file });
+        recordOpenedFile();
+        return true;
       } catch (failure) {
         if (request === previewRequest.current) setError(failure.message || "원본 파일을 열지 못했어요.");
       } finally {
@@ -323,6 +348,7 @@ function DocumentsPage({ onNotify, embedded = false, children }) {
       const blob = await apiRequest(`/api/my/contract-files/${encodeURIComponent(file.fileId)}`, { responseType: "blob" });
       const url = URL.createObjectURL(blob);
       windowRef.location.href = url;
+      recordOpenedFile();
       window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch {
       windowRef.close();
@@ -355,6 +381,9 @@ function DocumentsPage({ onNotify, embedded = false, children }) {
       ? "수정본의 마스킹 PDF, 두 계약의 확정된 추출값과 수정 요청 메모를 OpenAI에 전송해 비교할까요?"
       : "마스킹 열람본을 OpenAI에 전송해 요약할까요?";
     if (activeStage !== 1 || !reviews[file.fileId].canAnalyze || (!saved && !window.confirm(prompt))) return;
+    const version = ++reviewVersion.current;
+    const activePreview = ++previewRequest.current;
+    setPreviewLoading(false);
     setBusy(true);
     setError("");
     const status = analysisStatus => setFiles(current => current.map(item => item.fileId === file.fileId
@@ -362,15 +391,18 @@ function DocumentsPage({ onNotify, embedded = false, children }) {
     if (!saved) status("PROCESSING");
     try {
       const itemId = fileTypes[file.fileId];
-      const result = saved ? await apiRequest(`/api/my/contract-files/${encodeURIComponent(file.fileId)}/analysis`) : await apiRequest(`/api/my/contract-files/${encodeURIComponent(file.fileId)}/analyze?itemId=${encodeURIComponent(itemId)}`, { method: "POST" });
+      const result = saved ? await savedSummary(file.fileId) : await apiRequest(`/api/my/contract-files/${encodeURIComponent(file.fileId)}/analyze?itemId=${encodeURIComponent(itemId)}`, { method: "POST", ...(agentRequest?.text && { body: JSON.stringify({ userRequest: agentRequest.text, excludedTopics: agentRequest.excluded_topics ?? [] }) }) });
       if (!saved) { status("COMPLETED"); await refresh(); }
+      if (version !== reviewVersion.current || activePreview !== previewRequest.current) return;
+      if (embedded && !await openPreview(file, false)) return;
+      if (version !== reviewVersion.current) return;
       setAnalysis(result);
       setAnalysisFile(file);
-      if (embedded) openPreview(file);
-      else dialogRef.current?.showModal();
+      remember({ fileId: file.fileId, analysis: true });
+      if (!embedded) dialogRef.current?.showModal();
     } catch (failure) {
       if (!saved) status("FAILED");
-      setError(failure.message || "계약서를 분석하지 못했어요.");
+      if (version === reviewVersion.current) setError(failure.message || "계약서를 분석하지 못했어요.");
     } finally { setBusy(false); }
   };
 
@@ -404,7 +436,7 @@ function DocumentsPage({ onNotify, embedded = false, children }) {
       <nav className="doc-steps" aria-label="계약 단계별 서류">
         {overview.groups.map(({ step, completed, items }, index) => (
           <button key={step} type="button" aria-current={activeStage === index ? "step" : undefined}
-            onClick={() => { setActiveStage(index); setUploadTarget(""); setAnalysis(null); setAnalysisFile(null); }}>
+            disabled={busy} onClick={() => { reviewVersion.current++; previewRequest.current++; setPreview(null); setPreviewLoading(false); remember({ stage: index, target: "" }); setActiveStage(index); setUploadTarget(""); setAnalysis(null); setAnalysisFile(null); }}>
             <i aria-hidden="true">{completed === items.length ? "✓" : index + 1}</i>
             {step}
             <small>{loading ? "…" : `${completed} / ${items.length}`}</small>
@@ -418,6 +450,7 @@ function DocumentsPage({ onNotify, embedded = false, children }) {
   );
 
   return <section className={`doc-page${embedded ? " is-embedded" : ""}`}>
+    {agentRequest && <p className="journey-meta">검토 요청 · {agentRequest.text}</p>}
     {embedded ? stageNavigation : (
       <PageHeader title="서류 검토" description="단계별로 서류를 연결하고 준비 상태와 분류 결과를 확인하세요.">
         {stageNavigation}
@@ -434,7 +467,7 @@ function DocumentsPage({ onNotify, embedded = false, children }) {
     <div className="doc-main-grid">
       <section className="doc-card"><h2>서류 업로드</h2><div className="doc-upload-zone" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); uploadFiles(Array.from(event.dataTransfer.files)); }}><span className="doc-upload-icon" aria-hidden="true">＋</span><h3>계약서 또는 서류를 올려주세요</h3><p>파일을 연결하면 준비 목록에 표시돼요.</p>
         <select className="doc-upload-target" aria-label="업로드할 체크리스트 항목" value={uploadTarget}
-          disabled={busy || loading} onChange={(event) => setUploadTarget(event.target.value)}>
+          disabled={busy || loading} onChange={(event) => { remember({ ...documentPoint, target: event.target.value }); setUploadTarget(event.target.value); }}>
           <option value="">항목 지정 없이 업로드</option>
           {uploadItems.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
         </select>

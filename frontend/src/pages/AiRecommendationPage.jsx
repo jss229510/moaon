@@ -2410,7 +2410,7 @@ function savedHousingReview(conditions, chosenRoom) {
 }
 
 export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSaveNeighborhood, onFindListings,
-  startInConversation = false, demoScenario }) {
+  startInConversation = false, demoScenario, agentRequest }) {
   const {
     started = startInConversation, savedAnswers: storedAnswers = emptyAnswers, reviewIndex = null,
     selected = null, showConditions = false, focus = false, monthlyCostLimitWon = null, monthlyCostSkipped = false,
@@ -2448,7 +2448,7 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
     }
     return savedAnswers.slice(0, reviewIndex === monthlyCostStep ? step.environment : reviewIndex);
   }, [centumOnly, reviewIndex, savedAnswers]);
-  const [input, setInput] = useState("");
+  const [input, setInput] = useState(agentRequest?.workplace || "");
   const [commuteDraft, setCommuteDraft] = useState({});
   const [nightWalkOpen, setNightWalkOpen] = useState(false);
   const [error, setError] = useState("");
@@ -2524,24 +2524,35 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
   const [city, range, mode, , type] = answers;
   const [commuteSelection, setCommuteSelection] = useState(null);
   const selectedCommute = commuteSelection?.city === city ? commuteSelection : null;
-  const selectedMode = selectedCommute?.mode ?? mode;
-  const selectedRange = selectedCommute?.range ?? range;
+  const selectedMode = selectedCommute?.mode ?? mode ?? agentRequest?.commute_mode;
+  const selectedRange = selectedCommute?.range ?? range ?? (agentRequest?.commute_minutes ? { value: agentRequest.commute_minutes, unit: "분" } : null);
   const commute = coordinatorCommuteOptions(selectedMode, selectedRange);
   const [coordinatorContinued, setCoordinatorContinued] = useState(() => storedAnswers[step.lease] != null);
   const answersComplete = answers.length === totalSteps && (!centumOnly || answers[step.building] != null);
   const done = answersComplete && (!centumOnly || coordinatorContinued);
-  const coordinator = useCoordinatorCommute({
+  const coordinatorResult = useCoordinatorCommute({
     enabled: started && centumOnly && Boolean(city), city, autoStart: !done,
     commute,
   });
+  const coordinator = useMemo(() => {
+    const region = agentRequest?.region?.trim();
+    if (!region || !coordinatorResult.rows?.length) return coordinatorResult;
+    const parts = region.split(/\s+/);
+    return { ...coordinatorResult, rows: coordinatorResult.rows.filter(row =>
+      parts.every(part => row.name.includes(part) || row.name.includes(part.replace(/특별시$|광역시$|특별자치도$/, "")))) };
+  }, [agentRequest?.region, coordinatorResult]);
   const syncedCoordinatorReply = useRef(null);
   useEffect(() => {
     if (!centumOnly || !city || !coordinator.conditions || !["ready", "needs_input", "waiting", "ok"].includes(coordinator.status)) return;
     if (syncedCoordinatorReply.current === coordinator.reply) return;
     syncedCoordinatorReply.current = coordinator.reply;
-    const nextMode = selectedMode ?? commuteModeLabels[coordinator.conditions.transport_mode] ?? null;
+    const restored = coordinator.lastDecision === "cancel" && coordinator.reply?.status === "ok";
+    const serverMode = commuteModeLabels[coordinator.conditions.transport_mode];
+    const nextMode = restored ? serverMode : selectedMode ?? serverMode ?? null;
     const minutes = coordinator.conditions.max_commute_minutes;
-    const nextRange = selectedRange ?? (Number.isInteger(minutes) && minutes > 0 ? { value: minutes, unit: "분" } : null);
+    const serverRange = Number.isInteger(minutes) && minutes > 0 ? { value: minutes, unit: "분" } : null;
+    const nextRange = restored ? serverRange : selectedRange ?? serverRange;
+    if (restored) setCommuteSelection({ city, mode: nextMode, range: nextRange });
     if ((!nextMode || !nextRange) && savedAnswers.length > step.lease) return;
     const prefix = commuteAnswers(city, nextRange, nextMode);
     const next = nextMode && nextRange ? [...prefix, ...savedAnswers.slice(step.lease)] : prefix;
@@ -2613,7 +2624,11 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
   const [chosenSavedRoom, setChosenSavedRoom] = useState(null);
   // "새 조건으로 입력하기"를 누르면 저장된 조건 카드를 접고 계약 유형부터 차례로 묻는다.
   const [skipSavedHousing, setSkipSavedHousing] = useState(false);
-  const savedHousing = savedHousingReview(savedConditions, chosenSavedRoom);
+  const savedHousing = savedHousingReview(agentRequest ? {
+    roomTypes: [], depositBudget: null, rentBudget: null, ...savedConditions,
+    ...(agentRequest.rent_manwon != null && { dealType: "월세", rentBudget: agentRequest.rent_manwon }),
+    ...(agentRequest.deposit_manwon != null && { depositBudget: agentRequest.deposit_manwon }),
+  } : savedConditions, chosenSavedRoom);
   const housingReview = centumOnly && questionIndex === step.lease && reviewIndex === null && !skipSavedHousing
     ? savedHousing : null;
   const reusableSavedHousing = Boolean(housingReview && !housingReview.issue);
@@ -2629,7 +2644,7 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
   const answeredSteps = questionOrder.filter(index => stepAnswer(index) != null);
   const visibleSteps = answeredSteps;
   const visibleFollowups = activeTopic === "environment" ? environmentFollowup?.replies ?? emptyAnswers : emptyAnswers;
-  const savedTargetRegions = savedConditions?.targetRegions?.map(formatRegionShort).filter(Boolean).join(" · ");
+  const savedTargetRegions = agentRequest?.region || savedConditions?.targetRegions?.map(formatRegionShort).filter(Boolean).join(" · ");
   const savedConditionRows = [
     savedTargetRegions && ["희망 지역", savedTargetRegions],
     savedWorkRegion && savedWorkplace && ["근무지", savedWorkplace],

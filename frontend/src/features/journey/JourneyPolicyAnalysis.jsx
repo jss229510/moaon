@@ -13,10 +13,10 @@ const examples = [
 ];
 const money = value => typeof value === "number" && Number.isFinite(value) && value >= 0 ? `${value.toLocaleString("ko-KR")}만 원` : "확인 필요";
 
-function PolicyQuestionPanel({ policy }) {
+function PolicyQuestionPanel({ policy, initialQuestion }) {
   const questionId = useId();
   const pending = useRef(null);
-  const [question, setQuestion] = useState("");
+  const [question, setQuestion] = useState(initialQuestion || "");
   const [answer, setAnswer] = useState({ loading: false, result: null, error: "" });
 
   useEffect(() => () => {
@@ -74,7 +74,18 @@ function PolicyQuestionPanel({ policy }) {
   </section>;
 }
 
-export default function JourneyPolicyAnalysis({ home, area, conditions, demo, savePending, onChooseHome, onConditions }) {
+export default function JourneyPolicyAnalysis(props) {
+  const [started, setStarted] = useState(false);
+  return <>
+    {props.agentRequest && <p className="journey-meta">요청한 내용 · {props.agentRequest.text}</p>}
+    {props.home && !props.demo && !started
+      ? <section className="jpa"><h2>선택한 집의 정책 분석</h2><p>{props.home.title}</p>
+        <button type="button" className="journey-primary" onClick={() => setStarted(true)}>이 집으로 받을 수 있는 정책 분석하기</button></section>
+      : <PolicyResults {...props} />}
+  </>;
+}
+
+function PolicyResults({ home, area, conditions, demo, savePending, onChooseHome, onConditions, agentRequest }) {
   const [preview, setPreview] = useState(false);
   const [request, setRequest] = useState(0);
   const [state, setState] = useState({ loading: Boolean(home), items: [], error: "" });
@@ -97,7 +108,7 @@ export default function JourneyPolicyAnalysis({ home, area, conditions, demo, sa
     setState({ loading: true, items: [], error: "" });
     if (personalized) {
       const analyze = home.agentOffer ? analyzeJourneyOffer : analyzeSavedHome;
-      analyze(home, controller.signal)
+      analyze(home, controller.signal, undefined, agentRequest)
         .then(items => { if (active) setState({ loading: false, items, error: "" }); })
         .catch(error => { if (active) setState({ loading: false, items: [], error: error.message }); })
         .finally(() => clearTimeout(timeout));
@@ -115,7 +126,7 @@ export default function JourneyPolicyAnalysis({ home, area, conditions, demo, sa
       .catch(() => { if (active) setState({ loading: false, items: [], error: "정책 자료를 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요." }); })
       .finally(() => clearTimeout(timeout));
     return () => { active = false; clearTimeout(timeout); controller.abort(); };
-  }, [home, area?.city, request, preview, personalized, waitingForSave]);
+  }, [home, area?.city, request, preview, personalized, waitingForSave, agentRequest]);
 
   const items = preview ? examples : state.items;
   const selected = items.filter(item => chosen.includes(item.id));
@@ -171,7 +182,7 @@ export default function JourneyPolicyAnalysis({ home, area, conditions, demo, sa
             <p>{preview || personalized ? item.eligibility : "지역 기준으로 불러온 후보 자료입니다. 선택한 매물과 사용자에 대한 지원 자격은 아직 판정되지 않았습니다."}</p>
             <div className="jpa-policy-actions"><details><summary>조건과 판단 근거</summary><dl>{[["지원 대상", item.eligibility], ["지원 내용", item.benefit], ["함께 받을 수 있는지", preview ? item.evidence : "중복 수급 판정 결과 없음"], ["신청 기간", item.period], ["필요 서류", item.documents]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || (preview ? "가상 시나리오" : "공고 확인 필요")}</dd></div>)}</dl>{url && <a href={url} target="_blank" rel="noopener noreferrer">공식 공고 원문 보기</a>}</details><label className="jpa-policy-choice" data-selected={chosen.includes(item.id)} data-disabled={preview && needsCheck}><input type="checkbox" aria-label={`${item.title} ${preview ? "조합 선택" : "검토 선택"}`} checked={chosen.includes(item.id)} disabled={preview && needsCheck} onChange={() => toggle(item)} /><span>{preview && needsCheck ? "정보 확인 필요" : chosen.includes(item.id) ? "선택됨" : preview ? "조합에 포함" : "검토에 포함"}</span></label></div>
             {!preview && chosen.includes(item.id) && (policyNoticeId(item.id)
-              ? <PolicyQuestionPanel key={`${home?.id}:${item.id}`} policy={item} />
+              ? <PolicyQuestionPanel key={`${home?.id}:${item.id}`} policy={item} initialQuestion={agentRequest?.text} />
               : <p className="jpa-footnote">현재 문서 질문은 LH 공고를 지원해요. 이 정책의 상세 조건은 공식 원문에서 확인해 주세요.</p>)}
           </article>;
         })}

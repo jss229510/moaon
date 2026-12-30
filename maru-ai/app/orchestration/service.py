@@ -92,7 +92,7 @@ class Orchestrator:
                 state.pending_conditions = None
         return state
 
-    async def saved_home_policies(self, principal, selected_id):
+    async def saved_home_policies(self, principal, selected_id, user_request=None, policy_topic=None, excluded_topics=None):
         # 지도에서 담은 집에는 검색 대화 ID가 없다. 서버에 저장된 본인의 현재 선택과 조건만 사용한다.
         def inputs(context):
             matches = [home for home in context.properties if home.id == selected_id]
@@ -113,7 +113,8 @@ class Orchestrator:
             raise CoordinationError("SELECTED_HOME_REGION_REQUIRED", 422)
         # 독립 조회의 추적 ID는 하위 에이전트 계약에만 사용하고 대화·선택 상태는 변경하지 않는다.
         call = AgentCall(request_id=uuid4(), conversation_id=uuid4(), condition_version=0,
-                         agent=Agent.POLICY, intent=Intent.POLICY, conditions=criteria, property=home)
+                         agent=Agent.POLICY, intent=Intent.POLICY, conditions=criteria, property=home,
+                         user_request=user_request, policy_topic=policy_topic, excluded_topics=excluded_topics or [])
         reply = await self.agents.execute(call)
         if inputs(await self._context(principal)) != (home, criteria, consent):
             raise CoordinationError("SELECTED_HOME_CHANGED", 409)
@@ -622,7 +623,16 @@ class Orchestrator:
             return False
         candidate = prepared.candidates[0]
         region = " ".join(filter(None, (candidate.sido, candidate.sigungu)))
-        return batch.fingerprint == fingerprint(prepared) and self._property_cache_valid(region, batch.data)
+        return batch.fingerprint == fingerprint(("budget-filter-v1", prepared.model_dump(mode="json"))) and self._property_cache_valid(state.journey_offer_region or region, batch.data)
+
+    @staticmethod
+    def _within_housing_budget(home, criteria):
+        for field in ("deposit_won", "monthly_rent_won"):
+            limit = getattr(criteria, field)
+            price = home.get(field)
+            if limit is not None and (price is None or price > limit):
+                return False
+        return True
 
     async def _journey_turn(self, state, context, turn):
         preparation = prepare_first_stage(context)
@@ -640,15 +650,34 @@ class Orchestrator:
             criteria = Conditions(region=region, lease_type=housing.lease_type, deposit_won=housing.deposit_won,
                                   monthly_rent_won=housing.monthly_rent_won,
                                   room_type=rooms[housing.room_types[0]] if len(housing.room_types) == 1 else None)
+            search = turn.journey.search_criteria
+            if search:
+                region = search.region or region
+                criteria.region = region
+                if search.rent_manwon is not None:
+                    criteria.lease_type = "MONTHLY"
+                    criteria.monthly_rent_won = search.rent_manwon * 10000
+                if search.deposit_manwon is not None:
+                    criteria.deposit_won = search.deposit_manwon * 10000
             call = AgentCall(request_id=turn.request_id, conversation_id=state.id, condition_version=state.condition_version,
+                             user_request=turn.journey.user_request, search_criteria=search,
                              agent=Agent.PROPERTY, intent=Intent.PROPERTY_SEARCH, conditions=criteria, preparation=preparation)
             reply = await self.agents.execute(call)
             if reply.status in ("ok", "empty"):
                 data = reply.data if reply.status == "ok" else {"candidates": []}
                 if not self._property_cache_valid(region, data):
                     raise CoordinationError("PROPERTY_REGION_UNVERIFIED", 502)
+                candidates = []
+                for candidate in data["candidates"]:
+                    homes = [home for home in candidate["properties"] if self._within_housing_budget(home, criteria)]
+                    if homes:
+                        candidates.append({**candidate, "properties": homes})
+                data = {**data, "candidates": candidates}
+                reply.data = data
+                reply.status = "ok" if candidates else "empty"
+                state.journey_offer_region = region
                 state.journey_search_id = turn.request_id
-                state.journey_offers = CachedResult(agent=Agent.PROPERTY, data=data, fingerprint=fingerprint(preparation),
+                state.journey_offers = CachedResult(agent=Agent.PROPERTY, data=data, fingerprint=fingerprint(("budget-filter-v1", preparation.model_dump(mode="json"))),
                                                     adapter_versions=self._adapter_versions(Agent.PROPERTY), created_at=time.time())
             message = ("추가로 확인할 조건: " + ", ".join(reply.missing_fields)
                        if reply.status == "needs_input" else "근무 지역 기준 매물 검색 결과입니다.")
@@ -664,7 +693,8 @@ class Orchestrator:
         criteria = Conditions.model_validate({k: getattr(state.conditions, k) for k in DEPENDENCIES[Agent.POLICY]})
         criteria.region = home.region
         call = AgentCall(request_id=turn.request_id, conversation_id=state.id, condition_version=state.condition_version,
-                         agent=Agent.POLICY, intent=Intent.POLICY, conditions=criteria, property=home)
+                         agent=Agent.POLICY, intent=Intent.POLICY, conditions=criteria, property=home,
+                         user_request=turn.journey.user_request, policy_topic=turn.journey.policy_topic, excluded_topics=turn.journey.excluded_topics)
         reply = await self.agents.execute(call)
         return self._reply(state, turn, call.intent, reply.status, "선택한 매물 기준 정책 분석 결과입니다.",
                            data={**reply.data, "selected_property": home.model_dump(mode="json")}, missing_fields=reply.missing_fields)

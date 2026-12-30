@@ -1,8 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { searchJourneyOffers } from "./journeyOfferClient.js";
-import { canReviewHousingPolicy } from "./listingToHome.js";
 
-export default function JourneyOfferSearch({ onPick }) {
+export default function JourneyOfferSearch({ onPick, agentRequest }) {
   const [batch, setBatch] = useState(null);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -15,7 +14,7 @@ export default function JourneyOfferSearch({ onPick }) {
     active.current = controller;
     setBusy(true); setNotice(""); setBatch(null);
     try {
-      const result = await searchJourneyOffers(conversation, controller.signal);
+      const result = await searchJourneyOffers(conversation, controller.signal, undefined, agentRequest);
       if (!controller.signal.aborted) {
         setBatch(result);
         if (!result.homes.length) setNotice("이 조건에서 찾은 매물이 없어요.");
@@ -33,7 +32,7 @@ export default function JourneyOfferSearch({ onPick }) {
     {batch?.homes.map(home => <article key={home.id}><strong>{home.title}</strong>
       <p>{home.region} · 보증금 {home.deposit_won?.toLocaleString() ?? "미확인"}원 / 월세 {home.monthly_rent_won?.toLocaleString() ?? "미확인"}원</p>
       {home.source_kind === "RENTAL_TRANSACTION" && <small>과거 실거래 사례 · 현재 입주 가능 여부 미확인</small>}
-      <button type="button" disabled={!canReviewHousingPolicy(home.source_kind)} onClick={() => onPick(home, batch)}>이 매물로 정책 분석</button>
+      <button type="button" onClick={() => onPick(home, batch)}>이 매물 선택해 두기</button>
     </article>)}
   </section>;
 }

@@ -9,6 +9,7 @@ export function useCoordinatorCommute({ enabled, city, commute, autoStart = true
   const current = useRef(null);
   const serial = useRef(0);
   const controller = useRef(null);
+  const confirmed = useRef(null);
   const key = enabled && city ? JSON.stringify([city.workplaceName, city.work, city.searchAreaCode]) : null;
   current.current = { enabled, city, key, commute, autoStart, initialMessage };
   const [state, setState] = useState(idle);
@@ -30,7 +31,15 @@ export function useCoordinatorCommute({ enabled, city, commute, autoStart = true
       if (request.signal.aborted || current.current.key !== selected.key || serial.current !== version) return null;
       const status = result.reply.data?.stage === "COMMUTE" && ["ok", "empty"].includes(result.reply.status)
         ? "ready" : result.reply.status;
-      setState({ ...result, key: selected.key, status, lastMessage: message, lastDecision: decision });
+      // 변경을 취소하면 서버가 유지한 조건과 일치하는 직전 후보를 다시 표시한다.
+      const previous = confirmed.current;
+      const restore = decision === "cancel" && status === "ok" && previous?.key === selected.key
+        && previous.conditions?.transport_mode === result.conditions?.transport_mode
+        && previous.conditions?.max_commute_minutes === result.conditions?.max_commute_minutes
+        && previous.conditions?.max_straight_line_distance_meters === result.conditions?.max_straight_line_distance_meters;
+      const next = { ...result, key: selected.key, status, lastMessage: message, lastDecision: decision };
+      if (status === "ready") confirmed.current = next;
+      setState(restore ? { ...next, status: "ready", rows: previous.rows } : next);
       return result;
     } catch (error) {
       if (error.name !== "AbortError" && current.current.key === selected.key && serial.current === version) {
@@ -47,6 +56,7 @@ export function useCoordinatorCommute({ enabled, city, commute, autoStart = true
     controller.current?.abort();
     controller.current = null;
     serial.current += 1;
+    confirmed.current = null;
     setState({ ...idle, key });
     if (key && current.current.autoStart) void send(current.current.initialMessage);
     return () => {

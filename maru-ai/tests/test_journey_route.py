@@ -20,7 +20,7 @@ HEADERS = {
 @pytest.fixture
 def routing(monkeypatch):
     calls = []
-    answer = {"agent": "homes"}
+    answer = {"excluded_topics": [], "agent": "homes", "region": None, "rent_manwon": None, "deposit_manwon": None, "document": None, "policy_topic": None, "workplace": None, "commute_mode": None, "commute_minutes": None}
 
     def respond(request):
         assert request.url.path == "/v1/responses"
@@ -44,7 +44,7 @@ def test_routes_only_the_message_without_creating_a_conversation(routing, destin
     answer["agent"] = destination
     reply = client.post(PATH, headers=HEADERS, json={"message": "  청년 이사비 지원 010-1234-5678  "})
     assert reply.status_code == 200
-    assert reply.json() == {"agent": destination}
+    assert reply.json() == answer
     authorize.assert_awaited_once()
     assert len(calls) == 1
     assert calls[0]["store"] is False

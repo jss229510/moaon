@@ -91,13 +91,25 @@ public class LocalContractFileController {
 
     @GetMapping("/{fileId}/analysis")
     public JsonNode result(@RequestHeader(value="Authorization",required=false) String authorization,
-                           @PathVariable String fileId) {
-        return files.analysisResult(currentUserId(authorization),fileId);
+                           @PathVariable String fileId,
+                           @RequestParam(name="exclude", required=false) java.util.List<String> excluded) {
+        if (excluded != null && (excluded.size() > 12 || excluded.stream().anyMatch(t -> t.isBlank() || t.length() > 40)))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "제외 항목을 확인하세요.");
+        JsonNode result = files.analysisResult(currentUserId(authorization),fileId);
+        ContractAnalysisService.omitExcludedTopics(result, excluded);
+        return result;
     }
+
+    public JsonNode analyze(String authorization, String fileId, String itemId) {
+        return analyze(authorization, fileId, itemId, null);
+    }
+
+    public record ReviewRequest(@jakarta.validation.constraints.Size(max = 500) String userRequest, @jakarta.validation.constraints.Size(max = 12) java.util.List<@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 40) String> excludedTopics) {}
 
     @PostMapping("/{fileId}/analyze")
     public JsonNode analyze(@RequestHeader(value="Authorization",required=false) String authorization,
-                            @PathVariable String fileId, @RequestParam(required=false) String itemId) {
+                            @PathVariable String fileId, @RequestParam(required=false) String itemId,
+                            @jakarta.validation.Valid @RequestBody(required=false) ReviewRequest request) {
         String login = currentUserId(authorization);
         if (!fileId.matches("[0-9a-f-]{36}[.]pdf") || ChecklistItemType.fromTarget(itemId).isEmpty())
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"파일과 항목을 확인하세요.");
@@ -109,7 +121,9 @@ public class LocalContractFileController {
         JsonNode result;
         try {
             var revision = files.revisionContext(login,file);
-            result = revision == null ? analysis.analyze(bytes,progress) : analysis.analyze(bytes,progress,revision);
+            if (request != null && request.userRequest() != null && !request.userRequest().isBlank())
+                result = analysis.analyze(bytes, progress, revision, request.userRequest(), request.excludedTopics());
+            else result = revision == null ? analysis.analyze(bytes,progress) : analysis.analyze(bytes,progress,revision);
         } catch (ResponseStatusException error) {
             files.finishAnalysis(login,fileId,ReviewStatus.FAILED,null);
             throw error;

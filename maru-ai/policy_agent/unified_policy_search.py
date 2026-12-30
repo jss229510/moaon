@@ -23,13 +23,13 @@ QUESTIONS = {"benefit": "지원 내용과 지원 한도는 무엇인가요?",
 ERRORS = (httpx.HTTPError, OSError, RuntimeError, ValueError, KeyError, TypeError)
 
 
-def recommend(rows, user, targets, *, home=None, limit=5):
+def recommend(rows, user, targets, *, home=None, limit=5, topic=None, excluded_topics=()):
     """선택 매물이 있으면 기존 매물 추천기를 사용한다."""
     if not 1 <= limit <= 20:
         raise ValueError("추천 개수는 1~20으로 지정하세요.")
     if home is None:
         return profile_matcher.recommend_profile(rows, user, targets, limit=limit)
-    items = matching.recommend(rows, home, user, limit=limit)
+    items = matching.recommend(rows, home, user, limit=limit, topic=topic, excluded_topics=excluded_topics)
     if not items:
         return dict(status="empty", data=None, missing_fields=[])
     return dict(status="ok", data=PolicyResult(policies=items).model_dump(mode="json"), missing_fields=[])
