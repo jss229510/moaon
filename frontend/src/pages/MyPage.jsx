@@ -153,7 +153,7 @@ function MyPage({
       );
     if (active === "favorites")
       return <FavoriteRegions onNavigate={onNavigate} />;
-    if (active === "policies") return <SavedPolicies onNavigate={onNavigate}
+    if (active === "policies") return <SavedPolicies onNavigate={onNavigate} taskReceipts={journeyPlan?.policyTaskReceipts}
       schedules={journeyPlan?.schedules ?? []} confirmedSchedules={confirmedSchedules}
       onAddSchedule={entry => onUpdateJourney(plan => {
         if (plan.schedules?.some(item => item.id === entry.id)) return plan;

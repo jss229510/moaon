@@ -26,6 +26,7 @@ from app.orchestration.first_stage import FirstStagePreparation, prepare_first_s
 from app.orchestration.interpreter import HybridInterpreter, JourneyRoute, OpenAIInterpreter, RuleInterpreter
 from app.orchestration.models import Agent, Reply, SavedHomePolicies, SavedHomeSelection, Turn
 from app.orchestration.service import Orchestrator
+from app.orchestration.journey_memory import MemoryCommand, journey_memory
 from app.orchestration.store import StateStore
 from app.graph.workflow import graph
 from app.schemas.contracts import RunRequest, RunResponse
@@ -134,10 +135,11 @@ def create_app(orchestrator=None, *, service_token=None, testing=False, property
             if length < 0 or request.headers.get("transfer-encoding"):
                 return JSONResponse({"error_code": "CONTENT_LENGTH_REQUIRED"}, status_code=411)
             # 선언된 요청 크기가 제한보다 크면 본문을 읽기 전에 거부한다.
-            if length > 16 * 1024:
+            limit = (72 if request.url.path == "/internal/ai/v1/journey/memory" else 16) * 1024
+            if length > limit:
                 return JSONResponse({"error_code": "REQUEST_TOO_LARGE"}, status_code=413)
             # 실제 본문도 확인해 잘못 선언된 크기로 제한을 넘지 못하게 한다.
-            if len(await request.body()) > 16 * 1024:
+            if len(await request.body()) > limit:
                 return JSONResponse({"error_code": "REQUEST_TOO_LARGE"}, status_code=413)
         return await call_next(request)
 
@@ -278,6 +280,10 @@ def create_app(orchestrator=None, *, service_token=None, testing=False, property
             except (ValueError, OSError, sqlite3.Error):
                 raise CoordinationError("SERVICE_NOT_CONFIGURED", 503) from None
         return application.state.coordinator
+
+    @application.post("/internal/ai/v1/journey/memory")
+    async def memory(body: MemoryCommand, who: Principal = Depends(principal), service=Depends(coordinator)):
+        return await journey_memory(service, who, body)
 
     @application.get("/health")
     def health():

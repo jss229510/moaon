@@ -56,7 +56,7 @@ function DeadlineAction({ policy, lookupReady, schedules, confirmedSchedules, on
   </>;
 }
 
-export default function SavedPolicies({ onNavigate, schedules, confirmedSchedules, onAddSchedule }) {
+export default function SavedPolicies({ onNavigate, schedules, confirmedSchedules, onAddSchedule, taskReceipts }) {
   const [ids, setIds] = useState(readSavedPolicyIds);
   const [idsState, setIdsState] = useState("loading");
   const [idsAttempt, setIdsAttempt] = useState(0);
@@ -123,8 +123,10 @@ export default function SavedPolicies({ onNavigate, schedules, confirmedSchedule
     const snapshot = snapshots[id];
     if (fresh) return { ...fresh, savedAt: snapshot?.savedAt, order, origin: "live" };
     if (snapshot) return { ...snapshot, order, origin: "snapshot" };
+    const receipt = Object.values(taskReceipts || {}).find(entry => entry.titles?.[id]);
+    if (receipt) return { id, title: receipt.titles[id], order, origin: "snapshot", savedAt: Date.parse(receipt.savedAt) };
     return { id, order, origin: "missing", title: "정책 정보를 불러오지 못했어요" };
-  }), [ids, library, snapshots]);
+  }), [ids, library, snapshots, taskReceipts]);
 
   const counts = useMemo(() => {
     const result = { all: policies.length, open: 0, upcoming: 0, closed: 0 };

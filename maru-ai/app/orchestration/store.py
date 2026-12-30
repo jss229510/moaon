@@ -34,6 +34,8 @@ class StateStore:
                     conversation TEXT NOT NULL, request TEXT NOT NULL, digest TEXT NOT NULL,
                     started REAL NOT NULL, response TEXT,
                     PRIMARY KEY(conversation, request));
+                CREATE TABLE IF NOT EXISTS journey_tasks (owner TEXT NOT NULL, id TEXT NOT NULL,
+                    kind TEXT NOT NULL, point TEXT, PRIMARY KEY(owner,id));
                 CREATE INDEX IF NOT EXISTS conversations_owner ON conversations(owner);
             """)
 

@@ -1,3 +1,4 @@
+import { taskMemory, newTaskId } from "./features/journey/taskMemory";
 // 화면 경로와 공통 화면 상태를 관리합니다.
 import React, { lazy, Suspense, useEffect, useRef, useState } from "react";
 import Header from "./components/Header";
@@ -103,11 +104,20 @@ function getStoredProperty() {
 
 const navigationKey = "passNavigation";
 
+function completedEntry(entry) {
+  const request = entry.agentRequest && { ...entry.agentRequest };
+  if (request) delete request.text;
+  return { ...entry, agentRequest: request, maruFlow: null, taskDetail: { completed: true } };
+}
+
 function getNavigationEntry(state) {
   const stored = state?.[navigationKey];
   const entry = stored?.step === "guide" ? { ...stored, step: "customer-center" } : stored;
   // 발표 예시 모드는 없앴으므로, 예전 탭에 남은 예시 상태(demoMode)는 복원하지 않는다.
   if (!entry || !availableSteps.has(entry.step)) return null;
+  if (entry.taskId && sessionStorage.getItem(`maru:done:${getCurrentUser()?.userId}:${entry.taskId}`)) {
+    return completedEntry(entry);
+  }
   const managementSection = entry.step === "moving-journey" && { 0: "journey-dashboard", 4: "moving", 5: "move-in" }[entry.journeyView];
   return managementSection ? { ...entry, step: "mypage", section: managementSection, demoMode: false } : { ...entry, demoMode: false };
 }
@@ -118,6 +128,8 @@ function createInitialNavigation() {
   if (storedNavigation) {
     const { mapSearchRegion, mapCompareRegions, ...navigation } = storedNavigation;
     if (navigation.journeyImport?.region) navigation.mapSearchRegion = navigation.journeyImport.region;
+    if (journeyAgent(navigation.step, navigation.journeyView) && !navigation.taskId &&
+        journeyAgent(navigation.step, navigation.journeyView) !== "contract") navigation.taskId = newTaskId();
     return navigation;
   }
   return {
@@ -200,6 +212,7 @@ function App() {
       const entry = getNavigationEntry(event.state);
       if (!entry) return;
       changeJourneyScreen(entry.step, entry.journeyView, () => {
+        if (entry.taskDetail?.completed) window.history.replaceState({ ...event.state, [navigationKey]: entry }, "");
         navigationRef.current = entry;
         setNavigation(entry);
       }, true);
@@ -222,8 +235,27 @@ function App() {
       ...changes,
       step: nextStep,
     };
-    if (next.step === "property-map-search" && next.journeyImport) next.agentRequest = current.agentRequest;
-    if (current.step === "property-map-search" && current.journeyImport && next.step === "moving-journey") next.agentRequest = current.agentRequest;
+    if ((next.step === "property-map-search" && next.journeyImport) ||
+        (current.step === "property-map-search" && current.journeyImport && next.step === "moving-journey")) {
+      next.agentRequest = current.agentRequest;
+      next.maruFlow = current.maruFlow;
+    }
+    const nextAgent = next.step === "property-map-search" && next.journeyImport ? "homes" : journeyAgent(nextStep, next.journeyView);
+    const currentAgent = current.step === "property-map-search" && current.journeyImport ? "homes" : journeyAgent(current.step, current.journeyView);
+    if (["homes", "policy"].includes(nextAgent) && !next.demoMode) {
+      const changingView = next.step !== current.step || next.journeyView !== current.journeyView;
+      const newSearch = current.taskDetail?.completed && nextAgent === "homes" && changingView &&
+        (next.step === "journey-analysis" || next.journeyView === 1);
+      if (!changes.taskId && (currentAgent !== nextAgent || !current.taskId || newSearch)) {
+        next.taskId = newTaskId();
+        next.taskDetail = null;
+      }
+      if (nextAgent === "policy") next.maruFlow = null;
+    } else {
+      next.taskId = null;
+      next.taskDetail = null;
+      if (next.step === "moving-journey") next.maruFlow = null;
+    }
     if (Object.keys(next).every(key => Object.is(next[key], current[key]))) return;
     if (!replace) next.depth += 1;
     const state = { ...window.history.state, [navigationKey]: next };
@@ -283,6 +315,16 @@ function App() {
       if (!active) return;
       loadedJourney.current = journeyPlan;
       setServerJourney(journeyPlan);
+      const changedIds = Object.keys(journeyPlan.policyTaskReceipts || {}).filter(
+        id => journeyPlan.policyTaskReceipts[id] !== serverJourney?.policyTaskReceipts?.[id]);
+      for (const [region, group] of Object.entries(journeyPlan.regions)) {
+        const previous = serverJourney?.regions?.[region]?.homeTaskReceipts || {};
+        for (const [id, home] of Object.entries(group.homeTaskReceipts || {})) {
+          if (previous[id] !== home) changedIds.push(id);
+        }
+      }
+      for (const taskId of changedIds) taskMemory({ action: "confirm", taskId })
+        .catch(() => notify("저장 결과는 다음 조회에서 다시 확인해요."));
       try {
         window.sessionStorage.removeItem(pendingJourneyKey);
       } catch {
@@ -305,8 +347,9 @@ function App() {
     else commit();
   }
 
-  function enterJourneyScreen(nextStep, changes) {
+  function enterJourneyScreen(nextStep, changes, restorePlan) {
     changeJourneyScreen(nextStep, changes.journeyView, () => {
+      restorePlan?.();
       navigate(nextStep, changes);
       window.scrollTo(0, 0);
     });
@@ -336,8 +379,85 @@ function App() {
   }
   useEffect(() => {
     if (!resumeKey || demoMode || !journeyAgent(step, journeyView)) return;
-    sessionStorage.setItem(resumeKey, JSON.stringify({ step, journeyView, maruFlow, documentPoint: navigation.documentPoint, agentRequest: navigation.agentRequest }));
-  }, [resumeKey, demoMode, step, journeyView, maruFlow, navigation.agentRequest, navigation.documentPoint]);
+    sessionStorage.setItem(resumeKey, JSON.stringify({ step, journeyView, maruFlow, documentPoint: navigation.documentPoint, agentRequest: navigation.agentRequest, taskId: navigation.taskId, taskDetail: navigation.taskDetail }));
+  }, [resumeKey, demoMode, step, journeyView, maruFlow, navigation.agentRequest, navigation.documentPoint, navigation.taskId, navigation.taskDetail]);
+
+  const taskHomeGroup = journeyPlan.area && journeyPlan.regions?.[journeyPlan.area.city + " " + journeyPlan.area.name];
+  const activeHome = taskHomeGroup?.homes?.find(h => h.id === taskHomeGroup.selectedId);
+  const taskKind = journeyAgent(step, journeyView);
+  // 저장을 확인한 작업의 원문만 비운다. 정책에 이어 쓸 예산·제외 조건은 구조화된 값으로 남긴다.
+  useEffect(() => {
+    const forget = ({ detail: id }) => {
+      sessionStorage.setItem(`maru:done:${authUser?.userId}:${id}`, "1");
+      const saved = readSavedJourney();
+      if (saved?.taskId === id) sessionStorage.setItem(resumeKey, JSON.stringify(completedEntry(saved)));
+      const current = navigationRef.current;
+      if (current.taskId === id && !current.taskDetail?.completed) navigate(current.step, completedEntry(current), true);
+    };
+    window.addEventListener("maru:task-completed", forget);
+    return () => window.removeEventListener("maru:task-completed", forget);
+  }, [resumeKey]);
+
+  function checkpointTask(entry, detail) {
+    const kind = journeyAgent(entry.step, entry.journeyView);
+    if (!authUser || !isJourneyStateHydrated || !entry.taskId || entry.demoMode || !["homes", "policy"].includes(kind) || detail.completed) return;
+    const point = {
+      kind, view: entry.step === "journey-analysis" ? -1 : entry.journeyView,
+      label: detail.label || entry.agentRequest?.text || activeHome?.title || (kind === "homes" ? "매물 찾기" : "정책 분석"),
+      agentRequest: entry.agentRequest, maruFlow: kind === "homes" ? entry.maruFlow : null,
+      homeId: kind === "policy" ? activeHome?.id : null, pickedId: detail.pickedId,
+      area: journeyPlan.area || null,
+      batch: detail.batch || null, labels: [...new Set([activeHome?.title, ...(detail.policyLabels || []), ...(detail.batch?.homes || []).map(h => h.title),
+        ...(kind === "homes" && entry.journeyView === 2 ? (taskHomeGroup?.homes || []).map(h => h.title) : [])].filter(Boolean))],
+      started: !!detail.started, policies: detail.policies || {}, questions: detail.questions || {},
+    };
+    taskMemory({ action: "checkpoint", taskId: entry.taskId, point })
+      .catch(() => { if (navigationRef.current.taskId === entry.taskId) notify("총괄에 재개 지점을 저장하지 못했어요."); });
+  }
+  useEffect(() => {
+    checkpointTask(navigation, navigation.taskDetail || {});
+  }, [authUser, isJourneyStateHydrated, navigation.taskId, navigation.taskDetail, navigation.agentRequest,
+      demoMode, taskKind, step, journeyView, maruFlow, activeHome?.id, activeHome?.title, taskHomeGroup?.homes]);
+
+  function updateTaskDetail(changes, { beforeLeaving = false, passive = false } = {}) {
+    const current = navigationRef.current;
+    if (current.demoMode || current.taskId !== navigation.taskId || current.step !== navigation.step ||
+        current.journeyView !== navigation.journeyView || (passive && current.taskDetail?.completed)) return null;
+    const fresh = !current.taskId || current.taskDetail?.completed;
+    const taskId = fresh ? newTaskId() : current.taskId;
+    const previous = fresh ? {} : current.taskDetail || {};
+    const patch = typeof changes === "function" ? changes(previous) : changes;
+    navigate(current.step, { taskId, taskDetail: { ...previous, ...patch } }, true);
+    if (beforeLeaving) checkpointTask(navigationRef.current, navigationRef.current.taskDetail);
+    return taskId;
+  }
+
+  async function resumeTask(id, signal) {
+    const { point } = await taskMemory({ action: "resume", taskId: id }, { signal });
+    if (signal?.aborted) return;
+    let restorePlan;
+    if (point.area) {
+      const key = point.area.city + " " + point.area.name;
+      const plan = journeyPlanRef.current;
+      const group = plan.regions?.[key];
+      if (point.kind === "homes" && point.view === 2 && !group)
+        throw new Error("비교하던 지역이 목록에 없어요. 매물 찾기에서 지역을 다시 선택해 주세요.");
+      if (point.kind === "policy" && point.homeId && !group?.homes.some(h => h.id === point.homeId))
+        throw new Error("이 작업에서 분석하던 매물이 비교 목록에 없어요. 매물을 확인해 주세요.");
+      const restoreSelection = point.kind === "policy" && point.homeId && group.selectedId !== point.homeId;
+      if (group && (plan.area?.city !== point.area.city || plan.area?.name !== point.area.name || restoreSelection)) {
+        restorePlan = () => setJourneyPlan(current => ({ ...current, area: current.area?.city === point.area.city &&
+          current.area?.name === point.area.name ? current.area : point.area,
+          regions: restoreSelection ? { ...current.regions, [key]: { ...current.regions[key], selectedId: point.homeId } } : current.regions }));
+      }
+    } else if (point.kind === "policy" && point.homeId && point.homeId !== activeHome?.id) {
+      throw new Error("분석하던 매물을 다시 선택한 뒤 이어가 주세요.");
+    }
+    enterJourneyScreen(point.view === -1 ? "journey-analysis" : "moving-journey", {
+      journeyView: point.view, taskId: id, taskDetail: { ...point, policyLabels: point.kind === "policy" ? point.labels : [] },
+      agentRequest: point.agentRequest, maruFlow: point.maruFlow,
+    }, restorePlan);
+  }
 
   const resumeJourney = () => {
     if (authUser && !isJourneyStateHydrated) {
@@ -349,11 +469,21 @@ function App() {
     journeyChoice.current?.showModal();
   };
 
-  const continueSavedJourney = () => {
+  const continueSavedJourney = async () => {
     journeyChoice.current?.close();
     const saved = readSavedJourney();
     if (saved && journeyAgent(saved.step, saved.journeyView)) {
-      enterJourneyScreen(saved.step, { journeyView: saved.journeyView, maruFlow: saved.maruFlow, documentPoint: saved.documentPoint, agentRequest: saved.agentRequest });
+      if (saved.taskId && !saved.taskDetail?.completed) {
+        try { await resumeTask(saved.taskId); }
+        catch (error) {
+          if (error.code === "TASK_NOT_PENDING") {
+            openJourney(-1);
+            notify("진행 중인 작업이 없어요. 매물명이나 정책을 입력해 저장한 기록을 확인해 주세요.");
+          } else notify(error.message || "재개 지점을 확인하지 못했어요.");
+        }
+        return;
+      }
+      enterJourneyScreen(saved.step, { journeyView: saved.journeyView, maruFlow: saved.maruFlow, documentPoint: saved.documentPoint, agentRequest: saved.agentRequest, taskId: saved.taskId, taskDetail: saved.taskDetail });
     } else openJourney(journeyPlan.area ? 2 : -1);
   };
 
@@ -361,16 +491,17 @@ function App() {
     enterJourneyScreen("journey-analysis", { demoMode: useDemo === true, maruFlow: { started: true } });
   };
 
-  const openJourneyAgent = (agent, agentRequest = null) => {
+  const openJourneyAgent = (agent, agentRequest = null, taskId = null) => {
+    const task = taskId ? { taskId, taskDetail: null } : {};
     const previous = navigationRef.current.agentRequest;
     if (!agentRequest && activeAgent && previous) agentRequest = { ...previous, agent };
     if (agent === "homes") {
       const current = navigationRef.current;
       if (current.step === "journey-analysis") return;
       if (current.step === "moving-journey" && [1, 2].includes(current.journeyView)) return;
-      enterJourneyScreen("journey-analysis", { demoMode: Boolean(current.demoMode), agentRequest, maruFlow: { ...(agentRequest ? {} : current.maruFlow), started: true } });
+      enterJourneyScreen("journey-analysis", { ...task, demoMode: Boolean(current.demoMode), agentRequest, maruFlow: { ...(agentRequest ? {} : current.maruFlow), started: true } });
     } else if (agent === "policy" || agent === "contract") {
-      enterJourneyScreen("moving-journey", { journeyView: agent === "policy" ? 6 : 3, documentPoint: null, agentRequest });
+      enterJourneyScreen("moving-journey", { ...task, journeyView: agent === "policy" ? 6 : 3, documentPoint: null, agentRequest });
     }
   };
 
@@ -646,7 +777,7 @@ function App() {
         <Suspense fallback={<p role="status">화면을 불러오고 있어요.</p>}>
         {waitingForPlan && (step !== "mypage" || journeyError) && <p role="status">{journeyError ? "저장한 이사계획을 확인한 후 편집할 수 있어요." : "이사계획을 불러오고 있어요."}</p>}
         {!waitingForPlan && (journeyHome || activeAgent) && <JourneyWelcome activeAgent={activeAgent}
-          onSelectAgent={openJourneyAgent} onOpenChatHome={() => openJourney(-1)} page={page} transitionRef={journeyTransition} />}
+          currentTaskId={navigation.taskId} regions={journeyPlan.regions} demo={demoMode} onResumeTask={resumeTask} onSelectAgent={openJourneyAgent} onOpenChatHome={() => openJourney(-1)} page={page} transitionRef={journeyTransition} />}
         {step === "landing" && (
           <LandingPage properties={properties} onStartAnalysis={resumeJourney} hasJourney={Boolean(isJourneyStateHydrated && journeyPlan.area)}
             onNavigate={setStep} onPropertyDetail={openPropertyDetail} onOpenRegionSearch={openRegionSearch} />
@@ -663,6 +794,7 @@ function App() {
             view={[0, 4, 5].includes(journeyView) ? 1 : journeyView}
             onMyPage={() => navigate("mypage", { section: "dashboard" })}
             onViewChange={openJourney}
+            taskId={navigation.taskId} taskDetail={navigation.taskDetail} onTaskDetail={updateTaskDetail}
             documentPoint={navigation.documentPoint} onDocumentPoint={point => {
               if (journeyAgent(navigationRef.current.step, navigationRef.current.journeyView) === "contract") navigate("moving-journey", { documentPoint: point }, true);
             }}

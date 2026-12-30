@@ -3,6 +3,8 @@ import { createPortal } from "react-dom";
 import { FiArrowRight, FiArrowUp, FiChevronRight, FiFileText, FiLayers, FiMapPin, FiMessageCircle, FiX } from "react-icons/fi";
 import maruImage from "../../assets/maru-beaver.png";
 import { apiRequest, getServerSession } from "../../utils/apiClient.js";
+import { taskMemory, newTaskId } from "./taskMemory";
+import PendingConversations from "./PendingConversations";
 import "./JourneyWelcome.css";
 
 const agents = [
@@ -44,7 +46,7 @@ function RequestForm({ onSend, label, placeholder, pending = false, clearOnSend 
   </form>;
 }
 
-export default function JourneyWelcome({ activeAgent, onSelectAgent, onOpenChatHome, page, transitionRef }) {
+export default function JourneyWelcome({ activeAgent, currentTaskId, regions, onResumeTask, onSelectAgent, onOpenChatHome, page, transitionRef, demo }) {
   const dialog = useRef(null);
   const thread = useRef(null);
   const launcher = useRef(null);
@@ -57,9 +59,15 @@ export default function JourneyWelcome({ activeAgent, onSelectAgent, onOpenChatH
   const [homeHint, setHomeHint] = useState("");
   const homeRequest = useRef(null);
   const [pendingChoice, setPendingChoice] = useState(null);
+  const [recall, setRecall] = useState(null);
   const [routing, setRouting] = useState(false);
   const home = !activeAgent;
   const folding = Boolean(handoff && handoff.from === activeAgent);
+  useEffect(() => {
+    const forget = ({ detail }) => setHistory(messages => messages.filter(message => message.taskId !== detail));
+    window.addEventListener("maru:task-completed", forget);
+    return () => window.removeEventListener("maru:task-completed", forget);
+  }, []);
 
   useEffect(() => {
     if (isOpen && thread.current) thread.current.scrollTop = thread.current.scrollHeight;
@@ -69,6 +77,7 @@ export default function JourneyWelcome({ activeAgent, onSelectAgent, onOpenChatH
     dialog.current?.close();
     setIsOpen(false);
     setHomeHint("");
+    setRecall(null);
     setHandoff(null);
     setArrival(animateArrival ? to : null);
     commit();
@@ -180,11 +189,16 @@ export default function JourneyWelcome({ activeAgent, onSelectAgent, onOpenChatH
     };
   }, [handoff, activeAgent, page]);
 
-  function selectAgent(id, request = null) {
+  function selectAgent(id, request = null, linkedMessage = null) {
     if (folding) return;
     cancelHomeRequest();
-    if (id === activeAgent) dialog.current?.close();
-    else onSelectAgent(id, request);
+    if (id === activeAgent && !request) dialog.current?.close();
+    else {
+      const taskId = !demo && id !== "contract" ? newTaskId() : null;
+      if (linkedMessage != null) setHistory(messages => messages.map(message =>
+        message.id === linkedMessage ? { ...message, taskId } : message));
+      onSelectAgent(id, request, taskId);
+    }
   }
 
   async function routeHome(text) {
@@ -194,19 +208,33 @@ export default function JourneyWelcome({ activeAgent, onSelectAgent, onOpenChatH
       setHomeHint("로그인한 뒤 요청을 보내 주세요.");
       return;
     }
-    if (pendingChoice && text !== pendingChoice.text) {
-      const combined = pendingChoice.text + "\n" + text;
-      if (combined.length > 500) {
-        setHomeHint("기존 조건을 유지하려면 아래 카드를 선택하거나 요청을 500자 이내로 다시 입력해 주세요.");
-        return;
-      }
-      text = combined;
-    }
     const request = new AbortController();
     homeRequest.current = request;
+    setRecall(null);
     setRouting(true);
     setHomeHint("마루가 어떤 화면에서 도와드릴지 확인하고 있어요.");
     try {
+      if (!demo) {
+        const result = await taskMemory({ action: "lookup", query: text }, { signal: request.signal });
+        if (request.signal.aborted || token !== getServerSession()?.token) return;
+        if (result.pending?.length || result.saved?.length) {
+          setRecall(result);
+          setHomeHint(result.pending?.length ? "진행 중이던 작업이 있어요. 이어서 할까요?" : "마이페이지에 저장한 기록이에요.");
+          return;
+        }
+      }
+      if (home && pendingChoice && text !== pendingChoice.text) {
+        text = pendingChoice.text + "\n" + text;
+        if (text.length > 500) {
+          setHomeHint("기존 조건을 유지하려면 아래 카드를 선택하거나 요청을 500자 이내로 다시 입력해 주세요.");
+          return;
+        }
+      }
+      if (!home && demo) {
+        suggest(text);
+        setHomeHint("");
+        return;
+      }
       const route = await apiRequest("/api/my/maru/journey/route", {
         method: "POST", body: JSON.stringify({ message: text }), signal: request.signal,
       });
@@ -215,9 +243,11 @@ export default function JourneyWelcome({ activeAgent, onSelectAgent, onOpenChatH
       if (!target && route?.agent !== "clarify") throw new Error("Invalid journey route");
       const reply = target ? `${target.title} 화면에서 이어갈 수 있어요.`
         : "어떤 일을 먼저 할까요? 원하는 작업을 말하거나 아래 카드를 골라 주세요.";
-      const message = { id: ++messageId.current, text, reply, options: target ? [target] : agents };
+      const interpreted = { ...route, text };
+      const message = { id: ++messageId.current, taskId: currentTaskId, text, reply, request: interpreted, options: target ? [target] : agents };
       setHistory(previous => [...previous.slice(-11), message]);
-      if (target) { setPendingChoice(null); selectAgent(target.id, { ...route, text }); }
+      if (!home) { setHomeHint(""); return; }
+      if (target) { setPendingChoice(null); selectAgent(target.id, interpreted, message.id); }
       else { setPendingChoice({ ...route, text }); setHomeHint(reply); }
     } catch (error) {
       if (request.signal.aborted) return;
@@ -240,27 +270,72 @@ export default function JourneyWelcome({ activeAgent, onSelectAgent, onOpenChatH
       onOpenChatHome();
       return;
     }
+    routeHome(text);
+  }
+
+  function suggest(text) {
     const matches = agents.filter(agent => agent.matches.test(text));
     const options = matches.length && !/말고|빼고|제외|아니/.test(text) ? matches : agents;
     const target = options.length === 1 ? options[0] : null;
     const reply = target ? `${target.title} 화면에서 이어갈 수 있어요.`
       : "어떤 일을 먼저 할까요? 아래에서 원하는 작업을 골라 주세요.";
-    const message = { id: ++messageId.current, text, reply, options: target ? [target] : options };
+    const message = { id: ++messageId.current, taskId: currentTaskId, text, reply, options: target ? [target] : options };
     setHistory(previous => [...previous.slice(-11), message]);
   }
 
+  async function resume(id) {
+    if (homeRequest.current || folding) return;
+    const request = new AbortController();
+    homeRequest.current = request;
+    setRouting(true);
+    setPendingChoice(null);
+    try { await onResumeTask(id, request.signal); }
+    catch (error) {
+      if (!request.signal.aborted) {
+        setHomeHint(error.message || "작업을 다시 불러오지 못했어요.");
+        if (error.status === 409) {
+          setRecall(null);
+          window.dispatchEvent(new Event("maru:refresh-pending"));
+        }
+      }
+    } finally {
+      if (homeRequest.current === request) { homeRequest.current = null; setRouting(false); }
+    }
+  }
+
+  function taskLabel(item) {
+    if (item.kind !== "policy" || !item.homeId) return item.label;
+    const groups = item.region ? [regions?.[item.region]] : Object.values(regions || {});
+    const home = groups.flatMap(group => group?.homes || []).find(h => h.id === item.homeId);
+    const title = home?.title || [item.region, "매물 정보 없음"].filter(Boolean).join(" ");
+    return title === item.label ? title : `${title} · ${item.label}`;
+  }
+  const memoryOptions = recall && <section className="agent-recall" aria-label="이전 작업 확인">
+    {recall.pending.map(item => <div key={item.id}><small>{item.kind === "policy" ? "정책 분석" : "매물 찾기"}</small>{" "}
+      <button className="agent-action" type="button" disabled={routing}
+      onClick={() => resume(item.id)}>{taskLabel(item)} 이어서 하기</button></div>)}
+    {recall.pending.length > 0 && recall.saved.length > 0 && <strong>마이페이지에 저장된 항목</strong>}
+    {recall.saved.map(item => <p key={JSON.stringify([item.kind, item.region, item.id, item.homeId])}><strong>{item.title}</strong>{" · "}
+      {item.kind === "homes" ? [item.region, item.deposit != null && `보증금 ${item.deposit}만원`,
+        item.rent != null && `월세 ${item.rent}만원`].filter(Boolean).join(" · ") : item.home || "저장한 정책"}</p>)}
+    <button type="button" disabled={routing} onClick={() => { setRecall(null); setHomeHint(""); }}>닫기</button>
+  </section>;
   const screen = home ? (
-    <section className="agent-home" aria-labelledby="agent-home-title">
+    <section className={`agent-home${demo ? "" : " has-conversation-drawer"}`} aria-labelledby="agent-home-title">
+      {!demo && <PendingConversations taskLabel={taskLabel} onResume={resume} busy={routing || folding} />}
       <div className="agent-home-inner">
+        <div className="agent-home-chat">
         <header className="agent-greeting">
           <img src={maruImage} alt="비버 마루" />
           <h1 id="agent-home-title">이사 준비, 무엇부터 도와드릴까요?</h1>
-          <p id="agent-route-notice">보내기를 누르면 입력한 문장을 OpenAI로 보내 담당 에이전트를 찾아요.</p>
+          <p id="agent-route-notice">원하는 일을 말하거나, 전에 보던 매물·정책 이름을 입력해 주세요.</p>
         </header>
         <RequestForm onSend={routeHome} pending={routing} descriptionId="agent-route-notice" label="마루에게 요청하기" placeholder="마루에게 물어보세요" />
         {homeHint && <p className="agent-hint" role="status">{homeHint}</p>}
+        {memoryOptions}
+        </div>
         <div className="agent-home-navigation"><h2>에이전트로 시작하기</h2>
-          <AgentCards onSelect={id => { selectAgent(id, pendingChoice && { ...pendingChoice, agent: id }); setPendingChoice(null); }} />
+          <AgentCards onSelect={id => { selectAgent(id, pendingChoice && { ...pendingChoice, agent: id }, pendingChoice ? messageId.current : null); setPendingChoice(null); }} />
         </div>
       </div>
     </section>
@@ -287,15 +362,17 @@ export default function JourneyWelcome({ activeAgent, onSelectAgent, onOpenChatH
       </header>
       <div className="agent-thread" ref={thread} role="log" aria-label="마루와 나눈 대화">
         <p className="agent-reply">동네와 매물, 주거지원 정책, 계약서 중 어떤 걸 도와드릴까요?</p>
-        {history.map(({ id, text, reply, options }) => <React.Fragment key={id}>
+        {history.map(({ id, text, reply, options, request }) => <React.Fragment key={id}>
           <p className="agent-question">{text}</p><div className="agent-reply"><p>{reply}</p>
-            {options.map(option => <button className="agent-action" type="button" key={option.id} onClick={() => selectAgent(option.id)}>
+            {options.map(option => <button className="agent-action" type="button" key={option.id} onClick={() => selectAgent(option.id, request ? { ...request, agent: option.id } : null, id)}>
               {option.title}<FiArrowRight aria-hidden="true" />
             </button>)}
           </div>
         </React.Fragment>)}
       </div>
-      <RequestForm onSend={send} clearOnSend label="마루 대화 입력" placeholder="이어서 물어보세요" />
+      {homeHint && <p role="status">{homeHint}</p>}
+      {memoryOptions}
+      <RequestForm onSend={send} pending={routing} clearOnSend label="마루 대화 입력" placeholder="이어서 물어보세요" />
     </dialog>}
   </>;
   return <>

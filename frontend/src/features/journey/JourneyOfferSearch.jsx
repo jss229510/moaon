@@ -1,22 +1,21 @@
 import React, { useEffect, useRef, useState } from "react";
 import { searchJourneyOffers } from "./journeyOfferClient.js";
 
-export default function JourneyOfferSearch({ onPick, agentRequest }) {
-  const [batch, setBatch] = useState(null);
+export default function JourneyOfferSearch({ onPick, agentRequest, batch, onBatch }) {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const active = useRef(null);
-  const conversation = useRef(null);
+  const conversation = useRef(batch?.conversation ?? null);
   useEffect(() => () => active.current?.abort(), []);
   async function search() {
     if (active.current) return;
     const controller = new AbortController();
     active.current = controller;
-    setBusy(true); setNotice(""); setBatch(null);
+    setBusy(true); setNotice("");
     try {
       const result = await searchJourneyOffers(conversation, controller.signal, undefined, agentRequest);
       if (!controller.signal.aborted) {
-        setBatch(result);
+        onBatch(result);
         if (!result.homes.length) setNotice("이 조건에서 찾은 매물이 없어요.");
       }
     } catch (error) {

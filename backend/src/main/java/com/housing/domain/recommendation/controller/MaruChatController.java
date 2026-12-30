@@ -71,7 +71,8 @@ public class MaruChatController {
     private static final Executor NEXT_FRAGMENT =
             CompletableFuture.delayedExecutor(400, TimeUnit.MILLISECONDS);
 
-    private final AccountRequestLimit requestLimit = new AccountRequestLimit();
+    private final AccountRequestLimit requestLimit = new AccountRequestLimit(10);
+    private final AccountRequestLimit memoryLimit = new AccountRequestLimit(120);
     private final ThreadPoolExecutor commuteWorkers = new ThreadPoolExecutor(
             0, 4, 60, TimeUnit.SECONDS, new SynchronousQueue<>());
     private final MaruOpenAiClient openAi;
@@ -197,6 +198,13 @@ public class MaruChatController {
         return forwardCoordinator("/internal/ai/v1/first-stage-preparation", null, authorization, principal);
     }
 
+    @PostMapping(path = "/api/my/maru/journey/memory", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<byte[]> journeyMemory(@RequestBody byte[] body,
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization, Principal principal) {
+        if (body.length > 72 * 1024) return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).build();
+        return forwardCoordinator("/internal/ai/v1/journey/memory", body, authorization, principal);
+    }
+
     public record JourneyRouteRequest(@NotBlank @Size(max = 500) String message) {}
 
     @PostMapping(path = "/api/my/maru/journey/route", consumes = MediaType.APPLICATION_JSON_VALUE,
@@ -290,7 +298,9 @@ public class MaruChatController {
                 || coordinatorPort < 1 || coordinatorPort > 65535) {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
         }
-        long retryAfterSeconds = requestLimit.retryAfterSeconds(principal.getName());
+        // 조건 체크포인트는 모델을 호출하지 않는다. 입력 중 저장이 모델 요청 한도를 소진하지 않게 한다.
+        var limit = path.equals("/internal/ai/v1/journey/memory") ? memoryLimit : requestLimit;
+        long retryAfterSeconds = limit.retryAfterSeconds(principal.getName());
         if (retryAfterSeconds > 0) {
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                     .header(HttpHeaders.RETRY_AFTER, Long.toString(retryAfterSeconds)).build();
@@ -647,7 +657,10 @@ public class MaruChatController {
 
     // This limit is local to one backend instance.
     private static final class AccountRequestLimit {
-        private static final int MAX_REQUESTS = 10;
+        private final int maxRequests;
+        private AccountRequestLimit(int maxRequests) {
+            this.maxRequests = maxRequests;
+        }
         private static final int MAX_TRACKED_ACCOUNTS = 10_000;
         private static final long WINDOW_NANOS = TimeUnit.MINUTES.toNanos(1);
         private static final long SECOND_NANOS = TimeUnit.SECONDS.toNanos(1);
@@ -671,7 +684,7 @@ public class MaruChatController {
                 return 0;
             }
 
-            if (window.acceptedRequests >= MAX_REQUESTS) {
+            if (window.acceptedRequests >= maxRequests) {
                 long remaining = WINDOW_NANOS - (now - window.startedAt);
                 return (remaining + SECOND_NANOS - 1) / SECOND_NANOS;
             }

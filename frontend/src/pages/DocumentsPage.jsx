@@ -206,7 +206,7 @@ function DocumentsPage({ onNotify, embedded = false, children, agentRequest, doc
         if (file && point.analysis && reviewVersion.current === 0) {
           savedSummary(file.fileId)
             .then(result => { if (!cancelled && reviewVersion.current === 0) { setAnalysisFile(file); setAnalysis(result); } })
-            .catch(() => { if (!cancelled) setError("저장된 분석 결과를 다시 열지 못했어요."); });
+            .catch(() => { if (!cancelled && reviewVersion.current === 0) setError("저장된 분석 결과를 다시 열지 못했어요."); });
         }
         if (file && embedded && reviewVersion.current === 0) openPreview(file, false);
       })
@@ -392,13 +392,19 @@ function DocumentsPage({ onNotify, embedded = false, children, agentRequest, doc
     try {
       const itemId = fileTypes[file.fileId];
       const result = saved ? await savedSummary(file.fileId) : await apiRequest(`/api/my/contract-files/${encodeURIComponent(file.fileId)}/analyze?itemId=${encodeURIComponent(itemId)}`, { method: "POST", ...(agentRequest?.text && { body: JSON.stringify({ userRequest: agentRequest.text, excludedTopics: agentRequest.excluded_topics ?? [] }) }) });
-      if (!saved) { status("COMPLETED"); await refresh(); }
+      let refreshFailed = false;
+      if (!saved) {
+        status("COMPLETED");
+        try { await refresh(); }
+        catch { refreshFailed = true; }
+      }
       if (version !== reviewVersion.current || activePreview !== previewRequest.current) return;
       if (embedded && !await openPreview(file, false)) return;
       if (version !== reviewVersion.current) return;
       setAnalysis(result);
       setAnalysisFile(file);
       remember({ fileId: file.fileId, analysis: true });
+      if (refreshFailed) setError("계약서 분석은 완료했어요. 서류 목록은 다시 열어 최신 상태를 확인해 주세요.");
       if (!embedded) dialogRef.current?.showModal();
     } catch (failure) {
       if (!saved) status("FAILED");

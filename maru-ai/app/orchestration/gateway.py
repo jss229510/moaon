@@ -201,3 +201,18 @@ class SpringGateway:
                 raise CoordinationError("SPRING_UNAVAILABLE", 503, True) from None
             except (ValueError, TypeError, KeyError, AttributeError):
                 raise CoordinationError("SPRING_CONTEXT_INVALID", 502) from None
+
+    async def saved_journey_items(self, principal):
+        """현재 사용자의 DB에서 선택 매물과 북마크한 정책만 투영한다."""
+        try:
+            async with httpx.AsyncClient(base_url=self.base_url, timeout=5, trust_env=False,
+                                         transport=self.transport) as client:
+                response = await client.get("/api/my/state/journey-memory-records",
+                                            headers={"Authorization": principal.user_authorization})
+                response.raise_for_status()
+                records = response.json()
+            policies = {key: {"kind": "policy", "id": key, "title": title}
+                        for key, title in records["policies"].items()}
+            return records["homes"], policies, records.get("receipts") or {}
+        except (httpx.HTTPError, KeyError, TypeError, AttributeError, ValueError):
+            raise CoordinationError("SAVED_STATE_UNAVAILABLE", 503, True) from None

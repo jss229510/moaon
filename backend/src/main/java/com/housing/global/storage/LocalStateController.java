@@ -5,6 +5,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 import com.housing.global.auth.LocalAuthService;
 import com.housing.domain.user.repository.UserRepository;
+import com.housing.domain.policy.repository.HousingPolicyRepository;
 import com.housing.domain.inquiry.service.InquiryStateSyncService;
 import com.housing.domain.notification.service.NotificationStateSyncService;
 import com.housing.domain.housingcondition.service.HousingConditionStateSyncService;
@@ -53,6 +54,7 @@ public class LocalStateController {
     private final LocalAuthService localAuthService;
     private final UserRepository userRepository;
     private final UserStateRepository userStateRepository;
+    private final HousingPolicyRepository housingPolicies;
     private final InquiryStateSyncService inquiryStateSyncService;
     private final NotificationStateSyncService notificationStateSyncService;
     private final HousingConditionStateSyncService housingConditionStateSyncService;
@@ -78,6 +80,41 @@ public class LocalStateController {
         ObjectNode state = localStateStore.getUserState(loginId);
         state.remove("account");
         return state;
+    }
+
+    // 완료 확인은 레거시 파일이나 브라우저 캐시로 대체하지 않는다.
+    @GetMapping("/journey-memory-records")
+    @Transactional(readOnly = true)
+    public ObjectNode memoryRecords(@RequestHeader("Authorization") String authorization) {
+        var user = userRepository.findByLoginId(currentUserId(authorization));
+        var result = objectMapper.createObjectNode();
+        var homes = result.putArray("homes");
+        var policies = result.putObject("policies");
+        if (user.isEmpty()) return result;
+        Long owner = user.get().getId();
+        var journey = userStateRepository.find(owner, "journey").map(objectMapper::readTree)
+                .orElse(objectMapper.createObjectNode());
+        for (var region : journey.path("regions").properties()) {
+            var group = region.getValue();
+            for (var home : group.path("homes")) {
+                var homeId = home.path("id");
+                if (!homeId.isString()) continue;
+                var receipts = group.path("homeTaskReceipts").properties().stream()
+                        .filter(entry -> homeId.equals(entry.getValue())).map(java.util.Map.Entry::getKey).toList();
+                if (receipts.isEmpty() && !homeId.equals(group.path("selectedId"))) continue;
+                var item = homes.addObject().put("kind", "homes").put("region", region.getKey());
+                for (String key : java.util.List.of("id", "title", "deposit", "rent")) item.set(key, home.path(key));
+                var receiptIds = item.putArray("receiptIds");
+                receipts.forEach(receiptIds::add);
+            }
+        }
+        result.set("receipts", journey.path("policyTaskReceipts"));
+        var ids = userStateRepository.find(owner, "savedPolicies").map(objectMapper::readTree)
+                .filter(JsonNode::isArray).stream().flatMap(JsonNode::valueStream)
+                .filter(JsonNode::isString).map(JsonNode::asString).distinct().toList();
+        ids.forEach(id -> policies.put(id, id));
+        if (!ids.isEmpty()) housingPolicies.bookmarkTitles(ids).forEach(row -> policies.put(row.getBookmarkId(), row.getTitle()));
+        return result;
     }
 
     @GetMapping("/{stateKey}")
@@ -115,7 +152,7 @@ public class LocalStateController {
                         || entry.getValue().asString().length() > 80))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "지역 이름과 80자 이하의 메모가 필요합니다.");
         }
-        var user = userRepository.findByLoginId(loginId);
+        var user = "savedPolicies".equals(key) ? userRepository.lockByLoginId(loginId) : userRepository.findByLoginId(loginId);
         if (user.isPresent()) {
             Long userId = user.get().getId();
             boolean legacyOnly = localStateStore.hasUser(loginId) && userStateRepository.find(userId, key).isEmpty();
@@ -142,6 +179,28 @@ public class LocalStateController {
             return current;
         });
         return ResponseEntity.ok(state.get(key));
+    }
+
+    @PutMapping("/savedPolicies/append")
+    @Transactional
+    public JsonNode appendSavedPolicies(@RequestHeader("Authorization") String authorization, @RequestBody JsonNode ids) {
+        if (!ids.isArray() || ids.isEmpty() || ids.valueStream().anyMatch(id -> !id.isString() || id.asString().isBlank())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "저장할 정책 ID를 확인해 주세요.");
+        }
+        String login = currentUserId(authorization);
+        var user = userRepository.lockByLoginId(login).orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT));
+        JsonNode existing = get(authorization, "savedPolicies");
+        if (!existing.isNull() && (!existing.isArray() || existing.valueStream().anyMatch(id -> !id.isString()))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT);
+        }
+        var merged = new java.util.LinkedHashSet<String>();
+        existing.forEach(id -> merged.add(id.asString()));
+        ids.forEach(id -> merged.add(id.asString()));
+        var value = objectMapper.createArrayNode();
+        merged.forEach(value::add);
+        userStateRepository.save(user.getId(), "savedPolicies", value.toString());
+        catalogStateSyncService.syncSavedPolicies(user.getId(), value);
+        return value;
     }
 
     private String currentUserId(String authorization) {

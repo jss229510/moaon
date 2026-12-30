@@ -23,6 +23,22 @@ ROW = dict(id="youth-1", title="청년 월세 지원", region="서울", source="
                        "(거주기준)보증금 1,000만원 이하, 월세 60만원 이하")
 
 
+@pytest.mark.parametrize("title,benefit,expected", [
+    ("청년 월세 지원", "월 최대 20만원 범위 내 실 임차료 지원(최대 24개월)", (200000, 24, 0)),
+    ("청년 월세 지원", "실제 납부하는 임대료를 월 최대 15만원까지 최장 12개월 간 지원", (150000, 12, 0)),
+    ("청년 이사비 지원", "이사비 30만원 1회 지급", (0, None, 300000)),
+    ("청년 월세 지원", "12개월간 최대 20만원 지원(생애 1회)", (None, None, None)),
+    ("청년 월세 지원", "월 최대 20만원 범위 내 실 임차료 지원(최대 24개월) 단, 가구별 차등", (None, None, None)),
+    ("청년 월세 대출", "월 최대 20만원 범위 내 실 임차료 지원(최대 24개월)", (None, None, None)),
+])
+def test_only_explicit_direct_cash_enters_home_simulation(title, benefit, expected):
+    policy, = recommend([ROW | {"title": title, "benefit": benefit}], HOME, USER)
+    assert (policy.monthly_support_won, policy.support_months, policy.one_time_support_won) == expected
+    assert policy.eligibility == "needs_check" and policy.stacking == "unknown"
+    if expected[0] is not None:
+        assert policy.evidence and benefit in policy.checks[0]
+
+
 def execute(handler, home=HOME):
     adapter = policy_adapter("http://localhost:8080", transport=httpx.MockTransport(handler))
     call = AgentCall(request_id=uuid4(), conversation_id=uuid4(), condition_version=2,

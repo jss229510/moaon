@@ -263,8 +263,39 @@ def candidate(item: Notice, home: Property, user: Conditions, today: date) -> tu
         detail = "https://www.youthcenter.go.kr/youngPlcyUnif/youngPlcyUnifDtl?plcyNo=" + item.id[6:]
         if str(evidence.url) != detail:
             sources.append(Evidence(url=detail, title=item.title, as_of=evidence.as_of))
+    benefits = explicit_cash_benefit(item)
+    if benefits:
+        checks.insert(0, "공고 지원 내용 · " + item.benefit.strip()[:100])
     return score, Policy(id=item.id, title=item.title, eligibility="needs_check",
-                         evidence=sources, checks=checks[:10])
+                         evidence=sources, checks=checks[:10], **benefits)
+
+
+def explicit_cash_benefit(notice):
+    """지원 내용 전체가 단일 직접 지급 조건일 때만 공고의 시뮬레이션 상한을 전달한다."""
+    title = re.sub(r"\s+", "", notice.title)
+    if notice.source != "youth" or re.search(r"대출|이자|융자|보증금", title):
+        return {}
+    text = re.sub(r"\s+", "", notice.benefit or "").rstrip(".")
+    value = r"(?P<amount>[1-9][0-9]{0,3})만원"
+    months = r"(?P<months>[1-9][0-9]{0,2})개월"
+    if "월세" in title or "임차료" in title:
+        # 범위·예외·복수 대상이 뒤따르는 문장은 전체 일치에 실패하므로 계산에 쓰지 않는다.
+        templates = (
+            rf"월최대{value}범위내실임차료지원\(최대{months}\)",
+            rf"실제납부하는임대료를월최대{value}까지최장{months}간지원",
+            rf"실제납부하는월임대료최대{value},{months}\(회\)지원",
+            rf"실제납부하는월세최대{value}까지지원\(※?생애1회,최대{months}\)",
+        )
+        for template in templates:
+            match = re.fullmatch(template, text)
+            if match and int(match["months"]) <= 120:
+                return {"monthly_support_won": int(match["amount"]) * 10000,
+                        "support_months": int(match["months"]), "one_time_support_won": 0}
+    if "이사비" in title:
+        match = re.fullmatch(rf"이사비{value}(?:1회|일시)지급", text)
+        if match:
+            return {"monthly_support_won": 0, "one_time_support_won": int(match["amount"]) * 10000}
+    return {}
 
 
 def excludes_benefit(notice, topics):

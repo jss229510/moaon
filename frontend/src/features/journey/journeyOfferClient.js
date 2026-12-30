@@ -69,5 +69,7 @@ function policyItems(home, data) {
     id: policy.id, title: policy.title, status: { eligible: "조건 충족", needs_check: "추가 확인", ineligible: "조건 미충족" }[policy.eligibility],
     eligibility: policy.checks.join(" · "), benefit: policy.monthly_support_won != null ? "월 " + policy.monthly_support_won.toLocaleString() + "원" : null,
     originalUrl: policy.evidence[0]?.url,
+    eligibilityCode: policy.eligibility, stacking: policy.stacking,
+    monthlyWon: policy.monthly_support_won, months: policy.support_months, onceWon: policy.one_time_support_won,
   }));
 }

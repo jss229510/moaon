@@ -269,7 +269,7 @@ function HomeCard({ entry, picked, onPick, onEdit, onRemove }) {
 }
 
 export default function MovingJourneyPage({
-  view, onViewChange, onBack, plan, onUpdate, onMaru, onSupport, onDocuments, policySavePending, agentRequest, documentPoint, onDocumentPoint,
+  view, onViewChange, onBack, plan, onUpdate, onMaru, onSupport, onDocuments, policySavePending, agentRequest, documentPoint, onDocumentPoint, taskId, taskDetail, onTaskDetail,
   demo, onExitDemo, onImportListings, recommendingRegion, onRecommendHomes, renderRankedListings, embedded = false, onMyPage,
   // 마이페이지 "이사 일정·현황" 아래쪽에 이사 체크리스트를 그리는 함수
   renderChecklist = null,
@@ -296,10 +296,17 @@ export default function MovingJourneyPage({
   // 마루에서 고른 생활선호가 있으면 매물별 가까운 시설도 함께 비교한다.
   const comparison = compareHomes(homes, demo ? [] : area?.preferences);
   // 집 비교하기에서 카드로 고른 매물. 이동 버튼을 누르기 전까지는 계약 대상(selectedId)을 바꾸지 않는다.
-  const [pickId, setPickId] = useState(null);
+  const [pickId, setPickId] = useState(taskDetail?.pickedId ?? null);
+  function pickForComparison(id) {
+    setPickId(id);
+    const home = homes.find(item => item.id === id);
+    if (home) onTaskDetail?.({ pickedId: id, label: home.title });
+  }
   // 입주 예정일 카드의 "날짜 등록/일정 수정"으로 여는 캘린더(입주 예정일 체크가 켜진 입력 창까지 함께 엽니다).
   const [moveCalendar, setMoveCalendar] = useState(null);
-  const picked = homes.find(home => home.id === pickId) ?? selected ?? (homes.length === 1 ? homes[0] : null);
+  // 이전에 고른 집이 삭제됐다면 다른 집을 대신 확정하지 않고 다시 선택받는다.
+  const picked = pickId != null ? homes.find(home => home.id === pickId)
+    : selected ?? (homes.length === 1 ? homes[0] : null);
   const editingHome = homes.find(home => home.id === adding);
   const canAddHome = !adding && homes.length < MAX_COMPARE_HOMES;
   const dates = plan.dates;
@@ -362,8 +369,8 @@ export default function MovingJourneyPage({
 
   useEffect(() => {
     setAdding(false);
-    setPickId(null);
-  }, [view]);
+    setPickId(taskDetail?.pickedId ?? null);
+  }, [view, taskDetail?.pickedId]);
 
   function goTo(next) {
     // 체크리스트가 같은 화면에 있으면 화면을 옮기지 않고 그 자리의 탭을 엽니다.
@@ -413,16 +420,20 @@ export default function MovingJourneyPage({
       window.alert("집 비교 목록에서 자리를 비운 뒤 선택해 주세요.");
       return;
     }
+    const selectionTaskId = onTaskDetail?.({ pickedId: home.id, label: home.title }, { beforeLeaving: true });
     onUpdate(current => {
       const old = current.regions[key] ?? { homes: [], progress: {} };
       return { ...current, area: current.area?.city === city && current.area?.name === name ? current.area : { city, name },
         regions: { ...current.regions, [key]: { ...old, selectedId: home.id,
+          homeTaskReceipts: selectionTaskId ? { ...old.homeTaskReceipts, [selectionTaskId]: home.id } : old.homeTaskReceipts,
           homes: [...old.homes.filter(item => item.id !== home.id), home] } } };
     });
     goTo(2);
   }
   function selectHome(home, analyze = false) {
-    updateGroup(current => ({ ...current, selectedId: home.id }));
+    const selectionTaskId = onTaskDetail?.({ pickedId: home.id, label: home.title }, { beforeLeaving: true });
+    updateGroup(current => ({ ...current, selectedId: home.id,
+      homeTaskReceipts: selectionTaskId ? { ...current.homeTaskReceipts, [selectionTaskId]: home.id } : current.homeTaskReceipts }));
     if (analyze) goTo(6);
   }
   function removeHome(home) {
@@ -573,7 +584,8 @@ export default function MovingJourneyPage({
           {/* 마이페이지(embedded)의 이사 준비·입주 후 관리는 마이페이지 제목이 같은 이름이라 단계 제목을 숨깁니다. */}
           {embedded && view >= 4 ? null : view === 3 ? <PageHeader title="안전한 계약" description={selected ? `${selected.title}의 계약 전 확인 사항과 서류를 검토하세요.` : "계약 전 확인 사항과 서류를 검토하세요."} /> : <PageHeader title={view === 6 ? "주거지원 맞춤 분석" : view <= 2 ? "맞춤 주거 탐색" : stageNames[view]} description={`${view === 6 ? "선택한 주거지의 정책과 신청 조건" : stageNames[view]} 내용을 확인하세요.`} />}
           <div className="journey-stage-content">
-          {view === 1 && !demo && !embedded && <JourneyOfferSearch agentRequest={agentRequest} onPick={selectAgentHome} />}
+          {view === 1 && !demo && !embedded && <JourneyOfferSearch agentRequest={agentRequest} onPick={selectAgentHome}
+            batch={taskDetail?.batch} onBatch={batch => onTaskDetail?.({ batch })} />}
           {view === 1 && (rankedFlow ? renderRankedListings(area.maruSearch) : <>
             {area ? <>
               <section className="journey-found-region" aria-label="마루와 정한 동네">
@@ -608,22 +620,22 @@ export default function MovingJourneyPage({
                   </div>
                   {onRecommendHomes && <button className="journey-primary" type="button" onClick={onRecommendHomes}>마루 추천 매물 불러오기</button>}
                 </div>)}
-              {demo ? <DemoCompare comparison={comparison} pickedId={picked?.id} onPick={home => setPickId(home.id)} /> : rankedFlow ? homes.length > 0 && <>
-                <RankedHomeCosts entries={comparison.perHome} pickedId={picked?.id} onPick={setPickId}
+              {demo ? <DemoCompare comparison={comparison} pickedId={picked?.id} onPick={home => pickForComparison(home.id)} /> : rankedFlow ? homes.length > 0 && <>
+                <RankedHomeCosts entries={comparison.perHome} pickedId={picked?.id} onPick={pickForComparison}
                   onEdit={setAdding} onRemove={removeHome}
                   reviewPreferences={area.maruSearch?.reviewPreferences ?? area.preferences?.map(item => item.label)} />
                 <ListingLifestyleComparison homes={homes} search={area.maruSearch} />
                 <section className="map-compare journey-final-table" aria-label="매물 정보와 주요시설">
                   <h3>매물 정보와 주요시설</h3>
                   <ListingComparisonTable selected={homes} facilitiesById={comparedFacilities}
-                    showListing={home => setPickId(home.id)} journey />
+                    showListing={home => pickForComparison(home.id)} journey />
                 </section>
               </> : (
                 <div className="journey-explore-split"><div className="journey-homes"><header className="journey-list-heading"><strong>{region}</strong><span>관심 주거지 {homes.length}곳</span></header><details className="journey-comparison-insights"><summary>비교 기준과 추천 근거 보기</summary><MaruCompareSummary comparison={comparison} /></details>
                   {comparison.perHome.map(entry => <HomeCard key={entry.home.id} entry={entry} picked={picked?.id === entry.home.id}
-                    onPick={() => setPickId(entry.home.id)} onEdit={() => setAdding(entry.home.id)} onRemove={() => removeHome(entry.home)} />)}
+                    onPick={() => pickForComparison(entry.home.id)} onEdit={() => setAdding(entry.home.id)} onRemove={() => removeHome(entry.home)} />)}
                 </div><aside className="journey-explore-map" aria-label="비교 주거지 지도">
-                  {mapHomes.length ? <PropertyPinMap pins={mapHomes} boundsListings={mapHomes} selectedIds={picked ? [picked.id] : []} activeId={picked?.id} onPinClick={home => setPickId(home.id)} /> : <div className="journey-map-empty"><h3>지도에 표시할 위치가 없습니다.</h3><p>매물 검색에서 위치 정보가 있는 집을 가져오세요.</p></div>}
+                  {mapHomes.length ? <PropertyPinMap pins={mapHomes} boundsListings={mapHomes} selectedIds={picked ? [picked.id] : []} activeId={picked?.id} onPinClick={home => pickForComparison(home.id)} /> : <div className="journey-map-empty"><h3>지도에 표시할 위치가 없습니다.</h3><p>매물 검색에서 위치 정보가 있는 집을 가져오세요.</p></div>}
                   <p>지도에서 선택한 집은 비교 목록에도 반영됩니다.</p>
                 </aside></div>
               )}
@@ -642,10 +654,14 @@ export default function MovingJourneyPage({
             </>}
           </>}
           {view === 6 && <>
-            <JourneyPolicyAnalysis agentRequest={agentRequest} key={`${region}:${selected?.id || "none"}`} home={selected} area={area} conditions={conditions} demo={demo} savePending={policySavePending} onChooseHome={() => goTo(2)} onConditions={onMaru} />
+            <JourneyPolicyAnalysis onSaveReceipt={(ids, titles) => onUpdate(current => ({
+              ...current, policyTaskReceipts: { ...current.policyTaskReceipts, [taskId]: {
+                ids, titles, home: selected?.title, homeId: selected?.id, savedAt: new Date().toISOString(),
+              } },
+            }))} taskId={taskId} taskDetail={taskDetail} onTaskDetail={onTaskDetail} agentRequest={agentRequest} key={`${region}:${selected?.id || "none"}:${taskId || ""}`} home={selected} area={area} conditions={conditions} demo={demo} savePending={policySavePending} onChooseHome={() => goTo(2)} onConditions={onMaru} />
           </>}
           {view >= 3 && view <= 5 && <>
-            {view === 3 && (demo ? <DemoContract key={selected?.id ?? "empty"} home={selected} /> : <DocumentsPage embedded documentPoint={documentPoint} onDocumentPoint={onDocumentPoint} agentRequest={agentRequest} onPolicies={onSupport}>{contractReview}</DocumentsPage>)}
+            {view === 3 && (demo ? <DemoContract key={selected?.id ?? "empty"} home={selected} /> : <DocumentsPage key={JSON.stringify(agentRequest ?? null)} embedded documentPoint={documentPoint} onDocumentPoint={onDocumentPoint} agentRequest={agentRequest} onPolicies={onSupport}>{contractReview}</DocumentsPage>)}
             {selected ? <>
               {view !== 3 && <p className="journey-meta">선택한 집 · {selected.title}</p>}
               {view === 3 && demo && selected.question && <details className="journey-compact"><summary>집 비교에서 적은 질문</summary><p>{selected.question}</p></details>}

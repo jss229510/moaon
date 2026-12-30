@@ -5,6 +5,53 @@
   color: var(--color-text); background: var(--color-surface-soft);
 }
 .agent-home-inner { width: min(100%, 1040px); }
+/* 닫힌 사이드바는 채팅 폭을 차지하지 않고, 열기 버튼만 첫 화면 왼쪽에 둔다. */
+.agent-home.has-conversation-drawer { position: relative; padding-top: max(68px, 8vh); }
+.agent-pending-toggle, .agent-pending-close {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; border: 0; border-radius: 8px; color: var(--color-text); background: transparent;
+}
+.agent-pending-toggle {
+  position: absolute; inset-block-start: 12px; inset-inline-start: clamp(12px, 3vw, 42px);
+  gap: 9px; padding-inline: 12px; font: inherit; font-size: 14px; font-weight: 600;
+}
+.agent-pending-toggle svg, .agent-pending-close svg { width: 19px; height: 19px; }
+.agent-pending-toggle:hover, .agent-pending-close:hover { background: var(--color-accent-soft); }
+.agent-pending-toggle:focus-visible { outline: 2px solid var(--color-text); }
+/* 기본 dialog가 포커스와 Escape를 처리하고, 목록만 독립적으로 스크롤된다. */
+.agent-pending {
+  position: fixed; inset: 0 auto 0 0; box-sizing: border-box; margin: 0;
+  width: min(340px, calc(100% - 36px)); max-width: none; height: 100dvh; max-height: none;
+  padding: max(18px, env(safe-area-inset-top)) 20px max(16px, env(safe-area-inset-bottom));
+  border: 0; border-right: 1px solid var(--color-border); color: var(--color-text); background: var(--color-surface);
+}
+.agent-pending[open] { display: flex; flex-direction: column; }
+.agent-pending::backdrop { background: rgb(25 24 23 / 26%); }
+html:has(.agent-pending[open]), body:has(.agent-pending[open]) { overflow: hidden; }
+.agent-pending header { display: flex; gap: 10px; align-items: center; padding-bottom: 12px; border-bottom: 1px solid var(--color-border); }
+.agent-pending-close { margin-left: auto; width: 44px; }
+.agent-pending h2 { margin: 0; font-size: 19px; letter-spacing: -.04em; }
+.agent-pending header span { color: var(--color-text-muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+.agent-pending ul { min-height: 0; overflow: auto; overscroll-behavior: contain; list-style: none; padding: 0; margin: 0; }
+.agent-pending li { border-bottom: 1px solid var(--color-border); }
+.agent-pending li button {
+  width: 100%; display: flex; align-items: flex-start; gap: 12px; padding: 15px 8px;
+  text-align: left; border: 0; border-radius: 4px; background: transparent; color: var(--color-text);
+}
+.agent-pending li svg { flex: none; margin-top: 3px; }
+.agent-pending li span { min-width: 0; display: grid; gap: 4px; overflow-wrap: anywhere; }
+.agent-pending li small { color: var(--color-text-muted); font-size: 12px; }
+.agent-pending li strong { font-size: 15px; line-height: 1.45; }
+.agent-pending li button:hover { background: var(--color-surface-soft); }
+.agent-pending button:focus-visible { outline: 2px solid var(--color-text); outline-offset: -2px; }
+.agent-pending p { color: var(--color-text-muted); font-size: 14px; line-height: 1.6; }
+.agent-pending p button, .agent-recall > button { border: 0; background: transparent; color: var(--color-text); text-decoration: underline; }
+.agent-home .agent-recall { max-width: 736px; margin: 12px auto 0; padding: 16px; border-inline-start: 2px solid var(--color-text); background: var(--color-surface); }
+.agent-recall p { margin: 0 0 8px; }
+@media (prefers-reduced-motion: no-preference) {
+  .agent-pending[open] { animation: agent-drawer-in 200ms ease-out; }
+  @keyframes agent-drawer-in { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+}
 .agent-greeting { display: grid; justify-items: center; text-align: center; }
 .agent-greeting img { width: clamp(94px, 12vw, 150px); height: clamp(105px, 15vw, 164px); object-fit: contain; }
 .agent-greeting h1 { margin: 12px 0 8px; font-size: clamp(26px, 3.1vw, 44px); letter-spacing: -.055em; line-height: 1.25; word-break: keep-all; }
