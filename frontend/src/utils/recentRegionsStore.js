@@ -1,5 +1,6 @@
 // 최근 지역 저장 관련 공통 기능을 제공합니다.
-import { apiRequest } from "./apiClient";
+import { listingPhoto } from "./listingPhoto.js";
+import { apiRequest, getServerSession } from "./apiClient";
 
 const STORAGE_KEY = "housingRecentRegions";
 const FAVORITES_STORAGE_KEY = "housingFavoriteRegions";
@@ -13,7 +14,7 @@ const notifyRecentRegions = () => window.dispatchEvent(new Event(RECENT_REGIONS_
 
 export function subscribeRecentRegions(listener) {
   const onStorage = (event) => {
-    if (event.key === null || event.key === STORAGE_KEY) listener();
+    if (event.key === null || event.key === STORAGE_KEY || event.key === FAVORITES_STORAGE_KEY) listener();
   };
   window.addEventListener(RECENT_REGIONS_EVENT, listener);
   window.addEventListener("storage", onStorage);
@@ -47,6 +48,12 @@ function normalizeComparisonProperty(value) {
     maintenance: toNumberOrNull(value?.maintenance),
     area: toNumberOrNull(value?.area),
     score: toNumberOrNull(value?.score),
+    // 아래 값은 나중에 추가되어 예전 기록에는 없을 수 있습니다.
+    deposit: toNumberOrNull(value?.deposit),
+    lease: normalizeName(value?.lease),
+    roomType: normalizeName(value?.roomType) || (value?.estimatedRoomType ? `${normalizeName(value.estimatedRoomType)} 추정` : ""),
+    // 이미지 데이터 자체(data:)는 너무 커서 주소만 저장합니다.
+    image: listingPhoto(value).startsWith("data:") ? "" : listingPhoto(value),
   };
 }
 
@@ -108,6 +115,7 @@ export function toggleFavoriteRegion(name) {
   try {
     window.localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(next));
     persistState("favorites", next);
+    notifyRecentRegions();
   } catch {
     // Storage permission errors should not stop the current interaction.
   }
@@ -166,17 +174,20 @@ export function removeRegionComparison(id) {
 }
 export async function hydrateRecentRegionState() {
   try {
-    const [recentRegions, favorites, comparisons] = await Promise.all([
+    const owner = getServerSession()?.userId;
+    const previousFavorites = window.localStorage.getItem(FAVORITES_STORAGE_KEY);
+    const [recent, favorite, comparison] = await Promise.allSettled([
       apiRequest("/api/my/state/recentRegions"),
       apiRequest("/api/my/state/favorites"),
       apiRequest("/api/my/state/comparisons"),
     ]);
-    if (Array.isArray(recentRegions)) {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(recentRegions));
-      notifyRecentRegions();
+    if (!owner || owner !== getServerSession()?.userId) return;
+    if (Array.isArray(recent.value)) window.localStorage.setItem(STORAGE_KEY, JSON.stringify(recent.value));
+    if (Array.isArray(favorite.value) && window.localStorage.getItem(FAVORITES_STORAGE_KEY) === previousFavorites) {
+      window.localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(favorite.value));
     }
-    if (Array.isArray(favorites)) window.localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(favorites));
-    if (Array.isArray(comparisons)) window.localStorage.setItem(COMPARE_HISTORY_STORAGE_KEY, JSON.stringify(comparisons));
+    if (Array.isArray(comparison.value)) window.localStorage.setItem(COMPARE_HISTORY_STORAGE_KEY, JSON.stringify(comparison.value));
+    notifyRecentRegions();
   } catch {
     // 로그인 전이나 네트워크 오류에는 기존 캐시를 그대로 사용한다.
   }

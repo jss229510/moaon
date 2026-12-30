@@ -16,6 +16,10 @@ export function readSavedPolicyIds() {
   } catch { return []; }
 }
 
+export function cacheSavedPolicyIds(ids) {
+  try { localStorage.setItem(IDS_KEY, JSON.stringify(ids)); } catch { /* Storage is optional. */ }
+}
+
 export function readPolicySnapshots() {
   try {
     const value = JSON.parse(localStorage.getItem(SNAPSHOTS_KEY) || "{}");

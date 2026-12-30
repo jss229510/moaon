@@ -73,11 +73,11 @@ export function ArchiveTools({ file, files, refresh, canReview = true }) {
   </section>;
 }
 
-export function ContractArchive({ files, refresh }) {
+export function ContractArchive({ files, refresh, showDescription = true }) {
   if (!files.length) return null;
   return <section className="mo-archive">
     <h2>내 마스킹 서류 · {files.length}</h2>
-    <p>저장한 서류와 이전 계약서를 내려받거나 검토를 이어갈 수 있어요.</p>
+    {showDescription && <p>저장한 서류와 이전 계약서를 내려받거나 검토를 이어갈 수 있어요.</p>}
     {files.map(file => <article key={file.fileId}>
       <strong>{file.originalName}</strong>
       <time>{new Date(file.createdAt).toLocaleDateString("ko-KR")}</time>

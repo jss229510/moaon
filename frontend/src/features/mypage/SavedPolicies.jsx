@@ -5,10 +5,10 @@ import {
   FaArrowRight, FaBookmark, FaBuilding, FaCalendarAlt, FaChevronDown, FaExternalLinkAlt, FaInfoCircle, FaMapMarkerAlt, FaRegBookmark, FaSyncAlt,
 } from "react-icons/fa";
 import MyEmptyState from "./MyEmptyState";
-import { safeExternalUrl } from "../../data/policyLibraryUtils";
+import { policyDeadlines, safeExternalUrl } from "../../data/policyLibraryUtils";
 import { loadUserState } from "../../utils/userStateSync";
 import {
-  policySourceLabel, policyStatusGroup, readPolicySnapshots, readSavedPolicyIds, restorePolicySnapshot, writeSavedPolicies,
+  cacheSavedPolicyIds, policySourceLabel, policyStatusGroup, readPolicySnapshots, readSavedPolicyIds, restorePolicySnapshot, writeSavedPolicies,
 } from "../policies/savedPolicies";
 import "../../styles/saved-policies.css";
 
@@ -23,8 +23,43 @@ const groupOf = (policy) => {
   return group === "check" ? "closed" : group;
 };
 
-export default function SavedPolicies({ onNavigate }) {
+function DeadlineAction({ policy, lookupReady, schedules, confirmedSchedules, onAdd }) {
+  const [chosenDate, setChosenDate] = useState("");
+  const deadlines = policyDeadlines(policy);
+  if (!deadlines.length) return <span className="sp-origin-note">확정된 신청 마감일이 없어요.</span>;
+  const selected = deadlines.length === 1 ? deadlines[0] : deadlines.find(item => item.date === chosenDate);
+  const id = selected && `policy-deadline:${policy.id}:${selected.date}`;
+  const added = schedules.some(item => item.id === id);
+  const confirmed = confirmedSchedules.some(item => item.id === id);
+  function add() {
+    if (!selected || added || !lookupReady) return;
+    const name = policy.title.trim();
+    const title = name.length > 34 ? name.slice(0, 33) + "…" : name;
+    onAdd({
+      id, title: `${title} 신청 마감`, date: selected.date, time: "", endTime: "", endDate: "", color: "sage",
+      memo: [name, selected.label].filter(Boolean).join(" · ").slice(0, 300),
+    });
+  }
+  return <>
+    {deadlines.length > 1 && (
+      <select className="sp-deadline-select" aria-label={`${policy.title} 신청 마감일 선택`}
+        value={selected?.date ?? ""} onChange={event => setChosenDate(event.target.value)}>
+        <option value="">마감일 선택</option>
+        {deadlines.map(({ date, label }) => <option key={date} value={date}>{label ? `${date} · ${label}` : date}</option>)}
+      </select>
+    )}
+    <button type="button" className="sp-more my-btn-own" disabled={!lookupReady || !selected || added} onClick={add}>
+      <FaCalendarAlt aria-hidden="true" />
+      <span aria-live="polite">{added ? (confirmed ? "캘린더에 담김" : "캘린더 저장 대기 중") : "마감일 캘린더에 담기"}</span>
+    </button>
+    {policy.origin === "snapshot" && <span className="sp-origin-note">저장 당시 신청 기간 기준</span>}
+  </>;
+}
+
+export default function SavedPolicies({ onNavigate, schedules, confirmedSchedules, onAddSchedule }) {
   const [ids, setIds] = useState(readSavedPolicyIds);
+  const [idsState, setIdsState] = useState("loading");
+  const [idsAttempt, setIdsAttempt] = useState(0);
   const [snapshots, setSnapshots] = useState(readPolicySnapshots);
   const [library, setLibrary] = useState(null);
   const [libraryState, setLibraryState] = useState("loading");
@@ -35,10 +70,26 @@ export default function SavedPolicies({ onNavigate }) {
   const [undo, setUndo] = useState(null);
 
   useEffect(() => {
+    let active = true;
     loadUserState("savedPolicies")
-      .then((value) => { if (Array.isArray(value)) setIds(value.filter((id) => typeof id === "string")); })
-      .catch(() => undefined);
-  }, []);
+      .then((value) => {
+        if (!active) return;
+        if (value !== null && (!Array.isArray(value) || !value.every(id => typeof id === "string"))) {
+          throw new Error("Invalid saved policy list");
+        }
+        const confirmedIds = value ?? [];
+        setIds(confirmedIds);
+        cacheSavedPolicyIds(confirmedIds);
+        setIdsState("ready");
+      })
+      .catch(() => { if (active) setIdsState("error"); });
+    return () => { active = false; };
+  }, [idsAttempt]);
+
+  function retryIds() {
+    setIdsState("loading");
+    setIdsAttempt(value => value + 1);
+  }
 
   // 저장 목록이 비어 있다가 생겼을 때(또는 '다시 확인')만 정책 자료를 다시 불러옵니다.
   const hasSaved = ids.length > 0;
@@ -116,6 +167,13 @@ export default function SavedPolicies({ onNavigate }) {
     </div>
   );
 
+  if (!ids.length && idsState === "loading") {
+    return <div className="favorite-skeleton" role="status" aria-busy="true" aria-label="관심 정책 확인 중" />;
+  }
+  if (!ids.length && idsState === "error") {
+    return <MyEmptyState card tone="error" icon={FaInfoCircle} title="관심 정책 목록을 불러오지 못했어요"
+      description="다시 불러와 저장한 정책을 확인해 주세요." actionLabel="다시 불러오기" onAction={retryIds} />;
+  }
   if (!ids.length) {
     return (
       <>
@@ -134,11 +192,13 @@ export default function SavedPolicies({ onNavigate }) {
 
   return (
     <section className="saved-policies">
+      {idsState === "error" && <div className="sp-sync warn" role="alert">
+        관심 정책 목록을 불러오지 못해 마지막으로 확인한 목록을 보여 드려요.
+        <button type="button" className="my-btn-own" onClick={retryIds}>다시 불러오기</button>
+      </div>}
+      {idsState === "loading" && <span className="sp-sync" role="status">저장한 정책 목록을 확인하고 있어요.</span>}
       <header className="sp-head">
-        <div>
-          <h2>관심 표시한 정책 <span>{ids.length}</span></h2>
-          <p>신청 상태와 기간은 각 기관 자료 기준이에요. 신청 전에 공고 원문을 꼭 확인해 주세요.</p>
-        </div>
+        <p>신청 상태와 기간은 각 기관 자료 기준이에요. 신청 전에 공고 원문을 꼭 확인해 주세요.</p>
         <button type="button" className="sp-find my-btn-own" onClick={() => onNavigate?.("support")}>
           정책 더 찾아보기 <FaArrowRight aria-hidden="true" />
         </button>
@@ -196,7 +256,7 @@ export default function SavedPolicies({ onNavigate }) {
                     {policy.origin !== "missing" && <span className={`sp-status ${group}`}><i aria-hidden="true" />{policy.status || "공고 확인"}</span>}
                     {policy.example && <span className="sp-example">예시</span>}
                   </div>
-                  <button type="button" className="sp-unsave my-btn-own" onClick={() => remove(policy)} aria-label={`${policy.title} 관심 정책에서 빼기`} title="관심 정책에서 빼기">
+                  <button type="button" className="sp-unsave my-btn-own" disabled={idsState !== "ready"} onClick={() => remove(policy)} aria-label={`${policy.title} 관심 정책에서 빼기`} title="관심 정책에서 빼기">
                     <FaBookmark aria-hidden="true" />
                   </button>
                 </div>
@@ -213,8 +273,10 @@ export default function SavedPolicies({ onNavigate }) {
                     <li><FaCalendarAlt aria-hidden="true" />{policy.period || "기간은 공고에서 확인"}</li>
                   </ul>
                 )}
-                {policy.origin !== "missing" && (details.length > 0 || url) && (
+                {policy.origin !== "missing" && (
                   <div className="sp-actions">
+                    <DeadlineAction policy={policy} lookupReady={idsState === "ready" && libraryState !== "loading"}
+                      schedules={schedules} confirmedSchedules={confirmedSchedules} onAdd={onAddSchedule} />
                     {details.length > 0 && (
                       <button type="button" className={`sp-more my-btn-own${open ? " open" : ""}`} aria-expanded={open} onClick={() => setOpenId(open ? null : policy.id)}>
                         {open ? "접기" : "자세히 보기"} <FaChevronDown aria-hidden="true" />

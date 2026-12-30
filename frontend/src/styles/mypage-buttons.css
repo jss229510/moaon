@@ -9,7 +9,6 @@
 /* 공통: 아이콘과 글자를 가운데 정렬 */
 .my-page .my-content
   :is(
-    .dashboard-overview-heading > button,
     .dashboard-home-actions button,
     .dashboard-next-date button,
     .dashboard-compare-bar button,
@@ -80,7 +79,6 @@
 /* 중간 버튼 */
 .my-page .my-content
   :is(
-    .dashboard-overview-heading > button,
     .dashboard-next-date button,
     .compare-history-actions :is(button, a),
     .pl-save-filter

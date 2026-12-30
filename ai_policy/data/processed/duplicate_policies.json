@@ -92,7 +92,7 @@
     },
     {
         "plcyNo": "20261017005400213978",
-        "plcyNm": "청년 신혼부부 주택 전세자금 대출 이자지원",
+        "plcyNm": "청년 신혼부부 전세자금 대출이자 지원",
         "original_file": "housing.json",
         "duplicate_file": "jeonse.json",
         "same_content": true
@@ -459,7 +459,7 @@
         "plcyNm": "2026 청년 월세 지원",
         "original_file": "housing.json",
         "duplicate_file": "monthly_rent.json",
-        "same_content": false
+        "same_content": true
     },
     {
         "plcyNo": "20261021005400214182",
@@ -506,6 +506,13 @@
     {
         "plcyNo": "20261002005400213821",
         "plcyNm": "세종형 청년 주거 임대료 지원（월세지원）",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260928005400213618",
+        "plcyNm": "2026년 고성형 청년 월세 지원사업 ",
         "original_file": "housing.json",
         "duplicate_file": "monthly_rent.json",
         "same_content": true
@@ -1288,6 +1295,13 @@
         "same_content": true
     },
     {
+        "plcyNo": "20261023005400214366",
+        "plcyNm": "서구 청년 웰컴박스 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
         "plcyNo": "20261023005400214365",
         "plcyNm": "청년 월세 한시 지원",
         "original_file": "housing.json",
@@ -1376,7 +1390,7 @@
         "plcyNm": "2026 청년 월세 지원",
         "original_file": "housing.json",
         "duplicate_file": "youth.json",
-        "same_content": false
+        "same_content": true
     },
     {
         "plcyNo": "20261021005400214207",
@@ -1464,7 +1478,7 @@
     },
     {
         "plcyNo": "20261017005400213978",
-        "plcyNm": "청년 신혼부부 주택 전세자금 대출 이자지원",
+        "plcyNm": "청년 신혼부부 전세자금 대출이자 지원",
         "original_file": "housing.json",
         "duplicate_file": "youth.json",
         "same_content": true
@@ -1549,6 +1563,13 @@
     {
         "plcyNo": "20260929005400213651",
         "plcyNm": "세종형 쉐어하우스 청년임대주택 운영",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20260928005400213618",
+        "plcyNm": "2026년 고성형 청년 월세 지원사업 ",
         "original_file": "housing.json",
         "duplicate_file": "youth.json",
         "same_content": true

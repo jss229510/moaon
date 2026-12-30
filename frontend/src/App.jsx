@@ -1,6 +1,7 @@
 // 화면 경로와 공통 화면 상태를 관리합니다.
 import React, { lazy, Suspense, useEffect, useRef, useState } from "react";
 import Header from "./components/Header";
+import MyPageSkeleton from "./components/MyPageSkeleton";
 import JourneyWelcome from "./features/journey/JourneyWelcome";
 import { properties } from "./data/housingData";
 import LandingPage from "./pages/LandingPage";
@@ -23,7 +24,12 @@ const CustomerCenterPage = lazy(() => import("./pages/CustomerCenterPage"));
 const DocumentsPage = lazy(() => import("./pages/DocumentsPage"));
 const CommunityQnaPage = lazy(() => import("./pages/CommunityQnaPage"));
 const ContractsPage = lazy(() => import("./pages/ContractsPage"));
-const MyPage = lazy(() => import("./pages/MyPage"));
+let LoadedMyPage = null;
+const importMyPage = () => import("./pages/MyPage").then((module) => {
+  LoadedMyPage = module.default;
+  return module;
+});
+const MyPage = lazy(importMyPage);
 const NotificationsPage = lazy(() => import("./pages/NotificationsPage"));
 const MovingJourneyPage = lazy(() => import("./pages/MovingJourneyPage"));
 const PropertyDetailPage = lazy(() => import("./pages/PropertyDetailPage"));
@@ -34,6 +40,23 @@ const OnboardingPage = lazy(() => import("./pages/OnboardingPage"));
 const availableSteps = new Set(["landing", "login", "signup", "onboarding", "conditions-edit", "custom-analysis", "property-recommendations", "property-compare", "property-detail", "property-map-search", "support", "documents", "contracts", "mypage", "notifications", "customer-center", "community-qna", "moving-journey", "journey-analysis", "journey-support", "journey-documents"]);
 const journeyStorageKey = "passMovingJourney";
 const demoStorageKey = "passMovingJourneyBusanDemo";
+
+const myPageSkeletonMs = 1000;
+
+// 마이페이지를 열 때 아직 준비가 안 됐으면 스켈레톤을 최소 1초 보여 줍니다. 이미 준비됐으면 바로 화면을 엽니다.
+function MyPageGate({ waiting, ...props }) {
+  // 받아 둔 화면을 바로 써야 lazy가 스켈레톤을 한 번 더 띄우지 않습니다. 열린 뒤에는 바꾸지 않아 입력 상태가 유지됩니다.
+  const [View, setView] = useState(() => (waiting ? null : LoadedMyPage));
+  useEffect(() => {
+    if (View) return;
+    // 스켈레톤이 떠 있는 동안 화면 코드를 미리 받습니다. 실패는 lazy(MyPage)가 다시 처리합니다.
+    importMyPage().catch(() => {});
+    const timer = window.setTimeout(() => setView(() => LoadedMyPage ?? MyPage), myPageSkeletonMs);
+    return () => window.clearTimeout(timer);
+  }, [View]);
+  if (waiting || !View) return <MyPageSkeleton />;
+  return <Suspense fallback={<MyPageSkeleton />}><View {...props} /></Suspense>;
+}
 
 function getStoredDemoPlan() {
   try {
@@ -601,7 +624,7 @@ function App() {
       {!isStandalonePage && <Header activeStep={headerStep} onOpenJourney={resumeJourney} onNavigate={setStep} onNotify={notify} user={authUser} onLogout={logout} />}
       <main ref={page} className={step === "landing" ? "container landing-container" : isOnboardingLayout ? "onboarding-container" : isMaruAnalysis ? "maru-analysis-container" : isAuthPage ? "auth-container" : step === "moving-journey" ? "journey-container" : "container"}>
         <Suspense fallback={<p role="status">화면을 불러오고 있어요.</p>}>
-        {waitingForPlan && <p role="status">{journeyError ? "저장한 이사계획을 확인한 후 편집할 수 있어요." : "이사계획을 불러오고 있어요."}</p>}
+        {waitingForPlan && (step !== "mypage" || journeyError) && <p role="status">{journeyError ? "저장한 이사계획을 확인한 후 편집할 수 있어요." : "이사계획을 불러오고 있어요."}</p>}
         {!waitingForPlan && (journeyHome || activeAgent) && <JourneyWelcome activeAgent={activeAgent}
           onSelectAgent={openJourneyAgent} page={page} transitionRef={journeyTransition} />}
         {step === "landing" && (
@@ -670,9 +693,10 @@ function App() {
         {step === "documents" && <DocumentsPage onNotify={notify} onPolicies={() => setStep("support")} />}
         {step === "contracts" && <ContractsPage onNavigate={setStep} />}
         {step === "notifications" && <NotificationsPage />}
-        {!waitingForPlan && step === "mypage" && <MyPage
+        {step === "mypage" && !(waitingForPlan && journeyError) && <MyPageGate waiting={waitingForPlan}
+          confirmedSchedules={serverJourney?.schedules ?? []}
           journeyPlan={journeyPlan} authUser={authUser} onOpenJourney={openJourney} onUpdateJourney={setJourneyPlan}
-          journeyPanel={(view, stageExtra) => <MovingJourneyPage embedded view={view} stageExtra={stageExtra} plan={journeyPlan} policySavePending={serverJourney !== journeyPlan} onUpdate={setJourneyPlan}
+          journeyPanel={(view, slots) => <MovingJourneyPage embedded view={view} {...slots} plan={journeyPlan} policySavePending={serverJourney !== journeyPlan} onUpdate={setJourneyPlan}
             onViewChange={openJourney} onBack={() => navigate("mypage", { section: "dashboard" })}
             onMaru={() => startJourneyAnalysis(false)} onSupport={() => openJourney(6)}
             onDocuments={() => setStep("journey-documents")} onMyPage={() => navigate("mypage", { section: "dashboard" })} />}

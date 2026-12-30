@@ -37,6 +37,7 @@ public class LocalStateController {
             "conditions",
             "recentRegions",
             "favorites",
+            "favoriteRegionMemos",
             "comparisons",
             "moveChecklist",
             "savedPolicies",
@@ -109,6 +110,11 @@ public class LocalStateController {
     ) {
         String key = requireStateKey(stateKey);
         String loginId = currentUserId(authorization);
+        if ("favoriteRegionMemos".equals(key) && (!value.isObject() || value.properties().stream()
+                .anyMatch(entry -> entry.getKey().isBlank() || !entry.getValue().isString()
+                        || entry.getValue().asString().length() > 80))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "지역 이름과 80자 이하의 메모가 필요합니다.");
+        }
         var user = userRepository.findByLoginId(loginId);
         if (user.isPresent()) {
             Long userId = user.get().getId();

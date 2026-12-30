@@ -1,7 +1,7 @@
 // 정책 목록 동작을 검증합니다.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { filterPolicies, safeExternalUrl } from "./policyLibraryUtils.js";
+import { filterPolicies, policyDeadlines, safeExternalUrl } from "./policyLibraryUtils.js";
 
 const items = [
   { id: "a", title: "월세 지원", region: "전국", category: "월세·주거비", source: "youth", status: "접수중", updatedAt: "2026-11-20" },
@@ -29,4 +29,24 @@ test("official links reject executable and local URL schemes", () => {
   assert.equal(safeExternalUrl("javascript:alert(1)"), "");
   assert.equal(safeExternalUrl("data:text/html,test"), "");
   assert.equal(safeExternalUrl("https://apply.lh.or.kr/"), "https://apply.lh.or.kr/");
+});
+
+test("uses the application closing day, including leap days and year boundaries", () => {
+  assert.deepEqual(policyDeadlines({ period: "20261229 ~ 20270106" }), [{ date: "2027-01-06", label: "" }]);
+  assert.deepEqual(policyDeadlines({ period: "2028-02-29까지" }), [{ date: "2028-02-29", label: "" }]);
+});
+
+test("keeps different LH deadlines selectable and combines complexes that close on the same day", () => {
+  const period = "단지 가\n2027.01.25 ~ 2027.01.29\n\n단지 나\n2027.01.10 ~ 2027.01.14\n\n단지 다\n2027.01.25 ~ 2027.01.29";
+  assert.deepEqual(policyDeadlines({ source: "lh", period }), [
+    { date: "2027-01-14", label: "단지 나" }, { date: "2027-01-29", label: "단지 가 · 단지 다" },
+  ]);
+});
+
+test("does not infer application deadlines from missing, ambiguous, invalid or illustrative dates", () => {
+  for (const period of ["", "상시", "예산 소진 시까지", "20270101 ~", "2027-04-07", "20270201 ~ 20270229",
+    "2027.02.30 ~ 2027.03.10", "2027.01.31 ~ 2027.01.20", "20270101 ~ 20270110 (예정)"]) {
+    assert.deepEqual(policyDeadlines({ period, publishedAt: "2027-01-01" }), [], period);
+  }
+  assert.deepEqual(policyDeadlines({ period: "20270101 ~ 20270110", example: true }), []);
 });

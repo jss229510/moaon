@@ -18,9 +18,7 @@
   align-items: center;
   gap: 18px;
 }
-.saved-policies .sp-head h2 { margin: 0; font-size: 20px; letter-spacing: -0.02em; }
-.saved-policies .sp-head h2 span { margin-left: 4px; color: var(--color-accent-hover, #a88b52); }
-.saved-policies .sp-head p { margin: 6px 0 0; color: var(--sp-muted); font-size: 13px; line-height: 1.55; }
+.saved-policies .sp-head p { margin: 0; color: var(--sp-muted); font-size: 13px; line-height: 1.55; }
 .my-page .my-content .saved-policies button.sp-find {
   display: inline-flex;
   flex: none;
@@ -97,7 +95,9 @@
 }
 .saved-policies .sp-spin { animation: sp-spin 1s linear infinite; }
 @keyframes sp-spin { to { transform: rotate(360deg); } }
-.saved-policies .sp-toolbar select {
+.saved-policies .sp-toolbar select,
+.saved-policies .sp-deadline-select {
+  max-width: 100%;
   height: 40px;
   padding: 0 12px;
   border: 1px solid var(--color-border, #e4e3e0);
@@ -207,7 +207,8 @@
   background: var(--btn-soft-bg, #efeeeb);
   color: var(--color-primary-strong, #2a2826);
 }
-.my-page .my-content .saved-policies button.sp-more:hover { border-color: var(--btn-soft-hover-border, #cfccc7); background: var(--btn-soft-hover-bg, #e2e0dc); }
+.my-page .my-content .saved-policies button.sp-more:hover:enabled { border-color: var(--btn-soft-hover-border, #cfccc7); background: var(--btn-soft-hover-bg, #e2e0dc); }
+.my-page .my-content .saved-policies button.sp-more:disabled { opacity: .7; cursor: default; }
 .my-page .my-content .saved-policies button.sp-more svg { font-size: 11px; transition: transform .15s ease; }
 .my-page .my-content .saved-policies button.sp-more.open svg { transform: rotate(180deg); }
 .my-page .my-content .saved-policies a.sp-origin {

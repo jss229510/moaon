@@ -6,6 +6,38 @@ export function safeExternalUrl(value) {
   catch { return ""; }
 }
 
+function calendarDate(value) {
+  const parts = /^(\d{4})(\d{2})(\d{2})$/.exec(value)
+    ?? /^(\d{4})[./-](\d{1,2})[./-](\d{1,2})$/.exec(value);
+  if (!parts) return null;
+  const [, year, month, day] = parts;
+  const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+  if (date.getUTCFullYear() !== Number(year) || date.getUTCMonth() + 1 !== Number(month)
+      || date.getUTCDate() !== Number(day)) return null;
+  return date.toISOString().slice(0, 10);
+}
+
+export function policyDeadlines({ period, source, example }) {
+  if (example || typeof period !== "string") return [];
+  const dates = new Map();
+  const lines = period.trim().split(/\r?\n|[,;]/).map(line => line.trim());
+  for (const [index, line] of lines.entries()) {
+    const range = line.match(/^([\d./-]+)\s*[~∼～]\s*([\d./-]+)$/);
+    const until = line.match(/^([\d./-]+)\s*까지$/);
+    const end = calendarDate(range?.[2] ?? until?.[1] ?? "");
+    if (!end) continue;
+    if (range) {
+      const start = calendarDate(range[1]);
+      if (!start || start > end) continue;
+    }
+    if (!dates.has(end)) dates.set(end, new Set());
+    const label = lines[index - 1];
+    if (source === "lh" && label && !/[~∼～]/.test(label)) dates.get(end).add(label);
+  }
+  return Array.from(dates, ([date, labels]) => ({ date, label: [...labels].join(" · ") }))
+    .sort((left, right) => left.date.localeCompare(right.date));
+}
+
 export function filterPolicies(items, { keyword = "", region = "전체 지역", source = "전체 기관", status = "전체 상태", category = "전체", savedOnly = false, saved = [], sort = "updated" } = {}) {
   const terms = keyword.toLocaleLowerCase("ko").split(/\s+/).filter(Boolean);
   return items.filter((item) => {

@@ -734,7 +734,7 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
 
   const openCompare = () => {
     if (selected.length >= 2) {
-      recordRegionComparison(selected.map(({ title, location, rent, maintenance, area, score }) => ({ title, location, rent, maintenance, area, score })));
+      recordRegionComparison(selected);
     }
     compareRef.current?.showModal();
   };
