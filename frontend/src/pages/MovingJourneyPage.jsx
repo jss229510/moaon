@@ -1,5 +1,6 @@
 // 이사 이사 여정 화면을 표시합니다.
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import Skeleton from "../components/Skeleton";
 import { FiArrowLeft, FiArrowRight, FiCalendar, FiChevronRight, FiEdit2, FiExternalLink, FiHome, FiImage, FiMapPin, FiTruck } from "react-icons/fi";
 import { loadMoveConditions } from "../utils/conditionsStore";
 import PropertyPinMap from "../components/PropertyPinMap";
@@ -594,7 +595,7 @@ export default function MovingJourneyPage({
               </section>
               <section className="journey-found-results" aria-label="저장한 주거지">
                 <header><h2>함께 살펴본 매물</h2><span>{homes.length}곳</span></header>
-                {recommendingRegion === region ? <p className="journey-loading-note" role="status">마루와 정한 조건의 매물을 불러오는 중이에요.</p> : !homes.length ? <div className="journey-found-empty"><p>아직 저장한 매물이 없습니다.</p>{onRecommendHomes && <button type="button" onClick={onRecommendHomes}>조건에 맞는 매물 불러오기</button>}{onImportListings && <button type="button" onClick={onImportListings}>매물 검색에서 가져오기</button>}</div> : <div className="journey-found-list">{homes.map(home => <article key={home.id} className="journey-found-home" data-selected={home.id === group?.selectedId}>
+                {recommendingRegion === region ? <Skeleton variant="found" count={2} showLabel label="마루와 정한 조건의 매물을 불러오는 중이에요." /> : !homes.length ? <div className="journey-found-empty"><p>아직 저장한 매물이 없습니다.</p>{onRecommendHomes && <button type="button" onClick={onRecommendHomes}>조건에 맞는 매물 불러오기</button>}{onImportListings && <button type="button" onClick={onImportListings}>매물 검색에서 가져오기</button>}</div> : <div className="journey-found-list">{homes.map(home => <article key={home.id} className="journey-found-home" data-selected={home.id === group?.selectedId}>
                   <div className="journey-found-home-title"><h3>{home.title}</h3>{home.id === group?.selectedId && <span>희망 주거지</span>}</div>
                   {rentalCaseNote(home) && <p className="journey-meta">{rentalCaseNote(home)}</p>}
                   {home.sourceKind === "RENTAL_TRANSACTION" && home.lifestyleScore != null && <p className="journey-meta">검색 당시 생활환경 {home.lifestyleScore}점{home.lifestyleRank != null && ` · ${home.lifestyleRank}위`}</p>}
@@ -609,7 +610,7 @@ export default function MovingJourneyPage({
               {rankedFlow && <h2 className="journey-final-title">매물비교 상세 및 최종선택{homes.length > 0 && <small> · {homes.length}곳 비교 중</small>}</h2>}
               {!rankedFlow && <p>{demo ? demoScenario.destination : region} · 초기 필요 자금, 월 고정 주거비, 통근 거리, 전용 면적을 비교해요.</p>}
               {recommendingRegion === region
-                ? <p className="journey-loading-note" role="status"><span aria-hidden="true" />마루가 {region}에서 조건에 맞는 매물과 가까운 지하철역을 찾고 있어요…</p>
+                ? <Skeleton variant="compare" count={2} showLabel label={`마루가 ${region}에서 조건에 맞는 매물과 가까운 지하철역을 찾고 있어요…`} />
                 : !homes.length && (rankedFlow ? <div className="journey-import">
                   <p>비교할 매물을 먼저 골라주세요.</p>
                   <button type="button" className="journey-primary" onClick={() => goTo(1)}>추천 매물 다시 보기</button>

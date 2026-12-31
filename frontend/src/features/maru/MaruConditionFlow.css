@@ -44,14 +44,11 @@
 .mcf .mcf-buttons button { min-height: 48px; font-size: 15px; }
 .maru-flow .mcf-error { display: grid; gap: 8px; padding: 9px 11px; border-radius: 9px; background: var(--mcf-warn); color: var(--mcf-warn-ink); font-size: 13px; }
 .mcf-loading { display: flex; align-items: center; gap: 9px; padding: 12px; border-radius: 10px; background: var(--color-surface-soft); }
-.mcf-loading span { width: 16px; height: 16px; border-radius: 50%; border: 2.5px solid var(--color-primary-tint); border-top-color: var(--mcf-blue); flex-shrink: 0; }
-@media (prefers-reduced-motion: no-preference) { .mcf-loading span { animation: mcf-spin 0.9s linear infinite; } }
 
 /* 추천받기 직후 마루 로딩 화면 (GIF 배경이 검정이라 전체 화면을 검정으로 덮음) */
 .mcf-intro { position: fixed; inset: 0; z-index: 3000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: #000; }
 .maru-flow .mcf-intro p { margin: 0; color: #f5f0dc; font-size: 15px; font-weight: 700; text-align: center; }
 .mcf-intro img { width: min(720px, 92vw); height: auto; }
-@keyframes mcf-spin { to { transform: rotate(360deg); } }
 
 /* 조건 수정 */
 /* 조건 수정 입력 */

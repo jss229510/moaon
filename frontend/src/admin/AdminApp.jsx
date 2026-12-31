@@ -1,5 +1,6 @@
 // 관리자 앱 컴포넌트를 표시합니다.
 import React, { useEffect, useRef, useState } from "react";
+import Skeleton from "../components/Skeleton";
 import "./admin.css";
 import DashboardPage from "./pages/DashboardPage";
 import AdminLoginPage from "./pages/AdminLoginPage";
@@ -80,7 +81,7 @@ function CustomerInquiries({ token }) {
       </div>
       <section className="admin-card admin-audit-card" aria-label={`${statusLabel} 문의 목록`} aria-busy={!current}>
         <h2>{statusLabel} 문의 {data && <small>총 {data.page.totalElements}건</small>}</h2>
-        {!current && <p role="status">문의를 불러오는 중이에요.</p>}
+        {!current && <Skeleton variant="inquiry" label="문의를 불러오는 중이에요." count={5} />}
         {current?.error && <div className="admin-member-filters">
           <span role="alert">{current.error}</span>
           <button type="button" onClick={() => setQuery({ ...query })}>다시 시도</button>

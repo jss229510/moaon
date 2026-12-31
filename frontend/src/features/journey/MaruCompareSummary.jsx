@@ -1,5 +1,6 @@
 // 마루 비교 요약 컴포넌트를 표시합니다.
 import React from "react";
+import { SkeletonText } from "../../components/Skeleton";
 import { LIFESTYLE_LABEL, formatManwon, formatStation } from "./compareHomes";
 
 const numberFormat = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 1 });
@@ -45,7 +46,7 @@ export default function MaruCompareSummary({ comparison }) {
                   <li key={item.key} data-status={item.status}>
                     <span className="journey-lifestyle-name"><small>{item.rank}순위</small> {item.label}</span>
                     <span className="journey-lifestyle-value">
-                      {item.status === "pending" ? "확인 중…" : item.status === "nolocation" ? "위치 정보 없음"
+                      {item.status === "pending" ? <SkeletonText label="확인 중" /> : item.status === "nolocation" ? "위치 정보 없음"
                         : item.minutes == null ? (item.actualRoute ? "실제 도보시간 미확인" : "1.5km 안에 없음")
                           : (item.actualRoute ? "실제 도보 " : "도보 ") + numberFormat.format(item.minutes) + "분"}
                       {LIFESTYLE_LABEL[item.status] && <em>{LIFESTYLE_LABEL[item.status]}</em>}

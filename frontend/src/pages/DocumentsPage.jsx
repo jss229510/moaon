@@ -1,5 +1,6 @@
 // 서류 화면을 표시합니다.
 import React, { useEffect, useRef, useState } from "react";
+import Skeleton, { SkeletonText } from "../components/Skeleton";
 import { apiRequest } from "../utils/apiClient";
 import PageHeader from "../components/PageHeader";
 import DocumentFileIcon from "../components/DocumentFileIcon";
@@ -82,13 +83,13 @@ function TaxChecklist({ item, busy, onCheck }) {
   );
 }
 
-function StageChecklist({ group, busy, onCheck }) {
+function StageChecklist({ group, busy, loading, onCheck }) {
   const { title, items, completed, optional } = group;
   return (
     <section className="doc-card doc-stages">
       <div className="doc-check-head">
         <h2 aria-live="polite">{title}</h2>
-        <span>{optional && "선택 "}{completed} / {items.length} 준비</span>
+        <span>{optional && "선택 "}{loading ? <SkeletonText width="4em" /> : `${completed} / ${items.length} 준비`}</span>
       </div>
       <div className="doc-progress" role="progressbar" aria-label={title + " 준비율"}
         aria-valuenow={completed} aria-valuemin={0} aria-valuemax={items.length}>
@@ -436,7 +437,7 @@ function DocumentsPage({ onNotify, embedded = false, children, agentRequest, doc
     <div className="doc-stage-overview">
       <div className="doc-total" role="status">
         <strong>전체 준비율 <small>선택 항목 포함</small></strong>
-        <span>{loading ? "불러오는 중…" : <>{overview.completed} / {overview.total}개
+        <span>{loading ? <SkeletonText width="7em" /> : <>{overview.completed} / {overview.total}개
           <b>{Math.round(100 * overview.completed / overview.total)}%</b></>}</span>
       </div>
       <nav className="doc-steps" aria-label="계약 단계별 서류">
@@ -445,7 +446,7 @@ function DocumentsPage({ onNotify, embedded = false, children, agentRequest, doc
             disabled={busy} onClick={() => { reviewVersion.current++; previewRequest.current++; setPreview(null); setPreviewLoading(false); remember({ stage: index, target: "" }); setActiveStage(index); setUploadTarget(""); setAnalysis(null); setAnalysisFile(null); }}>
             <i aria-hidden="true">{completed === items.length ? "✓" : index + 1}</i>
             {step}
-            <small>{loading ? "…" : `${completed} / ${items.length}`}</small>
+            <small>{loading ? <SkeletonText width="2.5em" /> : `${completed} / ${items.length}`}</small>
             <span className="doc-step-meter" aria-hidden="true">
               <span style={{ transform: `scaleX(${completed / items.length})` }} />
             </span>
@@ -466,7 +467,7 @@ function DocumentsPage({ onNotify, embedded = false, children, agentRequest, doc
     <div className={embedded ? "doc-review-workspace" : undefined}>
     {embedded && <aside className="doc-original-pane" aria-label="마스킹 열람본">
       <header><h2>마스킹 열람본</h2><span>{preview?.file.originalName || "서류를 선택해 주세요"}</span></header>
-      {previewLoading ? <p className="doc-original-empty" role="status">원문을 불러오는 중…</p> : preview ? <div className="doc-original-viewer">{preview.type.startsWith("image/") ? <img src={preview.url} alt={`${preview.file.originalName} 원문`} /> : <iframe src={preview.url} title={`${preview.file.originalName} 원문`} />}</div> : <div className="doc-original-empty"><h3>계약서와 분석 결과를 나란히 확인하세요.</h3><p>서류를 업로드한 뒤 목록에서 미리보기를 선택하세요.</p><button type="button" disabled={busy} onClick={() => chooseFile()}>계약서 올리기</button></div>}
+      {previewLoading ? <div className="doc-original-viewer"><Skeleton variant="fill" label="원문을 불러오는 중" /></div> : preview ? <div className="doc-original-viewer">{preview.type.startsWith("image/") ? <img src={preview.url} alt={`${preview.file.originalName} 원문`} /> : <iframe src={preview.url} title={`${preview.file.originalName} 원문`} />}</div> : <div className="doc-original-empty"><h3>계약서와 분석 결과를 나란히 확인하세요.</h3><p>서류를 업로드한 뒤 목록에서 미리보기를 선택하세요.</p><button type="button" disabled={busy} onClick={() => chooseFile()}>계약서 올리기</button></div>}
       <p className="doc-security-note">개인정보를 가린 참고용 열람본입니다. 실제 조건은 보유한 원본과 대조하세요.</p>
     </aside>}
     <div className={embedded ? "doc-review-results" : undefined}>
@@ -485,8 +486,8 @@ function DocumentsPage({ onNotify, embedded = false, children, agentRequest, doc
         <input ref={inputRef} onCancel={() => { targetIndexRef.current = null; }} type="file" accept={ACCEPT} multiple hidden
           onChange={event => { uploadFiles(Array.from(event.target.files)); event.target.value = ""; }} />
         <p className="doc-security-note">파일은 로그인한 사용자만 열 수 있어요. 원본은 임시로만 처리해요. 확인한 마스킹 PDF와 추출 정보만 보관해요.</p>
-        <div className="doc-file-list"><h3>업로드된 파일 ({files.length})</h3>
-          {loading ? <p>목록을 불러오는 중…</p> : files.length ? <ul>{files.map(file => {
+        <div className="doc-file-list"><h3>업로드된 파일{!loading && ` (${files.length})`}</h3>
+          {loading ? <Skeleton variant="file" label="목록을 불러오는 중" /> : files.length ? <ul>{files.map(file => {
             const target = fileTypes[file.fileId];
             const review = reviews[file.fileId];
             const shared = Array.isArray(target);
@@ -513,7 +514,7 @@ function DocumentsPage({ onNotify, embedded = false, children, agentRequest, doc
           })}</ul> : <p>아직 업로드한 파일이 없어요.</p>}
         </div>
       </section>
-      <StageChecklist group={overview.groups[activeStage]} busy={busy || loading} onCheck={changeCheck} />
+      <StageChecklist group={overview.groups[activeStage]} busy={busy || loading} loading={loading} onCheck={changeCheck} />
     </div>
     <section className="doc-card doc-summary">
       <div className="doc-summary-head"><h2>서류 검토</h2>

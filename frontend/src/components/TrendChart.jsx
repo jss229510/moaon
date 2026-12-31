@@ -2,6 +2,7 @@
 // nivo는 용량이 커서 그래프가 실제로 보일 때 따로 불러옵니다.
 import React, { Suspense, lazy, useMemo } from "react";
 import { formatTrendChange, splitTrend } from "../utils/trendSeries";
+import "./Skeleton.css";
 import "./TrendChart.css";
 
 const TrendChartCanvas = lazy(() => import("./TrendChartCanvas"));
@@ -13,7 +14,7 @@ export default function TrendChart({ values, compact = false }) {
   const last = trend.changes[trend.changes.length - 1];
   return (
     <div className={`trend-chart${compact ? " compact" : ""}`} role="img" aria-label={`최근 1년 시세 추이, 1년 전 대비 ${formatTrendChange(last)}`}>
-      <Suspense fallback={null}>
+      <Suspense fallback={<i className="sk-bar" style={{ width: "100%", height: "100%" }} />}>
         <TrendChartCanvas trend={trend} compact={compact} />
       </Suspense>
     </div>

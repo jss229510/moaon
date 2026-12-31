@@ -1,4 +1,5 @@
 import React from "react";
+import Skeleton from "../../components/Skeleton";
 
 const labels = { MATCHED: "통근 조건 충족", NEEDS_REVIEW: "확인 필요", NOT_MATCHED: "조건 미충족" };
 const modes = { CAR: "자차", BUS_ONLY: "버스", SUBWAY_ONLY: "지하철", TRANSIT: "대중교통" };
@@ -12,7 +13,7 @@ export default function CoordinatorCommutePanel({ result, selected, onSelect, on
   return <section className="maru-results" aria-label="총괄 AI 1차 지역 후보" aria-busy={loading}
     style={{ maxHeight: "none", overflow: "visible" }}>
     <h2>1차 지역 후보</h2>
-    {loading ? <p role="status">선택한 근무지와 통근 조건을 확인하고 있어요.</p>
+    {loading ? <Skeleton variant="choice" showLabel label="선택한 근무지와 통근 조건을 확인하고 있어요." />
       : <p role={["error", "stale"].includes(result.status) ? "alert" : "status"}>
         {result.error || result.reply?.message || "통근 조건에 맞는 동네를 확인해 주세요."}
       </p>}

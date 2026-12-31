@@ -4,6 +4,7 @@ import { rentalResults } from "../../utils/loadListings";
 import { apiRequest } from "../../utils/apiClient";
 import { searchRegions } from "../../data/regions";
 import PropertyPinMap from "../../components/PropertyPinMap";
+import Skeleton from "../../components/Skeleton";
 import maruImage from "../../assets/maru-beaver.png";
 import { directListingCriteria, wantsDirectListings } from "./directListingCriteria";
 import "../../pages/PropertyMapSearchPage.css";
@@ -27,6 +28,7 @@ export default function DirectListingSearch({ request, onSelect, onRoute }) {
   const [attempt, setAttempt] = useState(0);
   const [items, setItems] = useState([]);
   const [status, setStatus] = useState("");
+  const [loading, setLoading] = useState(false);
   const [chatError, setChatError] = useState("");
   const [sending, setSending] = useState(false);
   const [active, setActive] = useState(null);
@@ -47,12 +49,12 @@ export default function DirectListingSearch({ request, onSelect, onRoute }) {
   ].filter(Boolean);
   useEffect(() => () => chatFlight.current?.abort(), []);
   useEffect(() => {
-    if (needsChoice) return;
+    if (needsChoice) { setLoading(false); return; }
     const controller = new AbortController();
     const matches = region ? searchRegions(region) : [];
     const areaQuery = matches.length === 1 ? regionName(matches[0]) : region;
     setItems([]); setActive(null);
-    setStatus("조건에 맞는 실거래 사례를 조회하고 있어요.");
+    setLoading(true); setStatus("조건에 맞는 실거래 사례를 조회하고 있어요.");
     const query = {
       region: current.region ? areaQuery : null,
       lease: current.rent_manwon != null || /월세/.test(current.text) ? "MONTHLY" : /전세/.test(current.text) ? "JEONSE" : null,
@@ -68,7 +70,8 @@ export default function DirectListingSearch({ request, onSelect, onRoute }) {
         }
         setItems(result.listings);
         setStatus(result.listings.length ? "" : result.partial ? "일부 자료만 조회됐고 일치하는 사례가 없어요." : "이 조건에 맞는 실거래 사례가 없어요.");
-      }).catch(error => { if (!controller.signal.aborted) setStatus(error.message); });
+      }).catch(error => { if (!controller.signal.aborted) setStatus(error.message); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [current, region, attempt, needsChoice]);
 
@@ -111,14 +114,15 @@ export default function DirectListingSearch({ request, onSelect, onRoute }) {
           <button type="button" onClick={() => onRoute("homes", {...current, searchMode:"commute"})}>통근·생활환경 조건 정하기</button>
         </div>}
         <div role="status">{status ? <p className="direct-reply">{status}</p> : items.length > 0 && <p className="direct-reply">조건에 맞는 사례 {items.length}건을 찾았어요. 집을 눌러 위치를 비교해 보세요. 현재 입주 가능 여부는 별도 확인이 필요해요.</p>}</div>
+        {loading && <Skeleton variant="direct" label="매물 목록을 불러오고 있어요." count={4} />}
         {items.map((item) => <button key={item.id} type="button" className="direct-row" aria-pressed={active === item.id} onClick={() => setActive(item.id)}>
           <span><b>{item.title}</b><small>{item.location}</small><small>{[item.roomType || item.buildingType, item.area != null && `${item.area}㎡`, item.floor != null && `${item.floor}층`].filter(Boolean).join(" · ")}</small></span><span className="direct-price">{price(item)}{item.lease === "월세" && <small>보증금 {money(item.deposit)}</small>}</span></button>)}
-        {!items.length && region && status && !status.includes("조회하고") && <button type="button" onClick={()=>setAttempt(n=>n+1)}>다시 조회</button>}
+        {!items.length && region && status && !loading && <button type="button" onClick={()=>setAttempt(n=>n+1)}>다시 조회</button>}
       </div>
       <form onSubmit={send} className="direct-composer">{chatError && <p role="alert">{chatError}</p>}<label><span>마루에게 검색 조건 변경 요청</span><input ref={criteriaInput} maxLength={450} value={draft} onChange={e=>setDraft(e.target.value)} placeholder="지역이나 예산을 바꿔서 찾아보세요" /></label><button disabled={sending || !draft.trim()}>{sending ? "확인 중" : "보내기"}</button></form>
     </div>
     <aside className="direct-panel direct-side"><h2>매물 탐색 지도</h2>
-      <div className="direct-map">{pins.length ? <PropertyPinMap pins={pins} boundsListings={pins} activeId={active} selectedIds={none} showListingDetails focusRequest={focusRequest} onPinClick={item=>setActive(item.id)} /> : <p>{items.length ? "표시할 좌표가 없어요. 목록에서 주소를 확인해 주세요." : "검색된 집의 위치가 여기에 표시돼요."}</p>}</div>
+      <div className="direct-map">{loading ? <Skeleton variant="fill" label="매물 위치를 확인하고 있어요." /> : pins.length ? <PropertyPinMap pins={pins} boundsListings={pins} activeId={active} selectedIds={none} showListingDetails focusRequest={focusRequest} onPinClick={item=>setActive(item.id)} /> : <p>{items.length ? "표시할 좌표가 없어요. 목록에서 주소를 확인해 주세요." : "검색된 집의 위치가 여기에 표시돼요."}</p>}</div>
       <section><h3>{focused ? focused.title : "이번 대화에서 정한 조건"}</h3>{focused ? <><Facts rows={[["위치",focused.buildingAddress || focused.location],["보증금",money(focused.deposit)],["월세",money(focused.rent)],["계약일",focused.contractDate || "미확인"]]} />
         {!pins.includes(focused) && <p>이 집은 지도 좌표가 확인되지 않았어요.</p>}<button className="direct-confirm" onClick={()=>onSelect(focused)}>이 매물 선택해 두기</button></> : <Facts rows={[["찾는 지역",region || "미입력"],["거래 조건",summary || "미입력"]]} />}</section>
       <details open><summary>저장한 주거 기본정보</summary><Facts rows={[["희망 지역",saved?.targetRegions?.map(regionName).join(", ") || "미입력"],["거래 유형",saved?.dealType || "미입력"],["보증금 상한",money(saved?.depositBudget)],["월세 상한",money(saved?.rentBudget)],["선호 구조",saved?.roomTypes?.join(", ") || "미입력"]]} /></details>

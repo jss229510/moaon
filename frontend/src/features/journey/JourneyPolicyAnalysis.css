@@ -77,6 +77,7 @@
 .jpa-policy-actions summary:hover { text-decoration: underline; text-underline-offset: 4px; }
 /* 결과가 없는 경우 안내 */
 .jpa-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; min-height: 260px; justify-content: center; padding: 32px 24px; border-bottom: 1px solid #dedbd5; }
+.jpa-loading { padding-top: 20px; }
 .journey .jpa-empty h3 { font-size: 22px; }
 .jpa-empty p { max-width: 580px; font-size: 14px; }
 .journey .jpa-empty button { background: #292724; border-color: #292724; color: white; }

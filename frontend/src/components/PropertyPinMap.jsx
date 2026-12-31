@@ -1,5 +1,6 @@
 // 매물 핀 지도 컴포넌트를 표시합니다.
 import React, { useEffect, useRef, useState } from "react";
+import Skeleton from "./Skeleton";
 import { formatPriceLabel } from "../data/mapListingData";
 import { findRegionLabel } from "../utils/kakaoRegion";
 import { loadKakaoMaps } from "../utils/loadKakaoMaps";
@@ -213,7 +214,10 @@ function PropertyPinMap({ searchQuery, pins, boundsListings, selectedIds, active
   }, [isReady, focusRequest]);
 
   if (error) return <div className="kakao-map-error">{error}</div>;
-  return <div ref={mapElementRef} className="listing-pin-map" aria-label="매물 지도" />;
+  return <>
+    <div ref={mapElementRef} className="listing-pin-map" aria-label="매물 지도" />
+    {!isReady && <Skeleton variant="fill" className="sk-map" label="지도를 불러오고 있어요." />}
+  </>;
 }
 
 export default PropertyPinMap;

@@ -1,0 +1,95 @@
+/* 공용 스켈레톤: 색과 움직임은 마이페이지 스켈레톤(MyPageSkeleton.css)과 같습니다. */
+.sk { position: relative; display: grid; gap: 14px; width: 100%; min-width: 0; box-sizing: border-box; }
+.sk *, .pgsk * { box-sizing: border-box; }
+.sk-body { min-width: 0; }
+.sk-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.sk .sk-note { margin: 0; color: var(--color-text-muted, #6a6762); font-size: 14px; line-height: 1.6; }
+.sk-bar {
+  --sk-base: #eceae6;
+  --sk-shine: #f7f6f3;
+  display: block;
+  flex: none;
+  max-width: 100%;
+  height: 14px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, var(--sk-base) 25%, var(--sk-shine) 50%, var(--sk-base) 75%) 0 0 / 200% 100%;
+  animation: sk-shimmer 1.2s linear infinite;
+}
+/* 제목과 주요 버튼은 실제 화면에서도 진하므로 한 단계 진하게 */
+.sk-bar.sk-strong { --sk-base: #dfdcd6; --sk-shine: #edebe7; }
+/* 어두운 면 위 */
+.sk-dark .sk-bar { --sk-base: rgb(255 255 255 / 0.12); --sk-shine: rgb(255 255 255 / 0.24); }
+.sk-box { display: flex; align-items: center; justify-content: center; flex: none; max-width: 100%; min-width: 0; padding: 0 12px; border: 1px solid var(--color-border, #e4e3e0); background: var(--color-surface, #fefefd); }
+.sk-box.is-left { justify-content: flex-start; padding-left: 16px; }
+.sk-box.is-soft { border-color: transparent; background: var(--color-surface-soft, #f6f6f4); }
+@keyframes sk-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: 0 0; }
+}
+@media (prefers-reduced-motion: reduce) { .sk-bar { animation: none; } }
+
+.sk-line { display: flex; align-items: center; width: 100%; min-width: 0; }
+.sk-inline { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.sk-inline > div { flex: 1; min-width: 0; }
+.sk-between { justify-content: space-between; }
+.sk-stack { display: grid; gap: 10px; }
+.sk-ruled { padding-top: 18px; margin-top: 18px; border-top: 1px solid var(--color-border, #e4e3e0); }
+
+/* 글자 한 줄 자리 */
+.sk-text { position: relative; display: inline-block; vertical-align: middle; max-width: 100%; }
+.sk-text > .sk-bar { height: 0.95em; }
+
+/* 정책 목록 한 줄: SupportPage.css의 .pl-row와 같은 열 */
+.sk-policy { display: grid; grid-template-columns: minmax(0, 1fr) 110px 100px 45px; column-gap: 16px; align-items: center; padding: 23px 17px; border-bottom: 1px solid var(--color-border, #e4e3e0); }
+.sk-policy > .sk-bar, .sk-policy > .sk-box { justify-self: center; }
+.sk-policy-status { display: grid; justify-items: center; gap: 12px; }
+.sk-policy-status > .sk-box, .sk-policy-mark { padding: 0 6px; }
+/* 업로드한 서류 */
+.sk-file { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid #f1f0ec; }
+.sk-file > div { flex: 1; min-width: 0; }
+/* 계약서 */
+.sk-contract { display: grid; grid-template-columns: minmax(0, 1fr) 96px 112px 36px; gap: 12px; align-items: center; min-height: 72px; border-bottom: 1px solid #e4e3e0; }
+/* 함께 살펴본 매물 · 비교할 집 */
+.sk-found { min-width: 0; padding: 26px; border: 1px solid var(--color-border, #e4e3e0); border-radius: 12px; background: var(--color-surface, #fefefd); }
+.sk-compare { min-width: 0; padding: 20px 18px; border: 1px solid var(--color-border, #e4e3e0); border-radius: 12px; background: var(--color-surface, #fefefd); }
+.sk-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 24px; }
+/* 매물 검색 결과 · 대화형 매물 목록 */
+.sk-listing { padding: 12px; }
+.sk-direct { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 14px 12px; border-bottom: 1px solid #eceae6; }
+.sk-direct > div:last-child .sk-line { justify-content: flex-end; }
+/* 홈 시세 카드 */
+.sk-market { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+/* 동네 비교표 · 후보 버튼 · 대화 · 문의 */
+.sk-candidate { display: grid; grid-template-columns: 1.3fr 1.5fr .8fr 1.2fr; gap: 12px; align-items: center; min-height: 52px; border-bottom: 1px solid var(--color-border, #e4e3e0); }
+.sk-candidate:first-child { min-height: 36px; }
+.sk-choice { padding: 11px 14px; border: 1px solid var(--color-border, #e4e3e0); border-radius: 10px; background: var(--color-surface, #fefefd); }
+.sk-conversation { display: flex; gap: 12px; padding: 15px 8px; border-bottom: 1px solid var(--color-border, #e4e3e0); }
+.sk-conversation > div { flex: 1; min-width: 0; }
+.sk-inquiry { display: grid; grid-template-columns: 130px 90px minmax(0, 1fr); gap: 20px; align-items: center; min-height: 44px; padding: 0 10px; border-bottom: 1px solid var(--color-border, #e4e3e0); }
+
+/* 그림·지도·문서처럼 통째로 채우는 자리 */
+.sk.sk-fill, .sk-fill > .sk-body { height: 100%; min-height: inherit; }
+.sk-fill { gap: 0; }
+.sk.sk-map { position: absolute; z-index: 1; inset: 0; pointer-events: none; }
+
+@media (max-width: 1150px) { .sk-policy { grid-template-columns: minmax(0, 1fr) 75px 75px 32px; column-gap: 9px; } }
+@media (max-width: 760px) {
+  .sk-wide { display: none; }
+  .sk-policy { grid-template-columns: minmax(0, 1fr) 32px; gap: 10px; align-items: start; padding: 19px 4px; }
+  .sk-policy > .sk-policy-region { grid-row: 2; justify-self: start; align-self: center; }
+  .sk-policy > .sk-policy-status { grid-area: 2 / 1; justify-self: end; display: flex; align-items: center; }
+  .sk-policy > .sk-policy-mark { grid-area: 1 / 2; }
+  .sk-contract { grid-template-columns: minmax(0, 1fr) 36px; }
+  .sk-found { padding: 20px 16px; }
+  .sk-market { grid-template-columns: minmax(0, 1fr); }
+  .sk-market > :nth-child(n + 2) { display: none; }
+  .sk-inquiry { grid-template-columns: 104px 62px minmax(0, 1fr); gap: 10px; }
+}

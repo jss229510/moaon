@@ -3,6 +3,7 @@ import { taskMemory, newTaskId } from "./features/journey/taskMemory";
 import React, { lazy, Suspense, useEffect, useRef, useState } from "react";
 import Header from "./components/Header";
 import MyPageSkeleton from "./components/MyPageSkeleton";
+import PageSkeleton from "./components/PageSkeleton";
 import JourneyWelcome from "./features/journey/JourneyWelcome";
 import { properties } from "./data/housingData";
 import LandingPage from "./pages/LandingPage";
@@ -19,6 +20,7 @@ import { hydrateMoveConditions, markOnboardingDone } from "./utils/conditionsSto
 import { clearUserLocalData, getPendingJourney, pendingJourneyKey } from "./utils/userLocalData";
 import { getCurrentUser, logoutAccount } from "./utils/authStore";
 import { hydrateRecentRegionState } from "./utils/recentRegionsStore";
+import { pageLayout } from "./utils/pageLayout";
 import { loadUserState, saveUserState } from "./utils/userStateSync";
 
 const AiRecommendationPage = lazy(() => import("./pages/AiRecommendationPage"));
@@ -752,7 +754,6 @@ function App() {
 
   const isAuthPage = step === "login" || step === "signup";
   const isOnboardingLayout = step === "onboarding" || step === "conditions-edit";
-  const isMaruAnalysis = step === "journey-analysis" || step === "custom-analysis";
   const isStandalonePage = isAuthPage || isOnboardingLayout;
   const journeyHome = step === "moving-journey" && journeyView === -1;
   const activeAgent = journeyAgent(step, journeyView);
@@ -777,9 +778,10 @@ function App() {
         <button type="button" onClick={() => journeyChoice.current?.close()}>취소</button>
       </dialog>
       {!isStandalonePage && <Header activeStep={headerStep} onOpenJourney={resumeJourney} onNavigate={setStep} onNotify={notify} user={authUser} onLogout={logout} />}
-      <main ref={page} className={step === "landing" ? "container landing-container" : isOnboardingLayout ? "onboarding-container" : isMaruAnalysis ? "maru-analysis-container" : isAuthPage ? "auth-container" : step === "moving-journey" ? "journey-container" : "container"}>
-        <Suspense fallback={<p role="status">화면을 불러오고 있어요.</p>}>
-        {waitingForPlan && (step !== "mypage" || journeyError) && <p role="status">{journeyError ? "저장한 이사계획을 확인한 후 편집할 수 있어요." : "이사계획을 불러오고 있어요."}</p>}
+      <main ref={page} className={pageLayout(step).container}>
+        <Suspense fallback={<PageSkeleton navigation={navigation} />}>
+        {waitingForPlan && (journeyError ? <p role="status">저장한 이사계획을 확인한 후 편집할 수 있어요.</p>
+          : step !== "mypage" && <PageSkeleton navigation={navigation} label="이사계획을 불러오고 있어요." />)}
         {!waitingForPlan && (journeyHome || activeAgent) && <JourneyWelcome activeAgent={activeAgent}
           currentTaskId={navigation.taskId} regions={journeyPlan.regions} demo={demoMode} onResumeTask={resumeTask} onSelectAgent={openJourneyAgent} onOpenChatHome={() => openJourney(-1)} page={page} transitionRef={journeyTransition} />}
         {step === "landing" && (

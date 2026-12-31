@@ -1,5 +1,6 @@
 // 매물 지도 검색 화면을 표시합니다.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Skeleton, { SkeletonText } from "../components/Skeleton";
 import { FiCrosshair, FiMapPin, FiSearch, FiX } from "react-icons/fi";
 import { MdAccountBalance, MdDirectionsCar, MdDirectionsWalk, MdExpandMore, MdFitnessCenter, MdLocalGroceryStore, MdLocalHospital, MdLocalLaundryService, MdPark, MdSchool, MdShoppingBag, MdStore, MdSubway } from "react-icons/md";
 import PropertyPinMap from "../components/PropertyPinMap";
@@ -190,7 +191,7 @@ export function ListingComparisonTable({ selected, facilitiesById, showListing, 
                   return (
                     <td key={item.id} className={`map-compare-facility${isBest ? " best" : ""}`}>
                       {journey && !state ? <span className="muted">미확인</span>
-                          : !state || state.status === "loading" ? <span className="muted">불러오는 중…</span>
+                          : !state || state.status === "loading" ? <SkeletonText />
                         : state.status === "error" ? <span className="muted">-</span>
                         : !place ? <span className="muted">{noPlaceText}</span>
                         : (
@@ -876,12 +877,12 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
           </div>}
           <div className={journeyRanked ? "journey-ranked-list" : undefined} hidden={!journeyRanked && panelView !== "results"}>
           {journeyRanked && <h3>마루 추천</h3>}
-          <p className={`map-search-status ${status}`} role="status">
-            {status === "loading" && <>'{query}' 위치를 찾는 중이에요…</>}
-            {status === "listings" && <>'{query}' 주변 매물을 불러오고 있어요…</>}
+          {["loading", "listings"].includes(status) || (journeyRanked && rentalState.status === "loading") ? <Skeleton variant="listing" count={4} showLabel
+            label={status === "done" ? "마루 조건에 맞는 매물을 불러오고 있어요…" : status === "loading" ? `'${query}' 위치를 찾는 중이에요…` : `'${query}' 주변 매물을 불러오고 있어요…`} />
+          : <p className={`map-search-status ${status}`} role="status">
             {status === "failed" && <>'{query}' 주변 매물을 찾지 못했어요. {fixedRegion ? "이전 화면에서 동네를 다시 선택해 주세요." : "시·구를 포함한 지역명으로 다시 검색해 보세요."}</>}
-            {status === "done" && <><b>{areaLabel}</b> {journeyRanked ? "" : "주변 검색 결과 "} {visibleListings.length}건</>}
-          </p>
+            {status === "done" && <><b>{areaLabel}</b> {journeyRanked ? "" : "주변 검색 결과 "} {rentalState.status === "loading" ? <SkeletonText width="3em" /> : `${visibleListings.length}건`}</>}
+          </p>}
           {mapError && <p className="map-search-warning">{mapError} {rentalState.status === "real" ? "실거래 사례 목록은 확인할 수 있어요." : "지도 위치를 확인하지 못했어요."}</p>}
           {maruSearch && status === "done" && listings.length > 0 && visibleListings.length === 0 && <p className="map-search-status">이 조건에 맞는 검색 결과가 없어요. 거래 유형이나 반경, 가격 조건을 조정해 보세요.</p>}
 
@@ -899,7 +900,7 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
               <b>{[maruSearch.lease, maruSearch.building, maruSearch.room]
                 .filter(value => value && value !== noPreference).join(" · ")}</b>
             </div>}
-            {maruSearch && !journeyRanked && (rentalState.status === "loading" ? <p role="status">국토부 계약 정보와 실제 시설 도보시간을 확인하는 중이에요.</p>
+            {maruSearch && !journeyRanked && (rentalState.status === "loading" ? (status === "done" && <Skeleton variant="listing" count={4} showLabel label="국토부 계약 정보와 실제 시설 도보시간을 확인하는 중이에요." />)
               : rentalState.status === "real" ? <>
                 <p>선택한 동네의 최근 계약 중 확인된 주택 조건에 맞는 사례예요. 가격은 계약 당시 금액이에요.</p>
                 <p className="maru-listing-rank-note">{listings.some(item => item.maruRank != null)
@@ -979,7 +980,7 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
                           {isRealRental(item) && <small className="rental-case-date">{rentalSourceLabel(item)}</small>}
                           {!isOpen && (
                             <em>
-                              {!state || state.status === "loading" ? "주변 시설 불러오는 중…" : state.status === "error" ? "주변 시설을 불러오지 못했어요" : subway?.place ? `${subway.place.name} ${formatDistance(subway.place.distance)} · 도보 ${subway.place.walk}분` : `지하철역 ${noPlaceText}`}
+                              {!state || state.status === "loading" ? <SkeletonText width="11em" label="주변 시설 불러오는 중" /> : state.status === "error" ? "주변 시설을 불러오지 못했어요" : subway?.place ? `${subway.place.name} ${formatDistance(subway.place.distance)} · 도보 ${subway.place.walk}분` : `지하철역 ${noPlaceText}`}
                             </em>
                           )}
                         </span>

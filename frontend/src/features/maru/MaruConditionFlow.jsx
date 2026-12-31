@@ -1,5 +1,6 @@
 // 마루 조건 흐름 컴포넌트를 표시합니다.
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import Skeleton from "../../components/Skeleton";
 import { FaBus, FaCoins, FaHome, FaInfoCircle, FaMapMarkerAlt, FaSlidersH, FaTimes, FaTrain } from "react-icons/fa";
 import maruImage from "../../assets/maru-beaver.png";
 import maruLoadingGif from "../../assets/maru-loading.gif";
@@ -369,6 +370,7 @@ function ConditionMap({
   return (
     <div className="mcf-map-wrap">
       <div ref={element} className="mcf-map" aria-label="동네 찾기 지도" />
+      {!ready && !error && <Skeleton variant="fill" className="sk-map" label="지도를 불러오고 있어요." />}
       {mode === "boundary" && boundaries.length > 0 && (
         <div className="mcf-legend" aria-hidden="true">
           <span><i className="work" />근무지</span><span><i className="target" />희망 거주 지역</span>
@@ -746,7 +748,7 @@ export default function MaruConditionFlow({ flow, onFlowChange, onBack, onSaveNe
     panel = <>
       <Profile text="조건에 맞는 생활권을 찾았어요" />
       <h2 className="mcf-title">마루가 찾은 추천 생활권</h2>
-      {analysis.status === "loading" && <p className="mcf-loading" role="status"><span aria-hidden="true" />{analysis.progress}</p>}
+      {analysis.status === "loading" && <Skeleton variant="area" showLabel label={analysis.progress} />}
       {analysis.status === "error" && <div className="mcf-error" role="alert">
         생활권을 분석하지 못했어요. 네트워크 연결을 확인하고 다시 시도해 주세요.
         <button type="button" className="mcf-secondary" onClick={retry}>다시 시도</button>
@@ -778,6 +780,7 @@ export default function MaruConditionFlow({ flow, onFlowChange, onBack, onSaveNe
       </div>
       {criteria.lease === "전세" && <p className="mcf-note">전세 매물 데이터가 없어 보증금 한도에 맞는 월세 매물로 보여줘요.</p>}
       {listingsError && <p className="mcf-error">매물을 불러오지 못했어요.</p>}
+      {listingsLoading && <Skeleton variant="areaListing" label="매물을 불러오고 있어요." />}
       <ol className="mcf-listings">
         {highlights.map((entry, index) => (
           <ListingCard key={entry.listing.id} item={{ entry, rank: index + 1 }} workCenter={workCenter}
@@ -798,7 +801,8 @@ export default function MaruConditionFlow({ flow, onFlowChange, onBack, onSaveNe
     </div>;
   } else {
     panel = <>
-      <p className="mcf-loading" role="status"><span aria-hidden="true" />{analysis.status === "loading" ? analysis.progress : "생활권을 찾을 수 없어요."}</p>
+      {analysis.status === "loading" ? <Skeleton variant="area" showLabel label={analysis.progress} />
+        : <p className="mcf-loading" role="status">생활권을 찾을 수 없어요.</p>}
       {analysis.status === "done" && <button type="button" className="mcf-secondary" onClick={() => go({ phase: "areas", areaId: null })}>추천 생활권으로</button>}
     </>;
   }

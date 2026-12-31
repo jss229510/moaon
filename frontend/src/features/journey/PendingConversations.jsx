@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { FiLayers, FiMapPin, FiSidebar, FiX } from "react-icons/fi";
+import Skeleton from "../../components/Skeleton";
 import { taskMemory } from "./taskMemory";
 
 export default function PendingConversations({ taskLabel, onResume, busy }) {
@@ -61,7 +62,7 @@ export default function PendingConversations({ taskLabel, onResume, busy }) {
     </header>
     {failed ? <p role="status">목록을 불러오지 못했어요. <button type="button"
       onClick={() => window.dispatchEvent(new Event("maru:refresh-pending"))}>다시 시도</button></p>
-      : !items ? <p role="status">대화를 불러오고 있어요.</p>
+      : !items ? <Skeleton variant="conversation" label="대화를 불러오고 있어요." />
         : !items.length && <p>이어서 할 대화가 없어요.</p>}
     {items?.length > 0 && <ul>{items.map(item => {
       const policy = item.kind === "policy";

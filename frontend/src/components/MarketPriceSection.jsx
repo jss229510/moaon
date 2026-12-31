@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { fetchMarketPrices, findMarketRegion, formatPrice } from "../utils/marketPrices";
 import { loadRecentRegions, subscribeRecentRegions } from "../utils/recentRegionsStore";
 import { loadUserState, saveUserState } from "../utils/userStateSync";
+import Skeleton from "./Skeleton";
 import TrendChart from "./TrendChart";
 import "./MarketPriceSection.css";
 
@@ -410,7 +411,7 @@ function MarketPriceSection({ onNavigate, recommendations }) {
       </div>
 
       {!market || !recommendations ? (
-        <p className="market-empty">시세를 불러오고 있어요.</p>
+        <Skeleton variant="market" label="시세를 불러오고 있어요." />
       ) : cards.length ? (
         <AutoSlider items={cards} getKey={(card) => card.id} renderItem={renderCard} playing={canSlide && isPlaying} />
       ) : (

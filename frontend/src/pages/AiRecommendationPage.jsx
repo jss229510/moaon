@@ -3,6 +3,7 @@
  * 일반 분석은 사용자가 고른 근무지를 기준으로 통근 후보와 최종 순위를 조회합니다.
  */
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import Skeleton from "../components/Skeleton";
 import { flushSync } from "react-dom";
 import { FiSearch } from "react-icons/fi";
 import maruImage from "../assets/maru-beaver.png";
@@ -389,6 +390,7 @@ function MaruMap({ answers, rows, selected, focusNeighborhood, onSelect, onAnswe
     : "장소 검색: 카카오맵";
   return <div className={"maru-map-wrap" + (facilities.size ? " maru-facility-view" : "")}>
     <div ref={mapElement} className="maru-map" aria-label="동네 탐색 지도" />
+    {!ready && !error && <Skeleton variant="fill" className="sk-map" label="지도를 불러오고 있어요." />}
     <div className="maru-map-filters">
       {filters.map((filter, index) => <span key={index}>{filter}</span>)}
       {preview && <span>주변 동네 위치 · 통근 미확인</span>}
@@ -1412,7 +1414,7 @@ function FinalCandidateList({ result, type, selected, onSelect, onEdit, onEditPr
       <p role="status">이전 답변을 확인한 뒤 다시 분석해 주세요.</p>
       <button type="button" onClick={onEdit}>추천 조건 수정</button>
     </>}
-    {status === "loading" && <p role="status">마루가 통근시간과 생활시설 접근성을 비교하고 있어요.</p>}
+    {status === "loading" && <Skeleton variant="candidate" count={4} showLabel label="마루가 통근시간과 생활시설 접근성을 비교하고 있어요." />}
     {(status === "error" || status === "busy") && <>
       <p className="maru-reason" role="status">{status === "busy"
         ? "추천 요청이 많아요. 잠시 후 다시 조회해 주세요." : "최종 추천을 불러오지 못했어요."}</p>
@@ -3988,7 +3990,7 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
             <section id="maru-housing-listing-choices" className="maru-question maru-chat-bubble" aria-label="주택 조건 매물 검색 지역">
               <h2>어느 동네의 매물을 찾아볼까요?</h2>
               <p>예산과 주택 조건을 적용할 동네를 선택해 주세요.</p>
-              {result.status === "loading" && <p role="status">통근 후보를 확인하고 있어요.</p>}
+              {result.status === "loading" && <Skeleton variant="choice" label="통근 후보를 확인하고 있어요." />}
               {["error", "busy"].includes(result.status) && <button type="button" onClick={result.retry}>후보 다시 조회</button>}
               {result.status === "ready" && (housingListingRows.length
                 ? <div className="maru-choices">{housingListingRows.map(row => <button type="button" key={row.regionCode}

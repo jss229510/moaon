@@ -376,10 +376,6 @@
 .journey-import { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 14px; margin: 8px 0; padding: 12px 14px; border: 1px solid #d3d1cc; border-radius: 10px; background: #f1f1ef; }
 .journey-import > div { flex: 1 1 240px; }
 .journey-import p { font-size: .86rem; }
-.journey-loading-note { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 10px; background: #f1f1ef; color: #3d3b38; font-weight: 700; }
-.journey-stage .journey-loading-note { color: #3d3b38; }
-.journey-loading-note span { width: 18px; height: 18px; flex: 0 0 18px; border: 2px solid #d3d1cc; border-top-color: #2a2826; border-radius: 50%; animation: journey-spinner .7s linear infinite; }
-@media (prefers-reduced-motion: reduce) { .journey-loading-note span { animation: none; } }
 
 /* 계약·보증 확인 · 화면에서 바로 서류 올리기 */
 .journey-upload-hint { color: var(--journey-muted); font-size: .78rem; }

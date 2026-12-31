@@ -1,4 +1,5 @@
 import React from "react";
+import { SkeletonText } from "../../components/Skeleton";
 import { amount, isLoanPolicy, loanInterestEstimate } from "./policyCosts.js";
 
 const fields = [
@@ -61,7 +62,7 @@ export default function PolicyCostEstimate({ cost, selected, base, rent, mainten
       <div><dt>일회성 지원</dt><dd>{value(cost.once, blocked ? "—" : "일회성 금액 필요")}</dd></div>
       <div><dt>지원기간 전체 합계</dt><dd>{value(cost.total, blocked ? "—" : cost.once === null || cost.monthly === null ? "지원액 필요" : "기간 필요")}</dd></div>
     </dl>
-    <p className="jpa-calculation-note" role="status">{loading ? "정책 자료를 불러오고 있어요." : error ? "정책 자료를 다시 확인해 주세요." : cost.note}</p>
+    <p className="jpa-calculation-note" role="status">{loading ? <SkeletonText width="14em" label="정책 자료를 불러오고 있어요." /> : error ? "정책 자료를 다시 확인해 주세요." : cost.note}</p>
     {!blocked && selected.map(policy => {
       const missing = fields.filter(([key]) => amount(policy[key]) === null &&
         (key !== "months" || policy.monthlyWon !== 0));

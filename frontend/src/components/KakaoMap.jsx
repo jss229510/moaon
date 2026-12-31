@@ -1,5 +1,6 @@
 // 카카오 지도 컴포넌트를 표시합니다.
 import React, { useEffect, useRef, useState } from "react";
+import Skeleton from "./Skeleton";
 
 const categoryQueries = {
   overview: "주요 시설",
@@ -29,6 +30,7 @@ function KakaoMap({ regionName, categoryId, searchQuery, onPlacesChange, roadvie
   const routeLineRef = useRef(null);
   const routeMarkerRef = useRef(null);
   const [error, setError] = useState("");
+  const [isReady, setIsReady] = useState(false);
   const roadviewElementRef = useRef(null);
   const roadviewRef = useRef(null);
   const roadviewClientRef = useRef(null);
@@ -66,6 +68,7 @@ function KakaoMap({ regionName, categoryId, searchQuery, onPlacesChange, roadvie
             center: new window.kakao.maps.LatLng(center.lat, center.lng),
             level: 6,
           });
+          setIsReady(true);
         }
 
         if (!roadviewRef.current && roadviewElementRef.current) {
@@ -204,6 +207,7 @@ function KakaoMap({ regionName, categoryId, searchQuery, onPlacesChange, roadvie
   return (
     <div className="kakao-map-canvas" aria-label={`${regionName} 지도`} style={{ position: "relative", overflow: "hidden" }}>
       <div ref={mapElementRef} style={{ position: "absolute", inset: 0 }} />
+      {!isReady && <Skeleton variant="fill" className="sk-map" label="지도를 불러오고 있어요." />}
       {roadviewError && <p style={{ position: "absolute", zIndex: 2, top: 56, left: "50%", maxWidth: 300, margin: 0, padding: "8px 10px", borderRadius: 8, background: "var(--color-surface)", color: "#8a4b25", fontSize: 11, lineHeight: 1.45, boxShadow: "0 4px 10px #23222026", transform: "translateX(-50%)" }}>{roadviewError}</p>}
       <div ref={roadviewElementRef} style={{ position: "absolute", zIndex: 3, inset: 0, visibility: isRoadviewOpen ? "visible" : "hidden", pointerEvents: isRoadviewOpen ? "auto" : "none" }}>
         <button
