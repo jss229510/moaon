@@ -7,11 +7,11 @@ import java.time.ZoneOffset;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.server.ResponseStatusException;
 
-class GoogleLinkTicketsTest {
+class SocialLinkTicketsTest {
     @Test
     void ticketsAreSingleUse() {
-        var tickets = new GoogleLinkTickets();
-        var identity = new GoogleTokenVerifier.Identity("subject", "test@example.com", "test");
+        var tickets = new SocialLinkTickets();
+        var identity = new SocialIdentity(SocialProvider.GOOGLE, "subject", "test@example.com", "test");
         String ticket = tickets.issue(identity);
         assertEquals(identity, tickets.consume(ticket));
         assertThrows(ResponseStatusException.class, () -> tickets.consume(ticket));
@@ -27,8 +27,8 @@ class GoogleLinkTicketsTest {
             public Clock withZone(java.time.ZoneId zone) { return this; }
         }
         var clock = new MutableClock();
-        var tickets = new GoogleLinkTickets(clock);
-        String ticket = tickets.issue(new GoogleTokenVerifier.Identity("subject", "test@example.com", "test"));
+        var tickets = new SocialLinkTickets(clock);
+        String ticket = tickets.issue(new SocialIdentity(SocialProvider.GOOGLE, "subject", "test@example.com", "test"));
         clock.now = start.plusSeconds(120);
         assertThrows(ResponseStatusException.class, () -> tickets.consume(ticket));
     }

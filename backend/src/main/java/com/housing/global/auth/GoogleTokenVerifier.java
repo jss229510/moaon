@@ -29,7 +29,7 @@ public class GoogleTokenVerifier {
         this.verifier = verifier;
     }
 
-    public Identity verify(String credential) {
+    public SocialIdentity verify(String credential) {
         if (verifier == null) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Google 로그인이 설정되지 않았습니다.");
         try {
             GoogleIdToken token = verifier.verify(credential);
@@ -42,13 +42,11 @@ public class GoogleTokenVerifier {
                 throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Google 계정 정보를 확인할 수 없습니다.");
             }
             Object name = payload.get("name");
-            return new Identity(subject, email, name instanceof String ? (String) name : "Google 사용자");
+            return new SocialIdentity(SocialProvider.GOOGLE, subject, email, name instanceof String ? (String) name : "Google 사용자");
         } catch (GeneralSecurityException | IllegalArgumentException exception) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Google 인증 정보를 확인할 수 없습니다.");
         } catch (IOException exception) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Google 인증 서비스에 연결할 수 없습니다.");
         }
     }
-
-    public record Identity(String subject, String email, String name) {}
 }

@@ -87,7 +87,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/api/admin/login").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.POST, "/api/users", "/api/users/login", "/api/users/login/google", "/api/users/login/google/link",
+                        .requestMatchers(HttpMethod.POST, "/api/users", "/api/users/login", "/api/users/login/google", "/api/users/login/naver", "/api/users/login/kakao", "/api/users/login/social/link",
                                 "/api/users/email-verifications", "/api/users/email-verifications/confirm").permitAll()
                         .requestMatchers("/api/my/**", "/api/users/me", "/api/users/me/**", "/api/users/{userId}/**").authenticated()
                         .anyRequest().permitAll())

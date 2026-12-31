@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { linkGoogleAccount, loginWithGoogleCode } from "./authStore.js";
+import { linkSocialAccount, loginWithKakaoCode, loginWithGoogleCode, loginWithNaverCode } from "./authStore.js";
 
 test("Google 인증 응답을 서버로 보내고 기존 세션 형식으로 저장한다", async () => {
   const values = new Map();
@@ -32,8 +32,8 @@ test("기존 계정 연결은 두 인증 정보를 보내고 성공 시 세션�
     sent = { path, body: JSON.parse(options.body) };
     return new Response(JSON.stringify({ userId: "known", email: "test@example.com", nickname: "테스트", token: "session" }), { status: 200 });
   };
-  const result = await linkGoogleAccount({ linkTicket: "fake", userId: "known", password: "password" });
-  assert.equal(sent.path, "/api/users/login/google/link");
+  const result = await linkSocialAccount({ linkTicket: "fake", userId: "known", password: "password" });
+  assert.equal(sent.path, "/api/users/login/social/link");
   assert.deepEqual(sent.body, { linkTicket: "fake", userId: "known", password: "password" });
   assert.equal(result.user.userId, "known");
   assert.equal(JSON.parse(values.get("housingServerSession")).token, "session");
@@ -63,4 +63,27 @@ test("기존 계정 충돌 시 연결 확인값만 전달하고 세션은 저장
   assert.equal(result.status, 409);
   assert.equal(result.linkTicket, "test-ticket");
   assert.equal(saved, false);
+});
+
+
+test("네이버와 카카오 인증 코드를 서버로 보내고 이메일이 없으면 안내한다", async () => {
+  globalThis.window = {
+    sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    localStorage: { removeItem() {} },
+  };
+  let sent;
+  globalThis.fetch = async (path, options) => {
+    sent = { path, body: JSON.parse(options.body) };
+    return new Response(JSON.stringify({ status: 422 }), { status: 422 });
+  };
+  const result = await loginWithNaverCode({ code: "code", state: "state", termsAccepted: true });
+  assert.equal(sent.path, "/api/users/login/naver");
+  assert.deepEqual(sent.body, { code: "code", state: "state", termsAccepted: true });
+  assert.equal(result.status, 422);
+  assert.match(result.message, /이메일 제공에 동의/);
+
+  const kakao = await loginWithKakaoCode({ provider: "kakao", code: "code", state: "state", termsAccepted: true });
+  assert.equal(sent.path, "/api/users/login/kakao");
+  assert.deepEqual(sent.body, { code: "code", termsAccepted: true });
+  assert.match(kakao.message, /카카오계정의 이메일/);
 });
