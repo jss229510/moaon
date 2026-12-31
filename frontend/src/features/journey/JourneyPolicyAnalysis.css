@@ -147,3 +147,6 @@
  .jpa-compare > header { flex-wrap: wrap; }
  .journey .jpa-intro h2 { font-size: 24px; }
 }
+
+.jpa-cost dd { text-align: end; word-break: keep-all; }
+.jpa-cost dd small { display: block; font-size: 13px; color: #68635d; font-weight: 400; }

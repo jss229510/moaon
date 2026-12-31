@@ -1037,3 +1037,84 @@
 @media (max-width: 800px) {
   .journey-ranked-map .map-search-map { height: 280px; }
 }
+
+/* 동네 요약과 실거래 카드를 한 축에 맞춰 넓은 화면에서도 가격과 주소를 함께 읽는다. */
+.journey-workspace .journey-found-region,
+.journey-workspace .journey-found-results {
+  max-width: 1480px;
+  margin-inline: auto;
+}
+.journey-found-region h2 { font-size: clamp(24px, 2vw, 34px); letter-spacing: -.035em; }
+.journey-found-results > header { justify-content: flex-start; gap: 10px; }
+.journey-found-results > header span { font-variant-numeric: tabular-nums; }
+.journey-found-list { gap: clamp(12px, 1.4vw, 24px); }
+.journey-found-home,
+.journey-found-home[data-selected="true"] {
+  padding: clamp(18px, 2vw, 32px);
+  background: var(--color-surface, white);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+}
+.journey-found-home[data-selected="true"] { border-color: #494640; }
+.journey-found-home-title > span {
+  padding: 4px 9px;
+  border-radius: 5px;
+  background: #302e2b;
+  color: white;
+  font-weight: 600;
+}
+.journey-found-home dl { row-gap: 18px; }
+.journey-found-home dd { font-variant-numeric: tabular-nums; }
+.journey-found-home dl > div:first-child dd { font-size: clamp(20px, 1.5vw, 26px); line-height: 1.25; }
+
+/* 비교 목록과 지도는 독립적으로 보고, 선택된 카드의 테두리와 라디오 상태를 함께 표시한다. */
+.journey-workspace .journey-explore-split .journey-homes { background: #f6f5f3; }
+.journey-workspace .journey-explore-split .journey-home {
+  margin: 12px;
+  padding: clamp(16px, 1.5vw, 26px);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface, white);
+}
+.journey-workspace .journey-explore-split .journey-home[data-selected="true"] {
+  background: white;
+  border-color: #494640;
+  box-shadow: inset 3px 0 #494640;
+}
+.journey-workspace .journey-explore-split .journey-home dl.journey-metrics {
+  margin-top: 12px;
+  padding: 16px 0;
+  border-block: 1px solid var(--color-border);
+}
+.journey-workspace .journey-explore-split .journey-metrics dd small { font-size: 12px; }
+.journey-workspace .journey-explore-split .journey-home .journey-actions { margin-top: 14px; }
+@media (max-width: 600px) {
+  .journey-workspace .journey-explore-split .journey-home { margin: 8px; }
+  .journey-found-home-title { align-items: center; }
+}
+
+/* 지도 타일 위에서도 선택 여부와 가격을 읽을 수 있게 배경·글자색을 함께 지정한다. */
+.journey-workspace .journey-explore-map .listing-pin-detail {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 9px 12px;
+  border: 1px solid #54514e;
+  border-radius: 9px;
+  background: #fff;
+  color: #252321;
+  font-size: 14px;
+  line-height: 1.35;
+  box-shadow: 0 2px 8px #24222033;
+}
+.journey-workspace .journey-explore-map .listing-pin-detail:is(.active, .selected) {
+  background: #292725;
+  color: #fff;
+  border-color: #292725;
+}
+.journey-workspace .journey-explore-map .listing-pin-detail::after { border-color: inherit; }
+.journey-workspace .journey-explore-map .listing-pin-detail small { color: inherit; font-size: 12px; }
+.journey-workspace .journey-explore-map .listing-pin-detail strong { font-size: inherit; color: inherit; }
+.journey-workspace .journey-explore-split .journey-metrics dt { color: #56534e; font-size: 14px; }
+.journey-workspace .journey-explore-split .journey-metrics dd strong { font-variant-numeric: tabular-nums; }

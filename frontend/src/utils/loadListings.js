@@ -37,7 +37,7 @@ const toWon = value => Number.isFinite(value) && value >= 0 ? Math.round(value *
 const toManwon = value => Number.isFinite(value) ? value / 10000 : null;
 
 export async function loadRentalExamples(search, signal) {
-  if (!/^[0-9]{10}$/.test(search?.regionCode ?? "")) return { status: "unavailable", listings: [] };
+  if (!search?.areaQuery && !/^[0-9]{10}$/.test(search?.regionCode ?? "")) return { status: "unavailable", listings: [] };
   const monthly = search.lease === "월세";
   if (!monthly && search.lease !== "전세") return { status: "unavailable", listings: [] };
   const buildingType = Object.keys(buildingLabels).find(key => buildingLabels[key] === search.building);
@@ -61,9 +61,13 @@ export async function loadRentalExamples(search, signal) {
     preferenceContexts: final?.preferenceContexts ?? {},
     busRouteNumber: final?.busRouteNumber ?? null,
   };
-  const response = await apiRequest("/api/my/rental-examples/search", {
+  const response = await apiRequest("/api/my/rental-examples/search" + (search.areaQuery ? "?" + new URLSearchParams({ area: search.areaQuery }) : ""), {
     method: "POST", body: JSON.stringify(request), signal,
   });
+  return rentalResults(response, request, search);
+}
+
+export function rentalResults(response, request, search = {}) {
   if (!Array.isArray(response?.listings)) throw new Error("실거래 사례 응답을 확인하지 못했어요.");
   const labels = new Map((search.preferences ?? []).map(item => [item.key, item.label]));
   const rentalAnalysisKey = JSON.stringify([request, response.listings.map(item => [item.id, item.lifestyleScore, item.lifestyleRank])]);

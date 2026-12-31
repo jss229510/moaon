@@ -1,0 +1,72 @@
+/* 기존 마루 화면처럼 대화와 지도·조건을 좌우로 나눈다. */
+.direct-search {display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:clamp(12px,1.2vw,24px);width:100%;box-sizing:border-box;margin:0;padding:clamp(12px,1vw,20px);color:#282624;background:#f3f2ef;align-items:stretch}
+.direct-panel {min-width:0;border:1px solid #e4e1dc;border-radius:18px;background:white;overflow:hidden}
+.direct-conversation {display:flex;flex-direction:column;min-height:0}
+.direct-header,.direct-composer {display:flex;align-items:center;gap:12px;padding:16px 20px}
+.direct-header {border-bottom:1px solid #eceae6}
+.direct-header img {width:48px;height:48px;object-fit:contain}
+.direct-search h2,.direct-search h3,.direct-search p {margin:0}
+.direct-search h2 {font-size:clamp(21px,1.6vw,29px);line-height:1.35}
+.direct-search h3 {font-size:16px}
+.direct-header small,.direct-search small {color:#68635d;font-size:clamp(13px,.95vw,16px)}
+.direct-thread {min-height:0;overflow:auto;flex:1;padding:20px;scrollbar-width:thin}
+.direct-thread .direct-user,.direct-thread .direct-reply {width:fit-content;max-width:88%;border-radius:16px;padding:12px 15px;margin:0 0 14px;line-height:1.65;font-size:clamp(16px,1.1vw,19px)}
+.direct-thread .direct-user {margin-left:auto;background:#eae4d7;border-top-right-radius:4px}
+.direct-thread .direct-reply {background:#f5f5f3;border-top-left-radius:4px}
+.direct-row {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;width:100%;border:0;border-bottom:1px solid #eceae6;background:white;color:inherit;padding:clamp(13px,1vw,20px) 12px;font:inherit;font-size:clamp(16px,1.12vw,20px);cursor:pointer}
+.direct-row:hover,.direct-row[aria-pressed=true] {background:#f5f4ef}
+.direct-row small {display:block;margin-top:3px}
+.direct-price {text-align:right;font-weight:650}
+.direct-price small {font-weight:400}
+.direct-confirm,.direct-composer button {background:#282624;color:white}
+.direct-composer {border-top:1px solid #e4e1dc;flex-wrap:wrap}
+.direct-composer label {flex:1}
+.direct-composer label span {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.direct-composer input {box-sizing:border-box;width:100%;border:1px solid #d8d5cf;border-radius:20px;padding:10px 16px;font:inherit}
+.direct-composer button,.direct-confirm {border:0;border-radius:20px;padding:10px 16px;font:inherit;cursor:pointer}
+.direct-composer button:disabled {opacity:.5}
+.direct-composer p {width:100%}
+.direct-side {padding:clamp(16px,1.2vw,24px);display:grid;gap:14px;align-content:start;min-height:0;overflow:auto}
+.direct-map {height:clamp(250px,42dvh,640px);position:relative;border-radius:12px;overflow:hidden;background:#f3f2ee;display:grid;place-items:center}
+.direct-map .listing-pin-map {position:absolute;inset:0;width:100%;height:100%}
+.direct-side section,.direct-side details {background:#f7f7f5;border:1px solid #e7e5df;border-radius:12px;padding:14px 16px}
+.direct-side summary {font-weight:650;cursor:pointer}
+.direct-facts {margin:8px 0 0}
+.direct-facts div {display:flex;justify-content:space-between;gap:16px;padding:7px 0;border-top:1px solid #e8e6e1;font-size:clamp(15px,1vw,18px)}
+.direct-facts dt {color:#635f59;flex-shrink:0}
+.direct-facts dd {margin:0;text-align:right;font-weight:600}
+.direct-confirm {margin-top:10px}
+/* 두 패널은 공통 탐색 바 아래 남은 높이를 쓰고, 긴 목록은 패널 안에서 읽는다. */
+@media(min-width:801px){
+  .direct-search {height:calc(100dvh - 150px);min-height:510px}
+}
+.direct-composer input {min-height:46px;border-radius:14px;font-size:16px}
+.direct-composer button,.direct-confirm {min-height:44px;border-radius:12px}
+.direct-row:focus-visible,.direct-confirm:focus-visible,.direct-composer button:focus-visible {outline:2px solid currentColor;outline-offset:-3px}
+@media(max-width:800px){
+  .direct-search{grid-template-columns:minmax(0,1fr)}
+  .direct-conversation{height:auto;max-height:78dvh}
+  .direct-map{height:clamp(250px,38dvh,380px)}
+  .direct-row{gap:8px}
+  .direct-thread{padding:14px}
+  .direct-side{overflow:visible}
+}
+
+/* 지도와 목록에서 건물 이름과 실거래 가격으로 같은 매물을 식별한다. */
+.direct-map .listing-pin-detail { flex-direction: column; align-items: flex-start; gap: 4px; padding: 8px 10px; border-radius: 8px; }
+.direct-map .listing-pin-detail strong { max-width: 13em; overflow: hidden; text-overflow: ellipsis; }
+.direct-map .listing-pin-detail small { color: inherit; font-size: 11px; font-weight: 500; }
+.direct-options { margin-bottom: 16px; }
+.direct-options button { margin: 0 6px 6px 0; padding: 8px 12px; border: 1px solid #d8d5cf; border-radius: 10px; background: white; color: inherit; cursor: pointer; }
+
+/* 헤더와 탐색 바의 실제 높이를 뺀 공간에서 대화와 지도를 독립적으로 스크롤한다. */
+.housing-app:has(.direct-search, .maru-chat > .maru-layout) { height: 100dvh; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.housing-app:has(.direct-search, .maru-chat > .maru-layout) > main { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
+.housing-app:has(.direct-search, .maru-chat > .maru-layout) > main > :not(.direct-search, .maru-chat) { flex-shrink: 0; }
+.direct-search { flex: 1; min-height: 0; height: auto; grid-template-rows: minmax(0, 1fr); }
+.direct-thread, .direct-side, .direct-search { scrollbar-width: none; }
+.direct-thread::-webkit-scrollbar, .direct-side::-webkit-scrollbar, .direct-search::-webkit-scrollbar { display: none; }
+@media (max-width: 800px) {
+  .direct-search { display: block; overflow-y: auto; }
+  .direct-side { margin-top: 12px; }
+}

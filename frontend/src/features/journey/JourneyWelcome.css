@@ -32,7 +32,8 @@ html:has(.agent-pending[open]), body:has(.agent-pending[open]) { overflow: hidde
 .agent-pending-close { margin-left: auto; width: 44px; }
 .agent-pending h2 { margin: 0; font-size: 19px; letter-spacing: -.04em; }
 .agent-pending header span { color: var(--color-text-muted); font-size: 14px; font-variant-numeric: tabular-nums; }
-.agent-pending ul { min-height: 0; overflow: auto; overscroll-behavior: contain; list-style: none; padding: 0; margin: 0; }
+.agent-pending ul::-webkit-scrollbar { display: none; }
+.agent-pending ul { min-height: 0; overflow: auto; scrollbar-width: none; overscroll-behavior: contain; list-style: none; padding: 0; margin: 0; }
 .agent-pending li { border-bottom: 1px solid var(--color-border); }
 .agent-pending li button {
   width: 100%; display: flex; align-items: flex-start; gap: 12px; padding: 15px 8px;

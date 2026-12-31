@@ -2056,9 +2056,15 @@ const maruChatStyles = `
   .maru-score-series { gap: 4px; }
   .maru-score-series li { min-height: 17px; }
   .maru-score-series .maru-score-track { height: 8px; }
-  @media (min-width: 821px) {
-    .maru-chat .maru-layout { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
-    .maru-chat .maru-layout.maru-results-layout { grid-template-columns: minmax(0, 56fr) minmax(0, 44fr); }
+  .maru-analysis-container > .maru-chat:has(.maru-layout) { flex: 1; min-height: 0; overflow: auto; scrollbar-width: none; }
+  .maru-chat .maru-layout { padding: clamp(12px, 1vw, 20px); gap: clamp(12px, 1.2vw, 24px); }
+  .maru-chat .maru-conversation, .maru-chat .maru-stage { border-radius: 18px; }
+  .maru-chat .maru-conversation { --maru-chat-width: 100%; --maru-chat-inset: 20px; }
+  @media (min-width: 801px) {
+    .maru-analysis-container .maru-chat .maru-layout { height: 100%; min-height: 0; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+    .maru-chat .maru-stage { overflow-y: auto; scrollbar-width: none; }
+    .maru-chat .maru-stage:has(.maru-saved-conditions) { grid-template-rows: auto clamp(250px, 42dvh, 640px) auto; }
+
     .maru-chat .maru-results-layout .maru-stage { grid-template-rows: auto minmax(260px, 1fr); }
     .maru-chat .maru-results-layout .maru-stage:has(.maru-result-detail) { grid-template-rows: auto minmax(260px, 1fr) minmax(200px, .9fr); }
   }
@@ -3538,6 +3544,12 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
   }
 
   function restart() {
+    setSearchAreaCode("ALL");
+    setSkipSavedHousing(false);
+    setPreferencePicking(false);
+    setPreferenceMessage("");
+    setMinutesTarget(null);
+    setFollowupPrompt("");
     setSentAnswers({});
     setPreferenceMessages([]);
     dismissCommuteReply();
@@ -3548,7 +3560,7 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
     setCommuteDraft({});
     setChosenSavedRoom(null);
     setCoordinatorContinued(false);
-    onFlowChange({ started: Boolean(demoScenario), savedAnswers: [], aiCommuteInputs: {}, housingAiReply: null, customEnvironmentPreferences: [],
+    onFlowChange({ started: true, savedAnswers: [], aiCommuteInputs: {}, housingAiReply: null, customEnvironmentPreferences: [],
       environmentPreferenceOrder: [], environmentPreferenceDetails: [], environmentFollowup: null,
       reviewIndex: null, selected: null, showConditions: false, focus: false,
       monthlyCostLimitWon: null, monthlyCostSkipped: false });

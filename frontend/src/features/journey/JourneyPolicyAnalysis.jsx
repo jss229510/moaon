@@ -249,7 +249,7 @@ function PolicyResults({ home, area, conditions, demo, savePending, onChooseHome
             <div><dt>일회성 지원</dt><dd>{money(once)}</dd></div>
             <div><dt>지원기간 전체 합계</dt><dd>{money(total)}</dd></div>
           </dl>
-        </> : <PolicyCostEstimate cost={cost} selected={selected} base={toWon(base)} rent={toWon(rent)}
+        </> : <PolicyCostEstimate cost={cost} selected={selected} base={toWon(base)} rent={toWon(rent)} maintenance={toWon(maintenance)}
           assumptions={assumptions} onChange={changeAssumption} loading={state.loading} error={state.error} />}
         <div className="jpa-selection"><h4>{preview ? "선택한 조합" : "검토할 정책"} <span>{selected.length}</span></h4>
           {selected.length ? <ul>{selected.map(item => <li key={item.id}><div><strong>{item.title}</strong>

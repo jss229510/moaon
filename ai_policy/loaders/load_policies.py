@@ -2,7 +2,7 @@ import json
 import re
 from pathlib import Path
 from datetime import datetime
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import parse_qsl, urlencode, urlsplit
 
 import psycopg
 from psycopg.types.json import Jsonb
@@ -17,8 +17,12 @@ ENV_PATH = ROOT_DIR / "backend/.env"
 def connect_db():
     config = dotenv_values(ENV_PATH)
     
+    # Spring JDBC와 libpq는 접속 세션 이름에 서로 다른 키를 사용한다.
+    uri = urlsplit(config["DB_URL"].removeprefix("jdbc:"))
+    params = [("application_name" if key == "ApplicationName" else key, value)
+              for key, value in parse_qsl(uri.query, keep_blank_values=True)]
     return psycopg.connect(
-        config["DB_URL"].removeprefix("jdbc:"),
+        uri._replace(query=urlencode(params)).geturl(),
         user=config["DB_USERNAME"],
         password=config["DB_PASSWORD"],
         connect_timeout=5
