@@ -14,6 +14,34 @@
         "same_content": true
     },
     {
+        "plcyNo": "20261230005400215200",
+        "plcyNm": "전세사기 피해자 지원(이자및월세/전세보증금이자지원)",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261229005400215157",
+        "plcyNm": "대전 전세사기피해자 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261229005400215156",
+        "plcyNm": "전세보증금 반환보증 보증료 지원사업",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261229005400215151",
+        "plcyNm": "청년 신혼부부 전세자금 대출이자 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
         "plcyNo": "20261224005400214997",
         "plcyNm": "도민 맞춤형 전세피해 예방 교육",
         "original_file": "housing.json",
@@ -340,6 +368,34 @@
         "plcyNm": "신생아 특례 구입·전세대출",
         "original_file": "housing.json",
         "duplicate_file": "jeonse.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261231005400215214",
+        "plcyNm": "청년월세 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261230005400215200",
+        "plcyNm": "전세사기 피해자 지원(이자및월세/전세보증금이자지원)",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261229005400215153",
+        "plcyNm": "(국토부)청년 월세 지원 사업",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261229005400215150",
+        "plcyNm": "대전청년월세지원 사업",
+        "original_file": "housing.json",
+        "duplicate_file": "monthly_rent.json",
         "same_content": true
     },
     {
@@ -970,6 +1026,48 @@
         "plcyNm": "관외 청년 거주정착 지원사업",
         "original_file": "housing.json",
         "duplicate_file": "residence.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261231005400215214",
+        "plcyNm": "청년월세 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261229005400215153",
+        "plcyNm": "(국토부)청년 월세 지원 사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261229005400215151",
+        "plcyNm": "청년 신혼부부 전세자금 대출이자 지원",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261229005400215150",
+        "plcyNm": "대전청년월세지원 사업",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261229005400215137",
+        "plcyNm": "대전 청년하우스 운영",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
+        "same_content": true
+    },
+    {
+        "plcyNo": "20261229005400215128",
+        "plcyNm": "청년 주거급여 분리지급",
+        "original_file": "housing.json",
+        "duplicate_file": "youth.json",
         "same_content": true
     },
     {

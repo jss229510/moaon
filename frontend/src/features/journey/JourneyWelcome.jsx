@@ -30,7 +30,7 @@ function AgentCards({ activeAgent, onSelect, compact = false }) {
   </nav>;
 }
 
-function RequestForm({ onSend, label, placeholder, pending = false, clearOnSend = false, descriptionId }) {
+function RequestForm({ onSend, label, placeholder, pending = false, clearOnSend = false, descriptionId, inputRef }) {
   const [text, setText] = useState("");
   function submit(event) {
     event.preventDefault();
@@ -40,7 +40,7 @@ function RequestForm({ onSend, label, placeholder, pending = false, clearOnSend 
   }
   return <form className="agent-request" onSubmit={submit}>
     <FiMessageCircle className="agent-request-icon" aria-hidden="true" />
-    <input aria-label={label} aria-describedby={descriptionId} value={text} maxLength={500} readOnly={pending}
+    <input ref={inputRef} aria-label={label} aria-describedby={descriptionId} value={text} maxLength={500} readOnly={pending}
       onChange={event => setText(event.target.value)} placeholder={placeholder} />
     <button type="submit" aria-label="요청 보내기" disabled={pending || !text.trim()}><FiArrowUp aria-hidden="true" /></button>
   </form>;
@@ -58,6 +58,8 @@ export default function JourneyWelcome({ activeAgent, currentTaskId, regions, on
   const [isOpen, setIsOpen] = useState(false);
   const [homeHint, setHomeHint] = useState("");
   const homeRequest = useRef(null);
+  const homeInput = useRef(null);
+  const [chooseHomeSearch, setChooseHomeSearch] = useState(false);
   const [pendingChoice, setPendingChoice] = useState(null);
   const [recall, setRecall] = useState(null);
   const [routing, setRouting] = useState(false);
@@ -201,7 +203,19 @@ export default function JourneyWelcome({ activeAgent, currentTaskId, regions, on
     }
   }
 
-  async function routeHome(text) {
+  function startHomeSearch(mode) {
+    const draft = homeInput.current?.value.trim();
+    setChooseHomeSearch(false);
+    if (draft) {
+      routeHome(draft, mode);
+      return;
+    }
+    const text = mode === "direct" ? "지역과 예산으로 매물 찾아줘" : "통근 기준으로 동네 찾아줘";
+    selectAgent("homes", { agent: "homes", text, searchMode: mode });
+  }
+
+  async function routeHome(text, mode = null) {
+    setChooseHomeSearch(false);
     if (homeRequest.current || folding) return;
     const token = getServerSession()?.token;
     if (!token) {
@@ -214,7 +228,7 @@ export default function JourneyWelcome({ activeAgent, currentTaskId, regions, on
     setRouting(true);
     setHomeHint("마루가 어떤 화면에서 도와드릴지 확인하고 있어요.");
     try {
-      if (!demo) {
+      if (!demo && !mode) {
         const result = await taskMemory({ action: "lookup", query: text }, { signal: request.signal });
         if (request.signal.aborted || token !== getServerSession()?.token) return;
         if (result.pending?.length || result.saved?.length) {
@@ -239,11 +253,11 @@ export default function JourneyWelcome({ activeAgent, currentTaskId, regions, on
         method: "POST", body: JSON.stringify({ message: text }), signal: request.signal,
       });
       if (request.signal.aborted || token !== getServerSession()?.token) return;
-      const target = agents.find(agent => agent.id === route?.agent);
+      const target = agents.find(agent => agent.id === (mode ? "homes" : route?.agent));
       if (!target && route?.agent !== "clarify") throw new Error("Invalid journey route");
       const reply = target ? `${target.title} 화면에서 이어갈 수 있어요.`
         : "어떤 일을 먼저 할까요? 원하는 작업을 말하거나 아래 카드를 골라 주세요.";
-      const interpreted = { ...route, text };
+      const interpreted = mode ? { ...route, agent: "homes", searchMode: mode, text } : { ...route, text };
       const message = { id: ++messageId.current, taskId: currentTaskId, text, reply, request: interpreted, options: target ? [target] : agents };
       setHistory(previous => [...previous.slice(-11), message]);
       if (!home) { setHomeHint(""); return; }
@@ -330,12 +344,20 @@ export default function JourneyWelcome({ activeAgent, currentTaskId, regions, on
           <h1 id="agent-home-title">이사 준비, 무엇부터 도와드릴까요?</h1>
           <p id="agent-route-notice">원하는 일을 말하거나, 전에 보던 매물·정책 이름을 입력해 주세요.</p>
         </header>
-        <RequestForm onSend={routeHome} pending={routing} descriptionId="agent-route-notice" label="마루에게 요청하기" placeholder="마루에게 물어보세요" />
+        <RequestForm inputRef={homeInput} onSend={routeHome} pending={routing} descriptionId="agent-route-notice" label="마루에게 요청하기" placeholder="마루에게 물어보세요" />
         {homeHint && <p className="agent-hint" role="status">{homeHint}</p>}
         {memoryOptions}
         </div>
         <div className="agent-home-navigation"><h2>에이전트로 시작하기</h2>
-          <AgentCards onSelect={id => { selectAgent(id, pendingChoice && { ...pendingChoice, agent: id }, pendingChoice ? messageId.current : null); setPendingChoice(null); }} />
+          {chooseHomeSearch && !pendingChoice && !demo ? <div className="agent-cards" aria-label="동네·매물 찾기 방식">
+            <button onClick={() => startHomeSearch("direct")}><strong>지역·예산으로 매물 찾기</strong><small>저장한 주거 조건으로 실거래를 찾아요.</small></button>
+            <button onClick={() => startHomeSearch("commute")}><strong>통근 기준으로 동네 찾기</strong><small>근무지와 이동 시간을 입력해요.</small></button>
+            <button onClick={() => setChooseHomeSearch(false)}>다른 작업 선택</button>
+          </div> : <AgentCards onSelect={id => {
+            if (id === "homes" && !pendingChoice && !demo) { setChooseHomeSearch(true); return; }
+            selectAgent(id, pendingChoice && { ...pendingChoice, agent: id }, pendingChoice ? messageId.current : null);
+            setPendingChoice(null); setChooseHomeSearch(false);
+          }} />}
         </div>
       </div>
     </section>

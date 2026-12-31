@@ -205,6 +205,12 @@ public class MaruChatController {
         return forwardCoordinator("/internal/ai/v1/journey/memory", body, authorization, principal);
     }
 
+    @PostMapping(path = "/api/my/maru/journey/listings", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<byte[]> journeyListings(@RequestBody byte[] body,
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization, Principal principal) {
+        return forwardCoordinator("/internal/ai/v1/journey/listings", body, authorization, principal, true);
+    }
+
     public record JourneyRouteRequest(@NotBlank @Size(max = 500) String message) {}
 
     @PostMapping(path = "/api/my/maru/journey/route", consumes = MediaType.APPLICATION_JSON_VALUE,

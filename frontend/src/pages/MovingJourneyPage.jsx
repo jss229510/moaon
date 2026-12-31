@@ -635,7 +635,7 @@ export default function MovingJourneyPage({
                   {comparison.perHome.map(entry => <HomeCard key={entry.home.id} entry={entry} picked={picked?.id === entry.home.id}
                     onPick={() => pickForComparison(entry.home.id)} onEdit={() => setAdding(entry.home.id)} onRemove={() => removeHome(entry.home)} />)}
                 </div><aside className="journey-explore-map" aria-label="비교 주거지 지도">
-                  {mapHomes.length ? <PropertyPinMap pins={mapHomes} boundsListings={mapHomes} selectedIds={picked ? [picked.id] : []} activeId={picked?.id} onPinClick={home => pickForComparison(home.id)} /> : <div className="journey-map-empty"><h3>지도에 표시할 위치가 없습니다.</h3><p>매물 검색에서 위치 정보가 있는 집을 가져오세요.</p></div>}
+                  {mapHomes.length ? <PropertyPinMap showListingDetails pins={mapHomes} boundsListings={mapHomes} selectedIds={picked ? [picked.id] : []} activeId={picked?.id} onPinClick={home => pickForComparison(home.id)} /> : <div className="journey-map-empty"><h3>지도에 표시할 위치가 없습니다.</h3><p>매물 검색에서 위치 정보가 있는 집을 가져오세요.</p></div>}
                   <p>지도에서 선택한 집은 비교 목록에도 반영됩니다.</p>
                 </aside></div>
               )}

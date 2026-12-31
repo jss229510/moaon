@@ -50,6 +50,7 @@ export async function analyzeSavedHome(home, signal, request = apiRequest, agent
     return policyItems(home, data);
   } catch (error) {
     const messages = {
+      SPRING_UNAVAILABLE: "정책 자료를 불러올 수 없어요. 수집 상태를 확인한 뒤 다시 시도해 주세요.",
       SELECTED_HOME_CHANGED: "저장된 주거지가 변경됐어요. 선택한 집을 확인하고 다시 시도해 주세요.",
       SELECTED_HOME_REGION_REQUIRED: "선택한 집의 주소에서 시도와 시군구를 확인할 수 없어요.",
       AGENT_UNAVAILABLE: "정책 에이전트가 연결되지 않았어요.",

@@ -79,18 +79,36 @@ public final class RentalExampleService {
     }
 
     public Response search(Request request) throws IOException, InterruptedException {
-        Neighborhood neighborhood = catalog.candidatesFor(request.regionCode()).stream()
-                .filter(candidate -> candidate.regionCode().equals(request.regionCode()))
-                .findFirst().orElseThrow(() -> new IllegalArgumentException("지원하는 법정동 코드를 입력해 주세요."));
+        return search(request, null);
+    }
+
+    public Response search(Request request, String area) throws IOException, InterruptedException {
+        List<Neighborhood> scope;
+        if (area == null) {
+            if (request.regionCode() == null) throw new IllegalArgumentException("법정동 코드를 입력해 주세요.");
+            scope = catalog.candidatesFor(request.regionCode()).stream()
+                    .filter(n -> n.regionCode().equals(request.regionCode())).toList();
+        } else {
+            // 같은 이름의 구가 여러 시도에 있으면 임의의 지역을 선택하지 않는다.
+            String label = area.strip().replaceAll("\\s+", " ");
+            scope = catalog.candidatesFor("ALL").stream().filter(n ->
+                    List.of(n.district(), n.name(), n.fullName(), n.displayName(), n.province() + " " + n.district()).contains(label)).toList();
+        }
+        if (scope.isEmpty() || scope.stream().map(n -> n.regionCode().substring(0, 5)).distinct().count() != 1)
+            throw new IllegalArgumentException("시도와 시군구를 함께 입력해 주세요.");
+        Neighborhood first = scope.get(0);
+        String district = first.regionCode().substring(0, 5);
+        Map<String, Neighborhood> byName = new HashMap<>();
+        scope.forEach(n -> byName.put(n.name(), n));
         int limit = request.limit() == null ? DEFAULT_LIMIT : request.limit();
         YearMonth latest = YearMonth.now(ZoneId.of("Asia/Seoul")).minusMonths(1);
-        Market market = loadMarket(neighborhood, request.housing(), latest, limit);
+        Market market = loadMarket(district, byName, request.housing(), latest, limit);
         List<Example> examples = new ArrayList<>();
         for (TradeGroup group : market.groups().stream()
-                .sorted(candidateOrder(neighborhood, request.housing())).limit(limit).toList()) {
+                .sorted(candidateOrder(request.housing())).limit(limit).toList()) {
             ResolvedAddress address = null;
             try {
-                address = addresses.resolve(neighborhood, group.first().type(), group.first().transaction()).orElse(null);
+                address = addresses.resolve(group.neighborhood(), group.first().type(), group.first().transaction()).orElse(null);
             } catch (IOException ignored) {
                 // Retain the historical transaction without inventing an address or coordinates.
             }
@@ -112,15 +130,15 @@ public final class RentalExampleService {
         var rank = NeighborhoodRanker.rank(candidates, comparable, order).confirmed();
         Map<String, NeighborhoodRanker.RankedCandidate> ranks = new HashMap<>();
         rank.candidates().forEach(candidate -> ranks.put(candidate.regionCode(), candidate));
-        List<Listing> results = examples.stream().map(example -> toListing(example, neighborhood, request, ranks, comparable))
+        List<Listing> results = examples.stream().map(example -> toListing(example, example.group.neighborhood(), request, ranks, comparable))
                 .sorted(Comparator.comparing(Listing::lifestyleRank, Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparing(Listing::contractDate, Comparator.nullsLast(Comparator.reverseOrder()))
                         .thenComparing(Listing::id)).toList();
-        return new Response(neighborhood.regionCode(), neighborhood.fullName(), market.firstMonth(), latest,
+        return new Response(scope.size() == 1 ? first.regionCode() : district, area == null ? first.fullName() : area, market.firstMonth(), latest,
                 market.partial(), results, selected.stream().filter(preference -> !comparable.contains(preference)).toList(), walkCalls);
     }
 
-    private Market loadMarket(Neighborhood neighborhood, HousingConditions housing, YearMonth latest, int limit)
+    private Market loadMarket(String district, Map<String, Neighborhood> byName, HousingConditions housing, YearMonth latest, int limit)
             throws IOException, InterruptedException {
         List<BuildingType> types = housing.buildingType() == null ? List.of(BuildingType.values()) : List.of(housing.buildingType());
         Map<String, TradeGroup> groups = new LinkedHashMap<>();
@@ -138,19 +156,20 @@ public final class RentalExampleService {
                 }
                 List<RentTransaction> transactions;
                 try {
-                    transactions = rents.fetchWithinDeadline(type, neighborhood.regionCode().substring(0, 5), month, deadline);
+                    transactions = rents.fetchWithinDeadline(type, district, month, deadline);
                     successes++;
                 } catch (IOException unavailable) {
                     partial = true;
                     continue;
                 }
                 for (RentTransaction transaction : transactions) {
-                    if (!neighborhood.name().equals(NeighborhoodRentAggregator.neighborhoodKey(transaction.neighborhood()))) continue;
+                    Neighborhood neighborhood = byName.get(NeighborhoodRentAggregator.neighborhoodKey(transaction.neighborhood()));
+                    if (neighborhood == null) continue;
                     Trade trade = filter(type, transaction, housing, neighborhood.regionCode());
                     if (trade == null) continue;
                     String groupKey = groupKey(neighborhood, trade);
-                    groups.compute(groupKey, (key, previous) -> previous == null ? new TradeGroup(trade, 1)
-                            : new TradeGroup(newer(previous.first(), trade), previous.count() + 1));
+                    groups.compute(groupKey, (key, previous) -> previous == null ? new TradeGroup(neighborhood, trade, 1)
+                            : new TradeGroup(neighborhood, newer(previous.first(), trade), previous.count() + 1));
                 }
             }
             queriedMonths = offset + 1;
@@ -194,8 +213,8 @@ public final class RentalExampleService {
         return recent.compare(first, second) >= 0 ? first : second;
     }
 
-    private static Comparator<TradeGroup> candidateOrder(Neighborhood neighborhood, HousingConditions housing) {
-        return Comparator.comparing((TradeGroup group) -> KakaoAddressClient.addressQuery(neighborhood,
+    private static Comparator<TradeGroup> candidateOrder(HousingConditions housing) {
+        return Comparator.comparing((TradeGroup group) -> KakaoAddressClient.addressQuery(group.neighborhood(),
                         group.first().type(), group.first().transaction()) == null)
                 .thenComparing(group -> group.first().evaluation().status() != CandidateStatus.MATCHED)
                 .thenComparing(group -> housing.roomType() != null && housing.roomType() != group.first().estimatedRoom())
@@ -295,7 +314,7 @@ public final class RentalExampleService {
                 ranked == null ? null : ranked.rank(), evidence, "RENTAL_TRANSACTION");
     }
 
-    public record Request(@NotNull @Pattern(regexp = "[0-9]{10}") String regionCode,
+    public record Request(@Pattern(regexp = "[0-9]{10}") String regionCode,
                           @NotNull @Valid HousingConditions housing,
                           @Size(max = 10) Set<@NotNull Preference> preferences,
                           @Size(max = 10) List<@NotNull Preference> preferenceOrder,
@@ -336,7 +355,7 @@ public final class RentalExampleService {
 
     record Trade(String id, BuildingType type, LeaseType lease, RentTransaction transaction,
                  NeighborhoodHousingEvaluator.Evaluation evaluation, RoomType estimatedRoom) {}
-    private record TradeGroup(Trade first, int count) {}
+    private record TradeGroup(Neighborhood neighborhood, Trade first, int count) {}
     private record Market(List<TradeGroup> groups, YearMonth firstMonth, boolean partial) {}
     private record Access(String name, int seconds) {}
     private record WalkKey(Point point, Preference preference, PreferenceContext context, String busRouteNumber) {}

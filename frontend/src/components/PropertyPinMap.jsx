@@ -6,19 +6,24 @@ import { loadKakaoMaps } from "../utils/loadKakaoMaps";
 
 const DEFAULT_CENTER = { lat: 36.3622, lng: 127.3562 };
 
-function createPinElement(listing, order, isActive, onClick, comparisonIndex) {
+function createPinElement(listing, order, isActive, onClick, showListingDetails) {
   const pin = document.createElement("button");
   pin.type = "button";
   pin.className = `listing-pin${order ? " selected" : ""}${isActive ? " active" : ""}`;
   pin.setAttribute("aria-label", `${listing.title} ${order ? "선택 해제" : "선택"}`);
   pin.setAttribute("aria-pressed", order ? "true" : "false");
 
-  if (comparisonIndex != null) {
-    const label = String.fromCharCode(65 + comparisonIndex);
-    pin.classList.add("journey-listing-pin");
-    pin.textContent = label;
-    pin.title = listing.title;
-    pin.setAttribute("aria-label", label + " 매물 " + listing.title);
+  if (showListingDetails) {
+    pin.classList.add("listing-pin-detail");
+    const title = document.createElement("strong");
+    title.textContent = listing.title;
+    const terms = document.createElement("small");
+    terms.textContent = listing.lease === "전세"
+      ? `전세 ${listing.deposit.toLocaleString("ko-KR")}만 원`
+      : `보증금 ${listing.deposit.toLocaleString("ko-KR")} · 월세 ${listing.rent.toLocaleString("ko-KR")}만 원`;
+    pin.append(title, terms);
+    pin.setAttribute("aria-label", `${listing.title}, ${terms.textContent}`);
+    pin.setAttribute("aria-pressed", String(isActive));
   } else {
     if (order) {
       const badge = document.createElement("i");
@@ -59,7 +64,7 @@ function createFacilityElement(facility) {
   return label;
 }
 
-function PropertyPinMap({ searchQuery, pins, boundsListings, selectedIds, activeId, comparisonIds, focusRequest, facilities = null, facilityOrigin = null, onLocate, onError, onPinClick, onMapClick }) {
+function PropertyPinMap({ searchQuery, pins, boundsListings, selectedIds, activeId, showListingDetails = false, focusRequest, facilities = null, facilityOrigin = null, onLocate, onError, onPinClick, onMapClick }) {
   const mapElementRef = useRef(null);
   const mapRef = useRef(null);
   const overlaysRef = useRef([]);
@@ -134,13 +139,12 @@ function PropertyPinMap({ searchQuery, pins, boundsListings, selectedIds, active
     if (!isReady) return;
     const { kakao } = window;
     const order = new Map(selectedIds.map((id, index) => [id, index + 1]));
-    const comparisonOrder = new Map(comparisonIds?.map((id, index) => [id, index]));
     overlaysRef.current.forEach((overlay) => overlay.setMap(null));
     overlaysRef.current = pins.map((listing) => {
       const isSelected = order.has(listing.id);
       const overlay = new kakao.maps.CustomOverlay({
         position: new kakao.maps.LatLng(listing.lat, listing.lng),
-        content: createPinElement(listing, order.get(listing.id), listing.id === activeId, (item) => callbacksRef.current.onPinClick(item), comparisonOrder.get(listing.id)),
+        content: createPinElement(listing, order.get(listing.id), listing.id === activeId, (item) => callbacksRef.current.onPinClick(item), showListingDetails),
         yAnchor: 1.25,
         zIndex: listing.id === activeId ? 4 : isSelected ? 3 : 1,
         clickable: true,
@@ -148,7 +152,7 @@ function PropertyPinMap({ searchQuery, pins, boundsListings, selectedIds, active
       overlay.setMap(mapRef.current);
       return overlay;
     });
-  }, [isReady, pins, selectedIds, activeId, comparisonIds]);
+  }, [isReady, pins, selectedIds, activeId, showListingDetails]);
 
   useEffect(() => {
     if (!isReady || !boundsListings.length) return;

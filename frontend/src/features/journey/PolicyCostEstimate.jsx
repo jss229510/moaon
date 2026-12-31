@@ -8,10 +8,16 @@ const fields = [
 ];
 const won = value => value.toLocaleString("ko-KR") + "원";
 
-function LoanEstimate({ policy, base, input, onChange }) {
+function CurrentCost({ base, rent, maintenance }) {
+  if (base != null) return <div><dt>현재 월세 + 관리비</dt><dd>{won(base)}</dd></div>;
+  if (rent != null) return <div><dt>현재 월세</dt><dd>{won(rent)}<small>관리비 미확인</small></dd></div>;
+  return <div><dt>현재 주거비</dt><dd>{maintenance == null ? "월세·관리비 미확인" : "월세 미확인"}</dd></div>;
+}
+
+function LoanEstimate({ policy, base, rent, maintenance, input, onChange }) {
   const result = loanInterestEstimate(input.principal, input.beforeRate, input.afterRate, input.loanMonths);
   return <>
-    <dl className="jpa-cost"><div><dt>현재 월세 + 관리비</dt><dd>{base == null ? "주거비 정보 필요" : won(base)}</dd></div></dl>
+    <dl className="jpa-cost"><CurrentCost base={base} rent={rent} maintenance={maintenance} /></dl>
     <p className="jpa-calculation-note">대출 한도는 월세에서 차감하지 않아요. 같은 대출 잔액에 두 금리를 적용해 이자 차이를 비교할 수 있어요.</p>
     <fieldset className="jpa-assumptions"><legend>대출 이자 가정 계산</legend>
       {[
@@ -36,10 +42,10 @@ function difference(value) {
   return value === 0 ? "차이 없음" : won(Math.abs(value)) + (value > 0 ? " 절감" : " 증가");
 }
 
-export default function PolicyCostEstimate({ cost, selected, base, rent, assumptions, onChange, loading, error }) {
+export default function PolicyCostEstimate({ cost, selected, base, rent, maintenance, assumptions, onChange, loading, error }) {
   const single = selected.length === 1 && selected[0];
   if (single && single.eligibilityCode !== "ineligible" && isLoanPolicy(single)) {
-    return <LoanEstimate policy={single} base={base} input={assumptions[single.id] || {}} onChange={onChange} />;
+    return <LoanEstimate policy={single} base={base} rent={rent} maintenance={maintenance} input={assumptions[single.id] || {}} onChange={onChange} />;
   }
   const monthlyMissing = rent == null ? "월세 정보 필요" : "월 지원액 필요";
   const value = (n, fallback) => n !== null ? won(n) : selected.length ? fallback : "—";
@@ -47,8 +53,8 @@ export default function PolicyCostEstimate({ cost, selected, base, rent, assumpt
     (selected.length > 1 && selected.some(p => p.stacking !== "allowed"));
   return <>
     <dl className="jpa-cost">
-      <div><dt>현재 월세 + 관리비</dt><dd>{base == null ? "주거비 정보 필요" : won(base)}</dd></div>
-      <div><dt>지원 후 예상 월 지출</dt><dd>{value(cost.after, blocked ? "조합 계산 불가" : base == null ? "주거비 정보 필요" : monthlyMissing)}</dd></div>
+      <CurrentCost base={base} rent={rent} maintenance={maintenance} />
+      <div><dt>지원 후 예상 월 지출</dt><dd>{value(cost.after, blocked ? "조합 계산 불가" : rent == null ? "월세 확인 필요" : maintenance == null ? "관리비 확인 필요" : monthlyMissing)}</dd></div>
     </dl>
     <dl className="jpa-savings">
       <div><dt>첫 달 월세 절감액</dt><dd>{value(cost.monthly, blocked ? "—" : monthlyMissing)}</dd></div>

@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -26,12 +27,13 @@ public final class RentalExampleController {
     }
 
     @PostMapping("/search")
-    public ResponseEntity<RentalExampleService.Response> search(@Valid @RequestBody RentalExampleService.Request request) {
+    public ResponseEntity<RentalExampleService.Response> search(@Valid @RequestBody RentalExampleService.Request request,
+            @RequestParam(required = false) String area) {
         if (!inFlight.tryAcquire()) {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).header(HttpHeaders.RETRY_AFTER, "3").build();
         }
         try {
-            return ResponseEntity.ok(service.search(request));
+            return ResponseEntity.ok(service.search(request, area));
         } catch (IllegalArgumentException invalidRegion) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, invalidRegion.getMessage(), invalidRegion);
         } catch (InterruptedException interrupted) {

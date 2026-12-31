@@ -7,6 +7,8 @@ import JourneyWelcome from "./features/journey/JourneyWelcome";
 import { properties } from "./data/housingData";
 import LandingPage from "./pages/LandingPage";
 import { createDemoPlan, demoScenario } from "./pages/MovingJourneyDemo";
+import { wantsDirectListings } from "./features/journey/directListingCriteria";
+import DirectListingSearch from "./features/journey/DirectListingSearch";
 import { listingToHome } from "./features/journey/listingToHome";
 import { mergeRankedHomes } from "./features/journey/mergeRankedHomes";
 import { areaLocation, pickRecommendedListings, RECOMMEND_COUNT } from "./features/journey/recommendListings";
@@ -494,11 +496,13 @@ function App() {
   const openJourneyAgent = (agent, agentRequest = null, taskId = null) => {
     const task = taskId ? { taskId, taskDetail: null } : {};
     const previous = navigationRef.current.agentRequest;
-    if (!agentRequest && activeAgent && previous) agentRequest = { ...previous, agent };
+    if (!agentRequest && agent === "homes" && !navigationRef.current.demoMode) {
+      agentRequest = { agent, searchMode: "choose", text: "동네·매물 찾기", region: previous?.region, rent_manwon: previous?.rent_manwon, deposit_manwon: previous?.deposit_manwon };
+    } else if (!agentRequest && activeAgent && previous) agentRequest = { ...previous, agent };
     if (agent === "homes") {
       const current = navigationRef.current;
-      if (current.step === "journey-analysis") return;
-      if (current.step === "moving-journey" && [1, 2].includes(current.journeyView)) return;
+      if (!agentRequest && current.step === "journey-analysis") return;
+      if (!agentRequest && current.step === "moving-journey" && [1, 2].includes(current.journeyView)) return;
       enterJourneyScreen("journey-analysis", { ...task, demoMode: Boolean(current.demoMode), agentRequest, maruFlow: { ...(agentRequest ? {} : current.maruFlow), started: true } });
     } else if (agent === "policy" || agent === "contract") {
       enterJourneyScreen("moving-journey", { ...task, journeyView: agent === "policy" ? 6 : 3, documentPoint: null, agentRequest });
@@ -820,10 +824,22 @@ function App() {
             onDocuments={() => setStep("journey-documents")}
           />
         )}
-        {!waitingForPlan && step === "journey-analysis" && navigation.agentRequest?.agent === "homes" &&
-          <p className="journey-meta">매물 요청 · {navigation.agentRequest.text}</p>}
-        {!waitingForPlan && step === "journey-analysis" && (
-          <AiRecommendationPage
+        {!waitingForPlan && step === "journey-analysis" && (wantsDirectListings(navigation.agentRequest) && !demoMode ?
+          <DirectListingSearch key={navigation.taskId} request={navigation.agentRequest} onRoute={(id, next) => openJourneyAgent(id, next, id === "homes" ? navigation.taskId : newTaskId())} onSelect={listing => {
+            const parts = listing.location.split(/\s+/);
+            const area = {city: parts.shift(), name: parts.join(" ")};
+            const region = area.city + " " + area.name;
+            const homes = journeyPlan.regions[region]?.homes ?? [];
+            if (!isJourneyStateHydrated || (homes.length >= MAX_JOURNEY_HOMES && !homes.some(h => h.id === listing.id))) {
+              notify("집 비교에 담을 수 있는지 확인해 주세요."); return;
+            }
+            const home = listingToHome(listing);
+            setJourneyPlan(plan => {
+              const group = plan.regions[region] ?? {homes: [], progress: {}};
+              return {...plan, area, regions: {...plan.regions, [region]: {...group, selectedId: home.id, homes: group.homes.some(h => h.id === home.id) ? group.homes : [...group.homes, home]}}};
+            });
+            openJourney(2);
+          }} /> : <AiRecommendationPage
             flow={maruFlow} onFlowChange={updateMaru}
             agentRequest={navigation.agentRequest?.agent === "homes" ? navigation.agentRequest : null}
             onBack={() => goBack(() => openJourney(-1))}

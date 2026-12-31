@@ -17,6 +17,8 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, Validation
 
 from app.orchestration.property_integration import PropertyRegistry, property_registry
 from journey_agent.preference_routes import create_preference_router
+from app.orchestration.direct_listings import direct_listings
+from journey_agent.direct_listings import ListingQuery
 from journey_agent.ranking_routes import create_ranking_router
 
 from app.orchestration.agents import AgentRegistry
@@ -179,6 +181,11 @@ def create_app(orchestrator=None, *, service_token=None, testing=False, property
         return Principal(x_authenticated_user, x_user_authorization)
 
     application.include_router(create_ranking_router(principal))
+
+    @application.post("/internal/ai/v1/journey/listings")
+    async def journey_listings(body: ListingQuery, who: Principal = Depends(principal)):
+        return await direct_listings(body, who)
+
 
     @application.post("/internal/ai/v1/journey/route", response_model=JourneyRoute)
     async def route_journey(body: JourneyRouteRequest, who: Principal = Depends(principal)):
@@ -351,7 +358,7 @@ def load_local_setting(path: Path, key: str) -> None:
 
 
 maru_root = Path(__file__).resolve().parents[1]
-for setting in ("OPENAI_API_KEY", "MARU_STATE_DB", "MARU_SPRING_ORIGIN"):
+for setting in ("OPENAI_API_KEY", "MARU_STATE_DB", "MARU_SPRING_ORIGIN", "MARU_POLICY_ENABLED", "MARU_POLICY_MODE"):
     load_local_setting(maru_root / ".env", setting)
 # 로컬에서는 Spring과 같은 토큰 파일을 사용해 값을 바꿀 때도 두 서버가 일치한다.
 load_local_setting(maru_root.parent / "backend" / ".env", "MARU_SERVICE_TOKEN")
