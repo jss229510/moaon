@@ -5,10 +5,78 @@ from app.orchestration.agents import AgentRegistry
 from app.orchestration.errors import CoordinationError
 from app.orchestration.models import Agent, AgentCall, AgentReply, Property
 
-from .converter import LeaseConversion, convert_lease
-from .inference import LeaseInferenceClient
-from .lease_prompt import LEASE_RULES
+from .converter import LeaseConversion, convert_document, convert_lease
+from .inference import InferenceError, LeaseInferenceClient
+from .lease_prompt import LEASE_RULES, RULES
+from .property_input import NAMES, BuildingDetail, PropertyConversion, RegistryDetail
 from .models import Document, DocumentResult
+
+
+async def analyze_confirmed_document(
+    upload: dict, *, document: Document, as_of: date, client: LeaseInferenceClient
+) -> DocumentResult:
+    converted = convert_document(upload, document=document, as_of=as_of)
+    return await analyze_converted_document(converted, client=client)
+
+
+def _observed(obs):
+    label = f"{obs.page}쪽 {obs.line}줄"
+    d = obs.detail
+    if isinstance(d, RegistryDetail):
+        section = "갑구" if d.section == "A" else "을구"
+        amount = f" 채권최고액 {d.maximumWon:,}원" if d.maximumWon else ""
+        target = f" {d.targetRank}번 말소 후보" if d.targetRank else ""
+        return f"{label} {section} {d.rank}번 {obs.text}({d.date}){amount}{target}"
+    if isinstance(d, BuildingDetail):
+        if d.event == "MAIN_USE":
+            return f"{label} 주용도 {obs.text}"
+        return f"{label} {obs.text}" + (f"({d.date})" if d.date else " 표시")
+    return f"{label} ‘{obs.text}’"
+
+
+async def analyze_converted_document(
+    converted: LeaseConversion | PropertyConversion, *, client: LeaseInferenceClient
+) -> DocumentResult:
+    if isinstance(converted, LeaseConversion):
+        return await analyze_converted_lease(converted, client=client)
+    name = NAMES[converted.document_type]
+    checks = [f"{o.page}쪽 {o.line}줄의 {o.text} 항목은 원문에서 직접 확인해 주세요." for o in converted.manual]
+    if not converted.groups:
+        return DocumentResult(summary=f"{name}에서 자동 분석할 근거를 찾지 못했어요.",
+                              checks=checks + ["원본의 해당 항목과 판독 상태를 확인해 주세요."])
+    if len(converted.groups) + len(checks) > 20:
+        raise InferenceError("TOO_MANY_EVIDENCE_GROUPS")
+    findings = await client.analyze(converted)
+    warnings = []
+    observed = []
+    for group, finding in zip(converted.groups, findings, strict=True):
+        rule = RULES[converted.document_type][finding.rule_id]
+        location = group[int(finding.subject_ref[1:]) - 1]
+        label = f"{location.page}쪽 {location.line}줄 · {rule['topic']}"
+        observed.extend(_observed(o) for o in group if o.detail or o == location)
+        if finding.level in {"CAUTION", "HIGH_RISK"}:
+            level = "높은 위험 신호" if finding.level == "HIGH_RISK" else "주의 신호"
+            warnings.append(f"{label} · {level}")
+        # 허용 문구만 남은 OCR 결과로 현재 권리, 위반 여부, 호실 일치를 확정할 수 없다.
+        facts = rule["facts_to_check"]
+        missing = [facts[i - 1] for i in finding.missing_facts] or facts
+        status = "판단 보류" if finding.level == "UNKNOWN" else "추가 확인"
+        checks.append(f"{label} · {status} ({', '.join(missing)})")
+    deferred = sum(f.level == "UNKNOWN" for f in findings)
+    if deferred == len(findings):
+        headline = f"{name}의 {deferred}개 항목 모두 추가 확인이 필요해요."
+    else:
+        headline = f"{name}에서 주의 신호 {len(warnings)}건, 판단 보류 {deferred}건을 찾았어요."
+    summary = f"{headline} 현재 상태는 별도 확인이 필요해요.\n판독 근거"
+    for fact in observed:
+        if len(summary) + len(fact) > 1460:
+            summary += "\n일부 근거는 생략했어요."
+            break
+        summary += "\n· " + fact
+    return DocumentResult(
+        summary=summary,
+        warnings=warnings, checks=checks,
+    )
 
 
 async def analyze_confirmed_lease(

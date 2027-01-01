@@ -8,7 +8,8 @@ from typing import TYPE_CHECKING, Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
-from .lease_prompt import SYSTEM_PROMPT
+from .lease_prompt import PROMPTS
+from .property_input import ITEMS, PropertyConversion, group_observations
 
 if TYPE_CHECKING:
     from .models import Document
@@ -80,7 +81,7 @@ class LeaseConversion:
 
 def lease_messages(item: dict) -> list[dict[str, str]]:
     return [
-        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "system", "content": PROMPTS[item["document_type"]]},
         {"role": "user", "content": json.dumps(item, ensure_ascii=False, separators=(",", ":"))},
     ]
 
@@ -143,7 +144,7 @@ def _clauses(raw: object) -> tuple[tuple[str, ...], ...]:
     return tuple(tuple(g) for g in groups)
 
 
-def convert_lease(upload: dict, *, document: "Document", as_of: date) -> LeaseConversion:
+def convert_document(upload: dict, *, document: "Document", as_of: date) -> LeaseConversion | PropertyConversion:
     """선택한 서류와 같은 소유자 범위에서 받은 확정 응답만 전달한다. DB 조회나 추론은 하지 않는다."""
     if type(as_of) is not date:
         raise LeaseConversionError("INVALID_AS_OF")
@@ -151,15 +152,24 @@ def convert_lease(upload: dict, *, document: "Document", as_of: date) -> LeaseCo
         raise LeaseConversionError("DOCUMENT_MISMATCH")
     progress = upload.get("progress")
     verification = upload.get("verification")
+    if document.checklist_stage == "PRE_CONTRACT":
+        expected = ITEMS.get(document.item_id)
+    else:
+        expected = "LEASE_CONTRACT" if document.checklist_stage == "CONTRACT" and document.item_id == "2" else None
     if not (
-        document.can_analyze() and document.checklist_stage == "CONTRACT" and document.item_id == "2"
-        and isinstance(progress, dict) and progress.get("documentTypeCode") == "LEASE_CONTRACT"
+        document.can_analyze() and expected
+        and isinstance(progress, dict) and progress.get("documentTypeCode") == expected
         and progress.get("stage") == document.checklist_stage and progress.get("itemId") == document.item_id
         and progress.get("detailedAnalysisAllowed") is True
         and progress.get("ocrStatus") == progress.get("classificationStatus") == "COMPLETED"
         and isinstance(verification, dict) and verification.get("confirmed") is True
     ):
         raise LeaseConversionError("LEASE_NOT_CONFIRMED")
+    if expected != "LEASE_CONTRACT":
+        try:
+            return group_observations(expected, upload.get("observations", []), as_of)
+        except ValueError:
+            raise LeaseConversionError("INVALID_OBSERVATIONS") from None
     fields = upload.get("fields")
     if not isinstance(fields, dict):
         raise LeaseConversionError("INVALID_LEASE_FIELDS")
@@ -168,3 +178,10 @@ def convert_lease(upload: dict, *, document: "Document", as_of: date) -> LeaseCo
     except ValidationError:
         raise LeaseConversionError("INVALID_LEASE_FIELDS") from None
     return LeaseConversion(as_of, lease, _clauses(fields.get("specialClauses")))
+
+
+def convert_lease(upload: dict, *, document: "Document", as_of: date) -> LeaseConversion:
+    converted = convert_document(upload, document=document, as_of=as_of)
+    if not isinstance(converted, LeaseConversion):
+        raise LeaseConversionError("LEASE_NOT_CONFIRMED")
+    return converted

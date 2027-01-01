@@ -7,6 +7,7 @@ import DocumentFileIcon from "../components/DocumentFileIcon";
 import { loadUserState, saveUserState } from "../utils/userStateSync";
 import "./DocumentsPage.css";
 import DocumentReviewModal from "../features/contracts/DocumentReviewModal";
+import DocumentRiskPanel from "../features/contracts/DocumentRiskPanel";
 import { ArchiveTools } from "../features/contracts/ArchiveTools";
 
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -46,76 +47,74 @@ function ShareDialog({ request, busy, onApply, onDismiss }) {
   );
 }
 
-function TaxChecklist({ item, busy, onCheck }) {
-  const { id, name, checked, parts, legacyCount } = item;
-  const ready = parts.filter(part => part.checked).length;
+const statusNames = {
+  VERIFIED: "서류 확인 완료", MANUAL: "직접 체크", NEEDS_REVIEW: "확인 필요", EMPTY: "미준비",
+};
+
+function CheckRow({ item, busy, onCheck, onRegister, onView, expanded, onExpand, panelId }) {
+  const { id, name, parts, checked, status, file, count, mismatch } = item;
+  const verified = status === "VERIFIED";
+  const ready = parts?.filter(part => part.checked).length;
   const partial = ready === 1;
-  const [open, setOpen] = useState(partial || legacyCount > 0);
   const box = useRef(null);
-  const panelId = React.useId();
-  useEffect(() => {
-    box.current.indeterminate = partial;
-    if (partial || legacyCount) setOpen(true);
-  }, [partial, legacyCount]);
-  return (
-    <li className={`doc-tax ${checked ? "is-ready" : partial ? "is-partial" : ""}`}>
-      <label className="doc-check-label">
-        <input ref={box} type="checkbox" checked={checked} disabled={busy}
-          onChange={event => onCheck(id, event.target.checked)} />
-        <b>{name}</b>
-      </label>
-      <button type="button" aria-expanded={open} aria-controls={panelId}
-        aria-label={`납세증명서 세부 항목 ${ready}/2 ${open ? "접기" : "펼치기"}`}
-        onClick={() => setOpen(!open)}>{ready}/2 <span aria-hidden="true">{open ? "⌃" : "⌄"}</span></button>
-      <div id={panelId} hidden={!open} className="doc-tax-parts">
-        {parts.map(part => (
-          <label className="doc-check-label" key={part.id}>
-            <input type="checkbox" checked={part.checked} disabled={busy}
-              onChange={event => onCheck(part.id, event.target.checked)} />
-            {part.name}
-            {part.count > 0 && <small>파일 {part.count}개 {part.mismatch ? "· 분류 불일치" : part.classified ? "· 분류됨" : ""}</small>}
-          </label>
-        ))}
-        {partial && <p role="status">{parts.find(part => !part.checked).name}가 더 필요해요.</p>}
-        {legacyCount > 0 && <p>기존 파일 {legacyCount}개는 국세와 지방세 구분이 없어요. 내용을 확인한 뒤 직접 체크해 주세요.</p>}
-      </div>
-    </li>
-  );
+  useEffect(() => { box.current.indeterminate = partial; }, [partial]);
+  const detail = parts ? `${ready}/2 준비`
+    : mismatch ? "분류 불일치 · 파일 연결을 확인하세요"
+    : id === "fixedDate" ? "부여 내역을 직접 확인하세요"
+    : count > 0 ? `파일 ${count}개` : "";
+  const action = parts ? (expanded ? "접기" : "확인") : file ? "보기" : "등록";
+  return <div className="doc-check-row" data-status={status}>
+    <label className="doc-check-label">
+      <input ref={box} type="checkbox" checked={checked} disabled={busy || verified}
+        aria-label={name} title={verified ? "일치하는 서류가 연결되어 있어요." : "직접 체크"}
+        onChange={event => onCheck(id, event.target.checked, parts)} />
+      <span><b>{name}</b>{detail && <small>{detail}</small>}</span>
+    </label>
+    {status ? <em className="doc-badge">{statusNames[status]}</em> : <SkeletonText width="4em" />}
+    <button type="button" disabled={busy} aria-label={name + " " + action}
+      aria-expanded={expanded} aria-controls={panelId}
+      onClick={parts ? onExpand : file ? () => onView(file) : () => onRegister(id)}>{action}</button>
+  </div>;
 }
 
-function StageChecklist({ group, busy, loading, onCheck }) {
+function TaxChecklist({ item, ...actions }) {
+  const { parts, legacyCount } = item;
+  const [open, setOpen] = useState(false);
+  const panelId = React.useId();
+  const missing = parts.filter(part => !part.checked);
+  useEffect(() => {
+    if (item.status === "NEEDS_REVIEW" || legacyCount) setOpen(true);
+  }, [item.status, legacyCount]);
+  return <li className="doc-tax">
+    <CheckRow item={item} {...actions} expanded={open} onExpand={() => setOpen(!open)} panelId={panelId} />
+    <div id={panelId} hidden={!open} className="doc-tax-parts">
+      {parts.map(part => <CheckRow key={part.id} item={part} {...actions} />)}
+      {missing.length === 1 && <p role="status">{missing[0].name} 준비 여부를 확인해 주세요.</p>}
+      {legacyCount > 0 && <p>기존 파일 {legacyCount}개는 국세와 지방세 구분이 없어요. 내용을 확인한 뒤 직접 체크해 주세요.</p>}
+    </div>
+  </li>;
+}
+
+function StageChecklist({ group, loading, failed, onRetry, ...actions }) {
   const { title, items, completed, optional } = group;
+  const percent = Math.round(100 * completed / items.length);
   return (
     <section className="doc-card doc-stages">
       <div className="doc-check-head">
-        <h2 aria-live="polite">{title}</h2>
-        <span>{optional && "선택 "}{loading ? <SkeletonText width="4em" /> : `${completed} / ${items.length} 준비`}</span>
+        <h2>{title}</h2>
+        <span role="status">{optional && "선택 "}{failed ? "조회 실패" : loading ? <SkeletonText width="4em" /> : `${completed} / ${items.length} 준비 · ${percent}%`}</span>
       </div>
       <div className="doc-progress" role="progressbar" aria-label={title + " 준비율"}
-        aria-valuenow={completed} aria-valuemin={0} aria-valuemax={items.length}>
+        aria-valuenow={loading || failed ? undefined : completed} aria-valuemin={0} aria-valuemax={items.length}>
         <div key={title} style={{ transform: `scaleX(${completed / items.length})` }} />
       </div>
-      <p>준비 여부와 서류 분류는 별개예요. 확정일자는 부여 내역을 확인한 뒤 직접 체크하세요.</p>
-      <ul className="doc-check-items">
-        {items.map(item => {
-          const { id, name, count, checked, classified, mismatch } = item;
-          if (item.parts) return <TaxChecklist key={id} item={item} busy={busy} onCheck={onCheck} />;
-          return (
-          <li key={id} className={checked ? "is-ready" : undefined}>
-            <label className="doc-check-label">
-              <input type="checkbox" checked={checked} disabled={busy}
-                onChange={(event) => onCheck(id, event.target.checked)} />
-              <span>
-                <b>{name}</b>
-                {count > 0 && <small>파일 {count}개</small>}
-              </span>
-            </label>
-            {mismatch ? <em className="pending">분류 불일치</em>
-              : classified && <em className="done">분류됨</em>}
-          </li>
-          );
-        })}
-      </ul>
+      {failed ? <p role="alert">준비 현황을 불러오지 못했어요. <button type="button" onClick={onRetry}>다시 조회</button></p> :
+        <ul className="doc-check-items">
+          {items.map(item => item.parts
+            ? <TaxChecklist key={item.id} item={item} {...actions} />
+            : <li key={item.id}><CheckRow item={item} {...actions} /></li>)}
+        </ul>}
+      <p>파일 없이도 직접 체크할 수 있어요. ‘서류 확인 완료’는 서류 종류가 일치한다는 뜻이에요. AI 위험 분석 결과는 별도로 확인하세요.</p>
     </section>
   );
 }
@@ -162,9 +161,15 @@ function DocumentsPage({ onNotify, embedded = false, children, agentRequest, doc
   const [policies, setPolicies] = useState([]);
   const [fileTypes, setFileTypes] = useState({});
   const [checks, setChecks] = useState({});
+  const [snapshot, setSnapshot] = useState(null);
+  const [statusFailed, setStatusFailed] = useState(false);
+  const [statusLoading, setStatusLoading] = useState(true);
+  const [retry, setRetry] = useState(0);
   const [sharing, setSharing] = useState(null);
   const [uploadTarget, setUploadTarget] = useState(documentPoint?.target ?? ({ lease: "2", registry: "registry", building: "building" })[agentRequest?.document] ?? "");
   const [loading, setLoading] = useState(true);
+  const [initialFailed, setInitialFailed] = useState(false);
+  const [reload, setReload] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [analysis, setAnalysis] = useState(null);
@@ -211,19 +216,37 @@ function DocumentsPage({ onNotify, embedded = false, children, agentRequest, doc
         }
         if (file && embedded && reviewVersion.current === 0) openPreview(file, false);
       })
-      .catch(() => { if (!cancelled) setError("서류 목록을 불러오지 못했어요. 로그인 상태와 서버 연결을 확인해 주세요."); })
+      .catch(() => { if (!cancelled) setInitialFailed(true); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, []);
+  }, [reload]);
 
   const saveDocuments = (changes) => saveUserState("documents", {
     _fileTypes: fileTypes, _checks: checks, ...changes,
   });
 
+  // 저장 요청이 끝나고 목록 또는 직접 체크가 바뀐 뒤에만 다시 조회한다.
+  useEffect(() => {
+    if (loading || initialFailed) return;
+    const controller = new AbortController();
+    setStatusLoading(true);
+    setStatusFailed(false);
+    apiRequest("/api/my/contract-files/checklist-status", { signal: controller.signal })
+      .then(result => {
+        if (!result?.items || !result?.taxParts) throw new Error("서류 준비 상태 누락");
+        if (!controller.signal.aborted) setSnapshot(result);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) { setStatusFailed(true); setSnapshot(null); }
+      })
+      .finally(() => { if (!controller.signal.aborted) setStatusLoading(false); });
+    return () => controller.abort();
+  }, [loading, initialFailed, files, fileTypes, checks, retry]);
+
   const offerSharing = (id, fileIds = []) => {
     const policy = policies.find(rule => rule.itemId === String(id));
     const candidate = sharingCandidate(overview.groups, id, fileIds);
-    if (!policy?.shareTargets.includes(String(candidate?.target.id))) return;
+    if (!policy?.shareTargets?.includes(String(candidate?.target.id))) return;
     if (candidate) setSharing({ ...candidate, fileIds });
   };
 
@@ -242,16 +265,15 @@ function DocumentsPage({ onNotify, embedded = false, children, agentRequest, doc
     }
   };
 
-  const changeCheck = async (id, checked) => {
-    const next = changePreparation(checks, id, checked);
+  const changeCheck = async (id, checked, parts) => {
+    const next = changePreparation(checks, id, checked, parts);
     setBusy(true);
     setError("");
-    setChecks(next);
     try {
       await saveDocuments({ _checks: next });
+      setChecks(next);
       if (checked) offerSharing(id);
     } catch {
-      setChecks(checks);
       setError("체크 상태를 저장하지 못했어요. 다시 시도해 주세요.");
     } finally {
       setBusy(false);
@@ -280,21 +302,14 @@ function DocumentsPage({ onNotify, embedded = false, children, agentRequest, doc
     setChecks(restoreChecks(saved?._checks));
   };
 
-  const onSaved = async stored => {
-    const target = queue[0].target ?? (stored.progress.itemId === "2" ? 2 : undefined);
+  const onSaved = stored => {
+    const target = queue[0].target ?? allItems.find(item => String(item.id) === stored.progress.itemId)?.id;
     setQueue(list => list.slice(1));
     setFiles(list => [stored,...list]);
     if (target != null) {
-      const next = { ...fileTypes, [stored.fileId]: target };
-      const nextChecks = { ...checks };
-      setFileTypes(next);
-      if (nextChecks[target] === false && target !== "fixedDate") {
-        delete nextChecks[target];
-        setChecks(nextChecks);
-        try { await saveDocuments({ _fileTypes:next, _checks:nextChecks }); }
-        catch { setError("서류는 저장했지만 준비 체크를 갱신하지 못했어요."); }
-      }
-      if (queue.length === 1) offerSharing(target,[stored.fileId]);
+      setFileTypes(current => ({ ...current, [stored.fileId]: target }));
+      if (queue.length === 1 && reviewForFile(stored,target,policies).verified === target)
+        offerSharing(target,[stored.fileId]);
     }
     onNotify?.("확인한 마스킹본을 저장했어요.");
   };
@@ -312,7 +327,7 @@ function DocumentsPage({ onNotify, embedded = false, children, agentRequest, doc
       if (analysisFile?.fileId === file.fileId) { setAnalysis(null); setAnalysisFile(null); }
       const stored = await apiRequest("/api/my/contract-files");
       setFiles(stored);
-      if (target != null) offerSharing(target, [file.fileId]);
+      if (target != null && reviewForFile(file,target,policies).verified === target) offerSharing(target, [file.fileId]);
     } catch (failure) {
       setError(failure.message || "서류 연결 상태를 다시 확인해 주세요.");
     } finally { setBusy(false); }
@@ -425,19 +440,25 @@ function DocumentsPage({ onNotify, embedded = false, children, agentRequest, doc
 
   const reviews = Object.fromEntries(files.map(file =>
     [file.fileId, reviewForFile(file, fileTypes[file.fileId], policies)]));
-  const verifiedFiles = Object.fromEntries(files.map(({ fileId }) => [fileId, reviews[fileId].verified]));
-  const overview = summarizeStages(files, fileTypes, verifiedFiles, checks);
+  const overview = summarizeStages(files, fileTypes, reviews, snapshot);
+  const pending = loading || statusLoading;
   const allItems = overview.groups.flatMap(group => group.items.flatMap(item => item.parts ?? [item])
     .map(item => ({ ...item, step: group.step })));
   const uploadItems = overview.groups[activeStage].items.flatMap(item => item.parts ?? [item]);
   const uploadPolicy = policies.find(policy => Object.hasOwn(policy.targets, uploadTarget));
   const warnings = Array.isArray(analysis?.warnings) ? analysis.warnings : [];
 
+  if (initialFailed) return <section className="doc-page">
+    <p className="doc-error" role="alert">서류 목록을 불러오지 못했어요. 로그인 상태와 서버 연결을 확인해 주세요.
+      <button type="button" onClick={() => { setLoading(true); setInitialFailed(false); setReload(n => n + 1); }}>다시 조회</button>
+    </p>
+  </section>;
+
   const stageNavigation = (
     <div className="doc-stage-overview">
       <div className="doc-total" role="status">
         <strong>전체 준비율 <small>선택 항목 포함</small></strong>
-        <span>{loading ? <SkeletonText width="7em" /> : <>{overview.completed} / {overview.total}개
+        <span>{statusFailed ? "조회 실패" : pending ? <SkeletonText width="7em" /> : <>{overview.completed} / {overview.total}개
           <b>{Math.round(100 * overview.completed / overview.total)}%</b></>}</span>
       </div>
       <nav className="doc-steps" aria-label="계약 단계별 서류">
@@ -446,7 +467,7 @@ function DocumentsPage({ onNotify, embedded = false, children, agentRequest, doc
             disabled={busy} onClick={() => { reviewVersion.current++; previewRequest.current++; setPreview(null); setPreviewLoading(false); remember({ stage: index, target: "" }); setActiveStage(index); setUploadTarget(""); setAnalysis(null); setAnalysisFile(null); }}>
             <i aria-hidden="true">{completed === items.length ? "✓" : index + 1}</i>
             {step}
-            <small>{loading ? <SkeletonText width="2.5em" /> : `${completed} / ${items.length}`}</small>
+            <small>{statusFailed ? "—" : pending ? <SkeletonText width="2.5em" /> : `${completed} / ${items.length}`}</small>
             <span className="doc-step-meter" aria-hidden="true">
               <span style={{ transform: `scaleX(${completed / items.length})` }} />
             </span>
@@ -459,7 +480,7 @@ function DocumentsPage({ onNotify, embedded = false, children, agentRequest, doc
   return <section className={`doc-page${embedded ? " is-embedded" : ""}`}>
     {agentRequest && <p className="journey-meta">검토 요청 · {agentRequest.text}</p>}
     {embedded ? stageNavigation : (
-      <PageHeader title="서류 검토" description="단계별로 서류를 연결하고 준비 상태와 분류 결과를 확인하세요.">
+      <PageHeader title="서류 검토" description="준비한 서류를 등록하거나, 파일 없이 직접 체크해 보세요.">
         {stageNavigation}
       </PageHeader>
     )}
@@ -471,6 +492,9 @@ function DocumentsPage({ onNotify, embedded = false, children, agentRequest, doc
       <p className="doc-security-note">개인정보를 가린 참고용 열람본입니다. 실제 조건은 보유한 원본과 대조하세요.</p>
     </aside>}
     <div className={embedded ? "doc-review-results" : undefined}>
+    {!loading && <DocumentRiskPanel key={activeStage} stage={activeStage} files={files}
+      requested={agentRequest?.document} busy={busy || queue.length > 0}
+      onRegister={chooseFile} onView={openPreview} />}
     <div className="doc-main-grid">
       <section className="doc-card"><h2>서류 업로드</h2><div className="doc-upload-zone" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); uploadFiles(Array.from(event.dataTransfer.files)); }}><span className="doc-upload-icon" aria-hidden="true">＋</span><h3>계약서 또는 서류를 올려주세요</h3><p>파일을 연결하면 준비 목록에 표시돼요.</p>
         <select className="doc-upload-target" aria-label="업로드할 체크리스트 항목" value={uploadTarget}
@@ -514,7 +538,9 @@ function DocumentsPage({ onNotify, embedded = false, children, agentRequest, doc
           })}</ul> : <p>아직 업로드한 파일이 없어요.</p>}
         </div>
       </section>
-      <StageChecklist group={overview.groups[activeStage]} busy={busy || loading} loading={loading} onCheck={changeCheck} />
+      <StageChecklist group={overview.groups[activeStage]} busy={busy || pending} loading={pending}
+        failed={statusFailed} onRetry={() => setRetry(n => n + 1)} onCheck={changeCheck}
+        onView={openPreview} onRegister={chooseFile} />
     </div>
     <section className="doc-card doc-summary">
       <div className="doc-summary-head"><h2>서류 검토</h2>

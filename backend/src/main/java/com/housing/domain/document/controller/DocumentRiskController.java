@@ -1,0 +1,80 @@
+package com.housing.domain.document.controller;
+
+import com.housing.domain.document.service.DocumentFileService;
+import com.housing.global.auth.LocalAuthService;
+import java.util.Set;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.*;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+/** 자체 모델의 비동기 분석. 기존 계약서 요약과 수명 및 저장 경로를 공유하지 않는다. */
+@RestController
+@RequestMapping("/api/my/contract-files/{fileId}")
+@RequiredArgsConstructor
+public class DocumentRiskController {
+    private final LocalAuthService auth;
+    private final DocumentFileService files;
+    private final DocumentRiskClient client;
+    private final ObjectMapper mapper;
+
+    private String owner(String authorization, String fileId) {
+        if (authorization == null || !authorization.startsWith("Bearer "))
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        String login = auth.requireUser(authorization.substring(7)).userId();
+        if (!fileId.matches("[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}[.]pdf"))
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        return login;
+    }
+
+    // 마루가 같은 사용자 인증으로 접수·조회 시마다 다시 확인하는 단일 서류 조회 경로.
+    @GetMapping("/risk-input")
+    public ResponseEntity<JsonNode> input(@RequestHeader(value="Authorization", required=false) String authorization,
+            @PathVariable String fileId, @RequestParam(defaultValue="false") boolean evidence) {
+        String login = owner(authorization, fileId);
+        var file = files.requireUpload(login, fileId);
+        var progress = files.progress(file, files.targets(login));
+        var details = files.details(file);
+        boolean supported = switch (progress.documentTypeCode()) {
+            case LEASE_CONTRACT -> progress.canAnalyzeLease();
+            case REAL_ESTATE_REGISTER -> "registry".equals(progress.itemId());
+            case BUILDING_REGISTER -> "building".equals(progress.itemId());
+            default -> false;
+        };
+        if (!supported || !progress.detailedAnalysisAllowed()
+                || !details.at("/verification/confirmed").isBoolean()
+                || !details.at("/verification/confirmed").booleanValue())
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "확인 후 저장한 분석 대상 서류를 선택하세요.");
+
+        var body = mapper.createObjectNode().put("owner", login);
+        var upload = body.putObject("upload").put("fileId", fileId)
+                .put("size", file.getFileSize()).put("contentType", file.getFileType());
+        upload.set("progress", mapper.valueToTree(progress));
+        upload.putObject("verification").put("confirmed", true);
+        if (evidence && progress.canAnalyzeLease()) {
+            var fields = upload.putObject("fields");
+            for (String key : Set.of("leaseType", "monthlyRentWon", "depositWon", "maintenanceFeeWon",
+                    "startDate", "endDate", "specialClauses")) {
+                if (details.path("fields").has(key)) fields.set(key, details.path("fields").get(key));
+            }
+        } else if (evidence && details.has("observations")) {
+            upload.set("observations", details.get("observations"));
+        }
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
+    }
+
+    @PostMapping("/risk-jobs/{requestId}")
+    public ResponseEntity<JsonNode> submit(@RequestHeader(value="Authorization", required=false) String authorization,
+            @PathVariable String fileId, @PathVariable UUID requestId) {
+        return client.forward(owner(authorization, fileId), authorization, fileId, requestId, true);
+    }
+
+    @GetMapping("/risk-jobs/{jobId}")
+    public ResponseEntity<JsonNode> status(@RequestHeader(value="Authorization", required=false) String authorization,
+            @PathVariable String fileId, @PathVariable UUID jobId) {
+        return client.forward(owner(authorization, fileId), authorization, fileId, jobId, false);
+    }
+}

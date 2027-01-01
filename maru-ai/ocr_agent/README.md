@@ -1,56 +1,42 @@
 # MOAON 서류 분석 에이전트
 
-이 폴더는 판독된 서류 정보를 바탕으로 계약 전·계약 단계의 분석을 담당한다. 계약서 특약 추론은 여기에서 관리하고 학습 코드와 합성 데이터는 별도 실험 폴더에서 관리한다.
+이 폴더는 판독된 서류 정보를 바탕으로 계약 전·계약 단계의 분석을 담당한다. 임대차계약서, 등기부등본, 건축물대장의 추론을 여기에서 관리하고 학습 코드와 합성 데이터는 별도 실험 폴더에서 관리한다.
 
-## 팀원용 H200 연결 방법
+## 팀원과 배포 서버의 공통 사용 방법
 
-팀원은 [Connect-LeaseApi.ps1](Connect-LeaseApi.ps1)로 **공용 API 상태를 먼저 확인**한다. 꺼져 있을 때만 직접 시작하고, 이미 실행 중이면 자기 PC에서 연결한다. 공용 모델은 Qwen3-8B와 2차 LoRA를 사용한다. 팀 공용 Ollama 포트(`11702`)는 사용하지 않는다.
+기존 터널을 사용했다면 해당 PowerShell 창을 닫고 최신 코드로 새 터미널에서 마루를 실행한다. 팀원 PC와 배포 서버 모두 요청 시 자동으로 연결한다.
 
-1. WireGuard를 켜고 Windows PowerShell 5.1 이상에서 저장소 최상위 폴더를 연다. VS Code의 SSH 원격 터미널 대신 **내 PC의 PowerShell**을 쓴다.
-2. 처음에는 `ssh H200_Server`로 학원에서 안내한 서버와 계정을 확인하고 `exit`로 나온다. 스크립트는 호스트 키가 확인되어 있고 비밀번호 입력 없이 접속할 수 있는 Windows OpenSSH 설정을 사용한다.
-3. 아래 명령으로 H200의 상태를 조회한다. 이 단계에서는 GPU에 모델을 올리거나 로컬 터널을 열지 않는다.
+1. 마루를 실행하는 환경에서 WireGuard와 `H200_Server` SSH 연결을 준비한다. 호스트 키 확인과 비대화식 SSH 인증이 필요하다. 웹사이트 방문자는 별도 설정이 필요 없다.
+2. 팀원은 로컬 VS Code에서 `maru-ai` 폴더의 PowerShell을 열고 기존 방식으로 마루를 실행한다. 배포 환경에서도 동일하게 `LeaseInferenceClient.from_env()`를 사용한다. 모드 환경변수, 로컬 포트, 토큰 복사는 필요 없다.
+3. 확정 서류에 분석할 근거가 있을 때 서류 한 건당 SSH 세션 하나를 연다. H200의 실행 상태와 잠금을 확인하고 꺼져 있을 때만 모델을 시작한다. 인증 후 근거 묶음을 차례로 전달하며 토큰은 H200에 남는다. 로딩 대기 최대 약 4분을 포함해 전체 작업 제한은 300초다.
+4. 분석 후 SSH 연결을 해제한다. 마지막 분석 또는 예열로부터 30분이 지나면 10초 간격으로 종료 가능 여부를 확인한다. 추론 중이거나 처리 대기 중인 API 요청, 자동 SSH 세션이 있으면 종료를 보류한다. 해당 Uvicorn 프로세스만 종료한다.
+
+연결 실패 시 다음 분석 요청에서 다시 연결한다. 이미 제출한 근거의 자동 재전송은 없다. 여러 마루 프로세스에서 동시에 요청하면 503이 반환될 수 있다. 마루 채팅창의 자동 호출 연동은 별도 작업이다.
+
+### OCR 결과 확인 중 자동 예열
+
+Spring에서 마스킹된 초안이 준비되면 [DocumentModelWarmup](../../backend/src/main/java/com/housing/domain/document/service/DocumentModelWarmup.java)이 별도 스레드에서 H200의 `lease_control.py Warmup`을 호출한다. **Spring 실행 계정**에서도 WireGuard와 `H200_Server` 비대화식 SSH 접속이 가능해야 한다. 같은 PC에서 같은 계정으로 Spring과 마루를 실행하면 기존 설정을 사용한다.
+
+- 임대차계약서, 등기부등본, 건축물대장으로 분류된 경우만 예열한다. 선택한 체크리스트가 있으면 계약 단계 계약서 또는 계약 전 해당 서류와 일치해야 한다. 분류 보류, 일반 서류, 계약 후 확정일자 증빙은 제외한다.
+- SSH에 전달하는 것은 고정 명령뿐이다. 문서, 판독 내용, 사용자 정보는 보내지 않는다. 사용자가 취소해도 팀 공용 모델은 기존 유휴 종료 정책을 따른다.
+- Spring 프로세스 하나당 예열은 한 번에 하나만 실행한다. 성공 후 5분, 실패 후 30초 동안 추가 호출을 생략한다. 연결을 포함해 최대 270초까지 기다리는 작업은 OCR 응답이나 저장을 막지 않는다. 예열 실패 시에도 확정 후 분석 요청에서는 기존 자동 연결을 시도한다.
+- 기본값은 켜짐이다. Spring 실행 환경에서 `app.document.warmup-enabled=false`로 비활성화할 수 있다. 일반 테스트는 실제 H200에 접속하지 않는다. 실제 예열 검증은 `MOAON_TEST_H200_WARMUP=true`로 설정한 뒤 `DocumentModelWarmupTest`를 실행한다.
+
+### 선택 사항인 상태 확인과 발표 준비
+
+로컬 VS Code의 `maru-ai` 폴더 PowerShell에서 실행한다.
 
 ```powershell
-Set-Location .\maru-ai
 .\ocr_agent\Connect-LeaseApi.ps1 -Action Status
 ```
 
-4. 출력의 **H200 lease API**를 기준으로 하나만 선택한다. `Local tunnel`은 현재 PowerShell 창에서 연 연결만 표시한다.
-
-| H200 상태 | 의미 | 다음 명령 |
-|---|---|---|
-| `READY` | 공용 API가 요청에 응답한다. | `.\ocr_agent\Connect-LeaseApi.ps1 -Action Connect` |
-| `STOPPED` | 공용 API가 꺼져 있다. | `.\ocr_agent\Connect-LeaseApi.ps1 -Action Start` |
-| `STARTING` | 실행 잠금이 유지되고 있으나 아직 응답하지 않는다. | 잠시 후 `-Action Status`로 다시 확인하고 `READY`가 되면 연결한다. |
-
-옵션을 생략하면 `Connect`로 동작한다. **공용 API를 시작하는 명령은 `Start`뿐이다.** 실행 요청을 수락하면 `LAUNCHED`가 표시된다. 이미 실행 중이라면 해당 프로세스를 사용한다. 로딩 중이면 약 4분 동안 준비 상태를 확인한 뒤 자동으로 연결한다. 대기 시간이 지나도 서버를 중지하거나 재시작하지 않는다.
-
-`Connected to lease API via http://127.0.0.1:19123. Authentication checked.`가 나오면 연결된 상태다. 빈 JSON을 보내 인증 전 401, 인증 후 422를 확인한다. 이 검사는 계약서 전송이나 추론을 수행하지 않는다. `Start`로 모델을 올리면 공용 API가 종료될 때까지 GPU 메모리를 사용한다.
-
-5. **같은 PowerShell 창에서** 에이전트를 사용하는 Python 프로그램을 실행한다. 스크립트는 현재 세션의 `MOAON_LEASE_API_ORIGIN`과 `MOAON_LEASE_API_TOKEN`을 설정한다. 다른 터미널이나 이미 실행 중인 프로그램에는 반영되지 않는다. 마루 가상환경이 준비되어 있다면 아래 명령으로 설정을 읽을 수 있는지 확인한다.
+상태만 확인한다. 인수를 생략해도 동일하다. `STOPPED`는 다음 요청을 기다리는 정상 상태일 수 있다.
 
 ```powershell
-.\.venv\Scripts\python.exe -c "from ocr_agent.inference import LeaseInferenceClient; LeaseInferenceClient.from_env(); print('Client ready')"
+.\ocr_agent\Connect-LeaseApi.ps1 -Action Warmup
 ```
 
-6. 작업을 마치면 이 창에서 실행한 클라이언트를 종료하고 터널을 해제한 뒤 WireGuard를 끈다.
-
-```powershell
-.\ocr_agent\Connect-LeaseApi.ps1 -Action Disconnect
-```
-
-같은 창에서 `Connect`를 다시 실행하면 기존 터널을 재사용해 인증을 확인한다. `Disconnect`는 이 창의 터널과 환경변수만 정리한다. H200의 추론 프로그램과 다른 팀원의 연결은 유지된다. **팀원용 스크립트에는 공용 종료 명령이 없다.** 모두 작업을 마치면 담당자가 기존 운영 도구로 API를 종료한다. 같은 리눅스 계정의 사용자는 서버 파일에 동일한 권한을 가진다. 토큰을 출력하거나 채팅, Git, 로그, `.env`에 복사하지 않는다.
-
-| 증상 | 확인할 내용 |
-|---|---|
-| `SSH failed` | WireGuard와 `ssh H200_Server` 접속, 호스트 키, SSH 키 인증을 확인한다. |
-| `Port 19123 is busy` | 다른 터널은 유지하고 `.\ocr_agent\Connect-LeaseApi.ps1 -LocalPort 19124`로 빈 포트를 사용한다. |
-| `Shared API state unknown` | 상태 조회에 실패했다. 배포 경로, 권한, 응답을 확인한다. 꺼졌다고 간주하지 않는다. |
-| `API startup failed` 또는 `STARTING` 지속 | 반복 실행을 피하고 담당자에게 GPU 할당과 서버의 `api.log` 확인을 요청한다. |
-| `Lease API or authentication check failed` | `Status`로 확인한 뒤 `READY`일 때 다시 연결한다. 계속 실패하면 담당자에게 알린다. |
-| `Local tunnel: none` | 이 창에서 연 터널이 없다. 공용 API가 `READY`라면 `Connect`를 실행한다. |
-
-연결 성공은 독립 API의 인증까지 확인한 결과다. 마루 채팅창에서 계약서 분석을 자동 호출하는 작업은 남아 있다.
+발표 직전에 사용한다. 자동 분석과 같은 방식으로 모델을 준비한다. 인증된 예열 요청은 계약서 전송이나 추론 없이 유휴 시간을 30분으로 갱신한다. 상태 조회는 유휴 시간을 갱신하지 않는다.
 
 ## 에이전트 구성
 
@@ -66,7 +52,23 @@ Set-Location .\maru-ai
 2. [마루 조율 코드](../app/orchestration/service.py)는 OCR 단계가 성공하면 분석에 사용할 결과 참조를 확인한다. 계약 후·맞춤정책 또는 분석이 허용되지 않은 서류는 이 단계에서 종료한다.
 3. `analyze_document`는 허용된 서류와 `ocr_artifact_id`가 있는 경우에만 `Agent.DOCUMENT`에 요청한다. 에이전트에서 원본 파일을 다시 판독하지 않는다.
 
-현재 마루 기본 레지스트리에는 판독 결과 조회와 계약 분석을 위한 실제 어댑터가 등록되지 않았다. 모델이 사용자 확인과 개인정보 검증을 거친 텍스트를 받으려면 참조에 해당하는 결과를 소유권과 함께 검증하고 조회하는 연동이 필요하다. 원본, 마스킹 전 전문, 모델 가중치는 Git에 넣지 않는다.
+현재 서류 화면에서 직접 시작하는 분석은 아래의 비동기 API를 사용한다. 마루 대화용 기본 레지스트리에는 판독 결과 조회와 서류 분석 어댑터가 아직 등록되지 않았다. 대화에서 실행하려면 요청과 작업 번호를 연결하고 결과를 조회하는 연동이 필요하다. 원본, 마스킹 전 전문, 모델 가중치는 Git에 넣지 않는다.
+
+## 계약 전 서류 입력 변환
+
+Spring의 확정 응답 및 소유자 목록에서 `progress`와 `verification.confirmed`를 검증한 뒤 `convert_document`로 변환한다. 임대차계약서는 기존 `fields`, 계약 전 두 서류는 상위 `observations` 배열을 사용한다. 확정 전 초안과 일반 서류에는 이 배열을 노출하지 않는다. 기존 저장본에 근거가 없으면 재업로드가 필요하다. 과거 DB 데이터와 테이블은 수정하지 않는다.
+
+| 체크리스트 | 문서 코드 | 입력 근거 |
+|---|---|---|
+| CONTRACT / 2 | LEASE_CONTRACT | 계약 정보 및 특약 묶음 |
+| PRE_CONTRACT / registry | REAL_ESTATE_REGISTER | 권리, 채권최고액, 말소 등 허용 문구와 쪽·줄 |
+| PRE_CONTRACT / building | BUILDING_REGISTER | 용도, 위반 지정과 시정·해제 문구 및 쪽·줄 |
+
+- [표 판독](../../backend/document-ocr/property-layout.mjs)은 각 쪽에서 열 제목을 찾고 인쇄 글자 높이와 이웃 순위 간격으로 행을 구분한다. 좌표·표 원문은 저장하거나 모델에 보내지 않는다. Spring은 확정 시 허용한 문구와 위치, 검증된 `detail`만 기존 JSON에 넣는다.
+- [계약 전 입력](property_input.py)은 등기 순위와 접수일을 `entry`로, 첫 면의 위반 표시와 변동일이 있는 지정·해제 내역을 `building`으로 전달한다. 주용도는 용도 문구와 정해진 보충 문장으로 구분한다. 표 제목이나 날짜가 불명확한 경우와 기존 저장본은 허용 문구(`mention`)로도 검토할 수 있다.
+- 근저당권 말소 후보는 을구에서 설정 순위와 말소 대상이 각각 유일하며 기재 순서와 일자가 맞을 때만 묶는다. 분석 기준일을 넘긴 날짜는 연결에서 제외한다. 채권최고액은 실제 채무액으로 간주하지 않는다. 이름·주소·자유 입력은 받지 않는다.
+- 말소 대상을 추정하거나 금액을 더하지 않는다. 위반 지정과 해제가 같은 사건인지, 해당 호실의 실제 용도가 무엇인지, 등기상 권리자와 계약 상대가 일치하는지는 별도 확인이 필요하다. 대조 정보가 필요한 건축물대장 동일성 판정은 생성하지 않는다.
+- 근거가 비었거나 제목만 있으면 추론을 생략한다. 가처분·전세권설정·임차권등기는 원문 확인을 안내한다. 모델의 위험 등급은 해당 문구에 관한 검토 신호이며 서류 전체의 안전 판정으로 사용하지 않는다.
 
 ## 계약서 입력 변환
 
@@ -86,38 +88,55 @@ requests = converted.messages()     # 각 원소는 system, user 두 메시지
 - 특약이 없으면 요청 목록은 비어 있고 금액·기간은 `converted.lease`에 남는다. 미확인 서류, 모순된 계약 정보, 식별자 의심 문구는 `LeaseConversionError`로 중단한다. 오류나 빈 목록을 안전 판정으로 해석하지 않는다.
 - 이 함수는 원본을 읽거나 모델을 호출하지 않는다. 특약 필터는 Spring의 개인정보 검사를 보완한다. 변환 입력과 메시지를 로그나 대화 상태에 남기지 않는다.
 
-## 계약서 추론 API
+## 서류 공통 추론 API
 
 [서버](api_server.py)는 `POST /v1/lease/analyze`에서 Bearer 인증 후 `converted.model_inputs()`의 원소 한 개를 JSON으로 받는다. 시스템 지시문은 서버가 구성한다. [응답 검사](risk_analyzer.py)는 서버와 마루 양쪽에서 실행한다. `findings` 한 건에 포함된 규칙, 근거 번호, 출처와 추가 확인 항목이 허용 범위에 있는지 검사한다. 판정 자체의 정확도는 별도로 평가해야 한다.
 
 ### H200 배포 구성 (담당자용)
 
-1. 본인 전용 경로의 `ocr_agent/`에 `__init__.py`, `api_server.py`, `converter.py`, `lease_prompt.py`, `risk_analyzer.py`, `qwen_runtime.py`를 같은 버전으로 둔다. 서버에는 마루 공용 코드와 Spring 설정이 필요 없다.
+1. 본인 전용 경로의 `ocr_agent/`에 `__init__.py`, `api_server.py`, `lease_control.py`, `property_input.py`, `converter.py`, `lease_prompt.py`, `risk_analyzer.py`, `qwen_runtime.py`를 같은 버전으로 둔다. 서버에는 마루 공용 코드와 Spring 설정이 필요 없다.
 2. 학습이 끝난 뒤 할당된 MIG 하나가 보이는 환경에서 실행한다. 학원에서 지정한 `CUDA_VISIBLE_DEVICES`는 유지한다. [모델 로더](qwen_runtime.py)는 PyTorch, Transformers, PEFT, Accelerate, bitsandbytes, safetensors를 사용한다. 해당 환경에 FastAPI, Pydantic 2, Uvicorn도 필요하다.
-3. `MOAON_LEASE_MODEL_DIR`은 로컬 Qwen3-8B 폴더로, `MOAON_LEASE_ADAPTER_DIR`은 평가 후 선택한 LoRA 어댑터 폴더로 지정한다. `MOAON_LEASE_API_TOKEN`은 양쪽에 동일한 전용 난수 문자열을 환경변수로 설정한다. 영문, 숫자, 점, 밑줄, 물결표, 하이픈을 조합한 32~256자를 허용한다. 토큰은 Git과 로그에 남기지 않는다.
-4. H200에 Python 3와 `~/moaon-h200-*/moaon-h200-v1/lease_api_v2`에 해당하는 배포 경로 한 곳이 필요하다. `Start`는 기존 `launch.sh`를 백그라운드에서 실행한다. 이 실행기는 할당된 MIG와 모델 파일을 확인하고 `serve.py`에서 Uvicorn을 Unix 소켓 `api.sock`에 연결한다. 인증에는 서버의 `api.token` 파일(64자)을 사용한다.
-5. 상태 확인은 소켓 파일이 남아 있어도 실제 HTTP 응답과 실행 잠금을 검사한다. 팀원이 동시에 시작할 때는 배포 폴더의 잠금으로 실행 준비가 겹치지 않게 하며, 기존 서버의 `api.lock`도 유지한다. 서버 실행기와 가중치는 팀원 PC에 내려받을 필요가 없다.
+3. `MOAON_LEASE_MODEL_DIR`은 로컬 Qwen3-8B 폴더로, `MOAON_LEASE_ADAPTER_DIR`은 평가 후 선택한 LoRA 어댑터 폴더로 지정한다. H200 서버에서만 `MOAON_LEASE_API_TOKEN`을 `api.token`과 일치시킨다. 토큰은 Git과 로그에 남기지 않는다.
+4. H200에 Python 3와 `~/moaon-h200-*/moaon-h200-v1/lease_api_v2`에 해당하는 배포 경로 한 곳이 필요하다. 자동 제어기는 기존 `launch.sh`를 백그라운드에서 실행한다. 이 실행기는 할당된 MIG와 모델 파일을 확인하고 `serve.py`에서 Uvicorn을 Unix 소켓 `api.sock`에 연결한다. 인증에는 서버의 `api.token` 파일(64자)을 사용한다.
+5. 학원 허용과 팀 작업 종료를 확인한 뒤 담당자가 기존 수동 프로세스를 정리하고 배포 폴더에 `allow-on-demand` 빈 파일을 둔다. `launch.sh`는 `MOAON_LEASE_MANAGED=1`을 전달하고 `serve.py`는 같은 폴더에서 자동 재시작 없이 Uvicorn 프로세스 하나를 실행해야 한다. 전환 후 예열, 분석, 유휴 종료, 재시작을 확인한다. 파일을 제거하면 새 자동 요청이 차단된다.
+6. 상태 확인은 소켓 파일이 남아 있어도 실제 HTTP 응답과 실행 잠금을 검사한다. 팀원이 동시에 시작할 때는 배포 폴더의 잠금으로 실행 준비가 겹치지 않게 하며, 기존 서버의 `api.lock`도 유지한다. 서버 실행기와 가중치는 팀원 PC에 내려받을 필요가 없다.
 
 ### 마루에서 호출할 때
 
-연결된 터미널에서 시작한 마루 프로세스가 환경변수를 읽어 `127.0.0.1:<로컬포트>`로 요청하면 SSH가 H200의 `api.sock`에 전달한다.
+기본 클라이언트는 SSH를 통해 H200의 `lease_control.py`를 호출하며 이 프로그램이 `api.sock`으로 요청을 전달한다.
 
 ```python
 from ocr_agent.inference import LeaseInferenceClient
-from ocr_agent.service import analyze_confirmed_lease
+from ocr_agent.service import analyze_confirmed_document
 
 # 소유권과 최신 확정 결과를 확인한 비동기 호출부에서 사용한다.
-result = await analyze_confirmed_lease(
+result = await analyze_confirmed_document(
     uploaded_file, document=selected_document, as_of=analysis_date,
     client=LeaseInferenceClient.from_env(),
 )
 ```
 
-[호출 코드](inference.py)는 최대 20개 특약 묶음을 순서대로 처리한다. 서버가 이미 추론 중이면 503으로 응답한다. 자동 재시도는 없고 응답 읽기 제한은 90초, 전체 작업은 300초다. 중간 오류가 발생하면 부분 판정을 폐기한다.
+[호출 코드](inference.py)는 최대 20개 근거 묶음을 순서대로 처리한다. 서버가 이미 추론 중이면 503으로 응답한다. 자동 재시도는 없고 응답 읽기 제한은 90초, 전체 작업은 300초다. 중간 오류가 발생하면 부분 판정을 폐기한다.
 
-## 계약서 분석을 백그라운드에서 실행하기
+## 서류 분석을 백그라운드에서 실행하기
 
-[LeaseJobs](jobs.py)는 마루 프로세스 안에서 호출하는 파이썬 모듈이다. 공용 에이전트의 8초 제한 안에서는 작업만 접수하고, 이후에 작업 번호로 상태를 조회하는 용도다. 현재 마루 공용 라우터, Spring과 채팅 화면에는 연결하지 않았다.
+[LeaseJobs](jobs.py)는 마루 프로세스 안에서 실행된다. [전용 라우터](routes.py)를 기존 마루 앱에 등록했다. Spring과 서류 검토 화면은 접수와 조회를 각각 요청한다. 총괄 AI의 대화 흐름은 아직 이 API를 자동 호출하지 않는다.
+
+### 저장 서류 선택 및 분석
+
+1. 기존 방식으로 Spring과 마루를 실행한다. 두 서버의 `MARU_SERVICE_TOKEN`은 같은 32자 이상 값이어야 한다. Spring의 `MARU_COORDINATOR_PORT` 기본값은 8000이고 마루의 `MARU_SPRING_ORIGIN`은 로컬 Spring 주소로 지정한다. 예를 들어 `http://127.0.0.1:8080`을 사용한다. 마루는 단일 워커로 실행한다.
+2. 서류 검토 화면의 계약 전 단계에서 등기부등본 또는 건축물대장을 선택한다. 계약 시 단계에서는 임대차계약서를 선택한다. 해당 항목과 일치하고 OCR을 확인·저장한 파일만 후보에 포함된다. 직접 체크나 파일명만으로는 분석할 수 없다.
+3. 한 건이면 미리 선택되고 여러 건이면 사용자가 직접 고른다. ‘위험 분석 시작’을 누르면 저장된 근거로 분석한다. 기존 OpenAI 계약서 요약 및 비교와는 별개다. 현재 화면을 벗어나면 조회가 중단되며 서버가 접수한 추론은 계속 진행될 수 있다.
+
+| 용도 | 화면 → Spring | Spring → 마루 |
+|---|---|---|
+| 접수 | `POST /api/my/contract-files/{fileId}/risk-jobs/{requestId}` | `POST /internal/ai/v1/ocr/{fileId}/risk-jobs/{requestId}` |
+| 상태·결과 | `GET /api/my/contract-files/{fileId}/risk-jobs/{jobId}` | `GET /internal/ai/v1/ocr/{fileId}/risk-jobs/{jobId}` |
+
+- 요청 본문은 없다. 화면은 로그인 인증과 파일 ID, UUID만 보낸다. Spring이 인증한 사용자와 서버 토큰을 마루로 전달한다. 접수 응답의 `request_id`와 `document_id`를 대조하고 이후에는 `job_id`로 조회한다. 보관 기간 내 동일 사용자의 같은 요청 ID를 재사용하면 같은 작업이 반환된다.
+- 마루는 매번 사용자 토큰으로 Spring의 `GET /api/my/contract-files/{fileId}/risk-input`을 조회해 소유자와 현재 권한을 확인한다. 접수에만 `evidence=true`를 붙인다. 상태 조회에는 특약, 금액, 판독 근거가 포함되지 않는다.
+- 응답은 `status`, `message`, `job_id`, `document_id`를 포함한다. 완료 시 `result`에 기존 `DocumentResult`의 `summary`, `warnings`, `checks`가 들어간다. 분석 근거가 없으면 모델 호출 없이 확인 안내가 반환될 수 있다.
+- 총괄 AI 연결 시 진행 중인 작업을 `AgentReply.status=ok`로 처리하면 안 된다. 기존 호출은 8초 이내에 반환해야 하므로 작업 번호를 보관하고 완료 후에만 결과를 전달한다. 이 단계에서는 채팅 자동 실행, 사용자 자유문 요청·제외 주제 반영, 결과 영구 저장을 제공하지 않는다.
 
 ```python
 from ocr_agent.jobs import LeaseJobs

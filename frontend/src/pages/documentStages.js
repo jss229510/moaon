@@ -71,8 +71,6 @@ export function applySharing({ source, target, fileIds }, checks, fileTypes) {
   const nextTypes = { ...fileTypes };
   if (fileIds.length) {
     for (const id of fileIds) nextTypes[id] = [source.id, target.id];
-    if (target.id === "fixedDate") nextChecks.fixedDate = false;
-    else delete nextChecks[target.id];
   } else {
     nextChecks[target.id] = true;
   }
@@ -110,9 +108,13 @@ export function reviewForFile(file, target, policies) {
   };
 }
 
-export function changePreparation(checks, id, value) {
+export function changePreparation(checks, id, value, parts = []) {
   if (id !== "tax") return { ...checks, [id]: value };
-  return { ...checks, nationalTax: value, localTax: value };
+  const next = { ...checks };
+  for (const [partId] of taxParts) {
+    if (!parts.some(part => part.id === partId && part.status === "VERIFIED")) next[partId] = value;
+  }
+  return next;
 }
 
 export function restoreChecks(saved) {
@@ -122,35 +124,28 @@ export function restoreChecks(saved) {
   return { ...changePreparation({}, "tax", tax), ...other };
 }
 
-export function summarizeStages(files, targets, verified, checks = {}) {
-  const groups = stages.map((stage) => {
-    const items = stage.items.map(([id, name]) => {
-      if (id === "tax") {
-        const parts = taxParts.map(([partId, partName]) => {
-          const linked = files.filter(file => targets[file.fileId] === partId);
-          const count = linked.length;
-          return { id: partId, name: partName, count, checked: checks[partId] ?? count > 0,
-            classified: linked.some(file => verified[file.fileId] === partId),
-            mismatch: linked.some(file => verified[file.fileId] === "mismatch") };
-        });
-        // 이전 통합 항목에 올린 파일의 세목은 추정할 수 없다.
-        const legacyCount = files.filter(file => targets[file.fileId] === id).length;
-        return { id, name, parts, legacyCount, checked: parts.every(part => part.checked) };
-      }
-      const linked = files.filter(({ fileId }) => {
-        const target = targets[fileId] ?? verified[fileId];
-        return Array.isArray(target) ? target.includes(id) : target === id;
-      });
-      return {
-        id, name, count: linked.length,
-        checked: typeof checks[id] === "boolean" ? checks[id] : id !== "fixedDate" && linked.length > 0,
-        classified: linked.some(({ fileId }) => verified[fileId] === id ||
-          (Array.isArray(targets[fileId]) && targets[fileId].includes(verified[fileId]))),
-        mismatch: linked.some(({ fileId }) => verified[fileId] != null && verified[fileId] !== id
-          && !(Array.isArray(targets[fileId]) && targets[fileId].includes(verified[fileId]))),
-      };
+// 준비 여부는 Spring의 사용자별 판정을 사용한다. 연결된 파일은 보기와 오류 안내에만 사용한다.
+export function summarizeStages(files, targets, reviews, snapshot) {
+  const summarize = ([id, name], status) => {
+    const linked = files.filter(({ fileId }) => {
+      const target = targets[fileId];
+      return Array.isArray(target) ? target.includes(id) : target === id;
     });
-    return { ...stage, items, completed: items.filter((item) => item.checked).length };
+    const preferred = linked.find(({ fileId }) => reviews[fileId]?.verified === id) ?? linked[0];
+    return {
+      id, name, status, checked: status === "VERIFIED" || status === "MANUAL",
+      count: linked.length, file: preferred,
+      mismatch: linked.some(({ fileId }) => reviews[fileId]?.verified === "mismatch"),
+    };
+  };
+  const groups = stages.map(stage => {
+    const items = stage.items.map(entry => {
+      const item = summarize(entry, snapshot?.items?.[entry[0]]);
+      if (item.id !== "tax") return item;
+      const parts = taxParts.map(part => summarize(part, snapshot?.taxParts?.[part[0]]));
+      return { ...item, parts, legacyCount: item.count };
+    });
+    return { ...stage, items, completed: items.filter(item => item.checked).length };
   });
   const total = groups.reduce((sum, group) => sum + group.items.length, 0);
   const completed = groups.reduce((sum, group) => sum + group.completed, 0);

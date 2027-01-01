@@ -3,6 +3,7 @@ package com.housing.domain.document.service;
 
 import com.housing.domain.document.entity.DocumentReviewEntity;
 import com.housing.domain.document.dto.DocumentProgress;
+import com.housing.domain.document.dto.ChecklistStatus;
 import com.housing.domain.document.dto.DocumentClassificationDto;
 import com.housing.domain.document.repository.DocumentReviewRepository;
 import com.housing.domain.user.repository.UserRepository;
@@ -41,6 +42,17 @@ public class DocumentFileService {
                 .orElseGet(() -> local.hasUser(loginId) ? local.getUserState(loginId).path("documents")
                         : mapper.createObjectNode())
                 .path("_fileTypes");
+    }
+
+    @Transactional(readOnly = true)
+    public ChecklistStatus checklistStatus(String login) {
+        var user = users.findByLoginId(login);
+        var docs = user.isPresent() ? documents(login, user.get().getId())
+                : local.hasUser(login) ? local.getUserState(login).path("documents") : mapper.createObjectNode();
+        var progressByFile = new HashMap<String, DocumentProgress>();
+        user.ifPresent(owner -> reviews.findAllByUserIdOrderByCreatedAtDesc(owner.getId()).forEach(file ->
+                progressByFile.put(file.getStoredFileName(), progress(file, docs.path("_fileTypes")))));
+        return ChecklistStatus.of(docs, progressByFile);
     }
 
     /** 사용자 상태는 사용 목적만 정한다. 분류 근거는 서버가 보관한 판독 결과만 사용한다. */
@@ -106,17 +118,23 @@ public class DocumentFileService {
     @Transactional
     public DocumentReviewEntity archive(String login, DocumentDraftService.Draft draft, DocumentDraftService.Confirmation request) {
         Long owner = userId(login);
+        if (!request.confirmed()) throw invalid("서류 확인이 필요합니다.");
         var values = request.fields();
         if (values == null || !values.keySet().equals(draft.fields().keySet())) throw invalid("확인할 항목이 다릅니다.");
         var type = draft.classification().documentTypeCode();
         String target = draft.itemId();
-        if (target == null && type == DocumentType.LEASE_CONTRACT) target = "2";
+        if (target == null) target = ChecklistStatus.defaultTarget(type);
         var item = ChecklistItemType.fromTarget(target).orElse(null);
         if (item != null && type != DocumentType.UNKNOWN && !item.accepts(target,type))
             throw invalid("서류 종류와 선택한 항목이 달라요. 연결할 항목을 다시 선택해 주세요.");
         var result = mapper.createObjectNode().put("ocrStatus","COMPLETED");
         result.set("classification", mapper.valueToTree(draft.classification()));
         var confirmed = result.putObject("verification").put("confirmed",true).put("retryCount",draft.retryCount());
+        if ((item == ChecklistItemType.PROPERTY_REGISTRY || item == ChecklistItemType.BUILDING_LEDGER)
+                && draft.classification().requiresDetailedAnalysis(item)) {
+            // 사용자 입력에는 없는 서버 판독 결과를 기존 recognition_result 안에만 기록한다.
+            result.set("observations", mapper.valueToTree(draft.observations()));
+        }
         var changed = confirmed.putArray("correctedFields");
         var fields = result.putObject("fields");
         values.forEach((key,input) -> {

@@ -1,6 +1,7 @@
 import {flattenPhoto,sparseScale,openHeaderBoxes} from './photo.mjs';
 import {classify} from './classify.mjs';
 import {propertyText} from './property-text.mjs';
+import {enrichProperty} from './property-layout.mjs';
 import {confirmsPrice} from './price-check.mjs';
 import {compactLeaseDates} from './date-layout.mjs';
 import {cleanRules} from './preprocess.mjs';
@@ -26,6 +27,7 @@ if (pages > 10) throw Error("pages");
 const output = await PDFDocument.create();
 let worker;
 const pageTexts = [];
+const pageRows = [];
 const clauses = [];
 const fields = {};
 const font = GlobalFonts.has("Malgun Gothic") ? "Malgun Gothic" : "sans-serif";
@@ -47,7 +49,9 @@ async function recognize(image, mode) {
   const { data } = await worker.recognize(image, {}, { blocks: true });
   return (data.blocks ?? []).flatMap(block => block.paragraphs.flatMap(p => p.lines.map(line => ({
     x: line.bbox.x0, y: line.bbox.y1, h: line.bbox.y1-line.bbox.y0,
-    w: line.bbox.x1-line.bbox.x0, text: line.text.trim()
+    w: line.bbox.x1-line.bbox.x0, text: line.text.trim(),
+    words:(line.words ?? []).map(w=>({text:w.text,x:w.bbox.x0,y:w.bbox.y1,
+      w:w.bbox.x1-w.bbox.x0,h:w.bbox.y1-w.bbox.y0}))
   }))));
 }
 function group(items) {
@@ -101,7 +105,7 @@ for (let n=1; n<=pages; n++) {
       const small=createCanvas(Math.round(width*factor),Math.round(height*factor));
       small.getContext("2d").drawImage(render,0,0,small.width,small.height);
       items=await recognize(small.toBuffer("image/png"),mode);
-      for(const box of items) {
+      for(const box of items.flatMap(i=>[i,...i.words])) {
         box.x*=width/small.width; box.w*=width/small.width;
         box.y*=height/small.height; box.h*=height/small.height;
       }
@@ -111,6 +115,7 @@ for (let n=1; n<=pages; n++) {
   const clean = createCanvas(width,height), c=clean.getContext("2d");
   c.fillStyle="#fff"; c.fillRect(0,0,width,height);
   const original=group(items);
+  pageRows.push(original);
   if(!appendix) {
     const rows=raster ? tableRows(items) : original.map(parts=>parts.map(p=>p.text).join(" ").normalize("NFKC"));
     const parsed=leaseFields(rows,raster ? (row,price)=>{
@@ -162,6 +167,7 @@ const pdfBytes = await output.save();
 if (pdfBytes.length > 10485760) throw Error("large");
 const classification=classify(pageTexts);
 const observations=propertyText(pageTexts,classification);
+enrichProperty(observations,pageRows,classification);
 // Do not forward lease clause guesses from other forms.
 const values = classification.documentTypeCode==="TRANSFER_RECEIPT" ? {transferWon:fields.transferWon}
   : ["LEASE_CONTRACT","UNKNOWN"].includes(classification.documentTypeCode) ? fields : {};

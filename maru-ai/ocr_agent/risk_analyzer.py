@@ -2,12 +2,13 @@
 import json
 import re
 from datetime import date
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 
 from .converter import LeaseFields, validate_clause_text
-from .lease_prompt import LEASE_RULES
+from .lease_prompt import RULES
+from .property_input import Evidence, evidence_context
 
 LEASE_PATH = "/v1/lease/analyze"
 MAX_RESPONSE = 8192
@@ -49,6 +50,37 @@ class LeaseRequest(_Strict):
         return self
 
 
+class PropertyRequest(_Strict):
+    version: Literal["moaon-io-1"]
+    criteria_version: Literal["1.0.0-draft"]
+    stage: Literal["PRE_CONTRACT"]
+    document_type: Literal["REAL_ESTATE_REGISTER", "BUILDING_REGISTER"]
+    as_of: str
+    lease: None
+    evidence: list[Evidence] = Field(min_length=1, max_length=12, repr=False)
+    supplemental_facts: str = Field(max_length=180, repr=False)
+
+    @model_validator(mode="after")
+    def check_request(self):
+        if date.fromisoformat(self.as_of).isoformat() != self.as_of:
+            raise ValueError("INVALID_DATE")
+        if any(getattr(e, "date", None) and e.date > self.as_of for e in self.evidence):
+            raise ValueError("FUTURE_EVIDENCE")
+        self.topic()
+        return self
+
+    def topic(self):
+        for main in (False, True):
+            rule, expected = evidence_context(self.document_type, self.evidence, main_use=main)
+            if self.supplemental_facts == expected:
+                return rule
+        raise ValueError("INVALID_EVIDENCE")
+
+
+DocumentRequest = LeaseRequest | PropertyRequest
+REQUEST = TypeAdapter(Annotated[DocumentRequest, Field(discriminator="document_type")])
+
+
 class Finding(_Strict):
     rule_id: str
     subject_ref: str
@@ -59,7 +91,7 @@ class Finding(_Strict):
 
     @model_validator(mode="after")
     def check_rule(self):
-        rule = LEASE_RULES.get(self.rule_id)
+        rule = next((rules[self.rule_id] for rules in RULES.values() if self.rule_id in rules), None)
         if rule is None or self.subject_ref not in self.evidence_refs:
             raise ValueError("INVALID_RULE_OR_SUBJECT")
         for values in (self.evidence_refs, self.reference_ids, self.missing_facts):
@@ -87,13 +119,17 @@ def _unique_keys(pairs):
     return result
 
 
-def parse_finding(raw: str | bytes, request: LeaseRequest) -> Finding:
+def parse_finding(raw: str | bytes, request: DocumentRequest) -> Finding:
     """모델 출력과 원격 API 응답에 같은 규칙을 적용한다. 오류를 NORMAL로 대체하지 않는다."""
     try:
         if not isinstance(raw, (bytes, str)) or len(raw) > MAX_RESPONSE:
             raise ValueError
         parsed = json.loads(raw, object_pairs_hook=_unique_keys)
         finding = _ModelOutput.model_validate(parsed).findings[0]
+        if finding.rule_id not in RULES[request.document_type]:
+            raise ValueError
+        if isinstance(request, PropertyRequest) and finding.rule_id != request.topic():
+            raise ValueError
         if not set(finding.evidence_refs).issubset(c.ref for c in request.evidence):
             raise ValueError
         return finding

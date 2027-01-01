@@ -20,6 +20,7 @@ from journey_agent.preference_routes import create_preference_router
 from app.orchestration.direct_listings import direct_listings
 from journey_agent.direct_listings import ListingQuery
 from journey_agent.ranking_routes import create_ranking_router
+from ocr_agent.routes import create_ocr_router
 
 from app.orchestration.agents import AgentRegistry
 from app.orchestration.errors import CoordinationError
@@ -181,6 +182,7 @@ def create_app(orchestrator=None, *, service_token=None, testing=False, property
         return Principal(x_authenticated_user, x_user_authorization)
 
     application.include_router(create_ranking_router(principal))
+    application.include_router(create_ocr_router(principal))
 
     @application.post("/internal/ai/v1/journey/listings")
     async def journey_listings(body: ListingQuery, who: Principal = Depends(principal)):

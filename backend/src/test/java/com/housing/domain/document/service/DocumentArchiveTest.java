@@ -23,7 +23,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest
+@SpringBootTest(properties = "app.document.warmup-enabled=false")
 @Transactional
 class DocumentArchiveTest {
     @Autowired UserRepository users;
@@ -34,11 +34,63 @@ class DocumentArchiveTest {
     @Autowired LocalAuthService auth;
     private static final byte[] MASKED = "%PDF-1.7 masked test".getBytes();
 
+    @Test
+    void checklistUsesOwnedOcrAndRestoresManualChecksAfterLastDeletion() throws Exception {
+        var mvc = MockMvcBuilders.webAppContextSetup(context).build();
+        String owner = user(), other = user();
+        String token = "Bearer " + auth.login(owner,"test-only").token();
+        String path = "/api/my/contract-files/checklist-status";
+        mvc.perform(put("/api/my/state/documents").header("Authorization",token)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                    {"_checks":{"building":true,"registry":false},"_fileTypes":{"fake.pdf":"registry"}}
+                    """)).andExpect(status().isOk());
+        mvc.perform(get(path).header("Authorization",token)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.building").value("MANUAL"))
+                .andExpect(jsonPath("$.items.registry").value("EMPTY"));
+        var type = DocumentDraftService.classify("건축물대장 주용도 건축면적");
+        var draft = new Draft("draft",0,null,type,Map.of(),MASKED);
+        var confirm = new Confirmation("draft",0,true,Map.of(),null);
+        var first = files.archive(owner,draft,confirm);
+        var second = files.archive(owner,draft,confirm);
+        files.removeRecord(owner,first.getStoredFileName());
+        mvc.perform(get(path).header("Authorization",token)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.building").value("VERIFIED"));
+        mvc.perform(get(path).header("Authorization","Bearer "+auth.login(other,"test-only").token()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.building").value("EMPTY"));
+        files.removeRecord(owner,second.getStoredFileName());
+        mvc.perform(get(path).header("Authorization",token)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.building").value("MANUAL"));
+    }
+
     String user() {
         String id = "test-"+UUID.randomUUID().toString().substring(0,12);
         users.saveAndFlush(UserEntity.builder().loginId(id).email(id+"@example.invalid")
                 .password(encoder.encode("test-only")).nickname("Test").build());
         return id;
+    }
+
+    @Test
+    void riskInputRequiresOwnershipAndCurrentTargetAndOnlyProvidesEvidenceWhenRequested() throws Exception {
+        var mvc = MockMvcBuilders.webAppContextSetup(context).build();
+        String owner = user(), other = user();
+        String token = "Bearer " + auth.login(owner,"test-only").token();
+        String otherToken = "Bearer " + auth.login(other,"test-only").token();
+        var type = DocumentDraftService.classify("주택임대차표준계약서 보증금 차임");
+        var values = Map.of("specialClauses","도배 비용은 임차인이 부담한다.");
+        var file = files.archive(owner,new Draft("draft",0,"2",type,values,MASKED),
+                new Confirmation("draft",0,true,values,null));
+        String path = "/api/my/contract-files/"+file.getStoredFileName()+"/risk-input";
+        mvc.perform(get(path).header("Authorization",otherToken)).andExpect(status().isNotFound());
+        mvc.perform(get(path).header("Authorization",token)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.upload.fields").doesNotExist())
+                .andExpect(jsonPath("$.upload.verification.confirmed").value(true));
+        mvc.perform(get(path).param("evidence","true").header("Authorization",token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.owner").value(owner))
+                .andExpect(jsonPath("$.upload.fields.specialClauses").value(values.get("specialClauses")))
+                .andExpect(jsonPath("$.upload.originalName").doesNotExist());
+        mvc.perform(put("/api/my/state/documents").header("Authorization",token)
+                .contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isOk());
+        mvc.perform(get(path).header("Authorization",token)).andExpect(status().isConflict());
     }
 
     @Test
@@ -69,6 +121,33 @@ class DocumentArchiveTest {
     }
 
     @Test
+    void onlyConfirmedPropertyEvidenceReachesOwner() throws Exception {
+        String owner = user(), other = user();
+        var mvc = MockMvcBuilders.webAppContextSetup(context).build();
+        String token = "Bearer "+auth.login(owner,"test-only").token();
+        for (String item : List.of("registry","building")) {
+            boolean registry = item.equals("registry");
+            String text = registry ? "근저당권설정" : "위반건축물";
+            var type = DocumentDraftService.classify(registry ? "등기사항전부증명서 갑구 을구" : "건축물대장 주용도 건축면적");
+            var draft = new Draft("draft",0,item,type,Map.of(),MASKED,List.of(
+                    new Observation(1,4,text),new Observation(1,5,"성명 테스트"),
+                    new Observation(1,7,registry ? "위반건축물" : "압류"), new Observation(0,4,text)));
+            assertFalse(mapper.valueToTree(draft).has("observations"));
+            assertThrows(ResponseStatusException.class,()->files.archive(owner,draft,
+                    new Confirmation("draft",0,false,Map.of(),null)));
+            var row = files.archive(owner,draft,new Confirmation("draft",0,true,Map.of(),null));
+            var saved = files.details(row).path("observations");
+            assertEquals(1,saved.size());
+            assertEquals(text,saved.get(0).path("text").asString());
+            assertEquals(4,saved.get(0).path("line").asInt());
+            assertThrows(ResponseStatusException.class,()->files.requireUpload(other,row.getStoredFileName()));
+        }
+        mvc.perform(get("/api/my/contract-files").header("Authorization",token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].observations[0].page").value(1))
+                .andExpect(jsonPath("$[1].observations[0].line").value(4));
+    }
+
+    @Test
     void revisionNeedsAnExactQuoteFromTheCorrectedContract() {
         var data = mapper.createObjectNode();
         data.putObject("after").put("specialClauses","수리 비용은 임대인이 부담한다.");
@@ -85,7 +164,7 @@ class DocumentArchiveTest {
     void validatesCorrectionsAndBindsRetriesToTheOwnerAndFile() throws Exception {
         for (String raw : List.of("010-1234-1234","주민번호 000000-0000000","이메일 aa@example.invalid","계좌번호 123-456"))
             assertThrows(ResponseStatusException.class,()->DocumentDraftService.checked("specialClauses",raw));
-        var service = new DocumentDraftService(mapper,"unused") {
+        var service = new DocumentDraftService(mapper,"unused",new DocumentModelWarmup(false)) {
             @Override JsonNode recognize(byte[] bytes, int retry) {
                 return mapper.createObjectNode().put("pdf",Base64.getEncoder().encodeToString(MASKED))
                         .put("text","주택임대차표준계약서 보증금 차임");
@@ -101,6 +180,47 @@ class DocumentArchiveTest {
             service.cancel("alice",id);
             assertThrows(ResponseStatusException.class,()->service.confirm("alice",new Confirmation(id,3,true,Map.of(),null),Draft::id));
         } finally { service.shutdown(); }
+    }
+
+    @Test
+    void discardInconsistentDetailsWithoutLosingAllowedMention() {
+        for (Detail detail : List.of(new Detail("B",1,"2026-02-29",null,null,null),
+                new Detail("private",1,"2026-01-01",null,null,null),
+                new Detail("B",2,"2026-01-01",2000L,1,null),
+                new Detail(null,null,null,null,null,"MARK"))) {
+            var obs = new Observation(1,2,"근저당권설정",detail);
+            assertFalse(mapper.valueToTree(obs).has("detail"));
+        }
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named="MOAON_SYNTHETIC_PROPERTY",matches=".+")
+    void confirmedPropertyPdfThroughHttp() throws Exception {
+        var mvc = MockMvcBuilders.webAppContextSetup(context).build();
+        String owner = user(), base = "/api/my/contract-files";
+        String token = "Bearer "+auth.login(owner,"test-only").token();
+        for (String folder : List.of("register","ledger")) {
+            String item = folder.equals("register") ? "registry" : "building";
+            byte[] source = Files.readAllBytes(Path.of(System.getenv("MOAON_SYNTHETIC_PROPERTY"),folder,folder+".pdf"));
+            var read = mvc.perform(post(base+"/drafts").param("itemId",item).header("Authorization",token)
+                    .contentType(MediaType.APPLICATION_OCTET_STREAM).content(source)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.observations").doesNotExist()).andReturn();
+            var draft = mapper.readTree(read.getResponse().getContentAsByteArray());
+            var request = mapper.createObjectNode().put("id",draft.path("id").asString()).put("retryCount",0).put("confirmed",true);
+            request.set("fields",draft.path("fields"));
+            mvc.perform(post(base+"/confirm").header("Authorization",token)
+                    .contentType(MediaType.APPLICATION_JSON).content(request.toString())).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.progress.itemId").value(item))
+                    .andExpect(jsonPath("$.progress.stage").value("PRE_CONTRACT"))
+                    .andExpect(jsonPath("$.progress.detailedAnalysisAllowed").value(true))
+                    .andExpect(jsonPath("$.verification.confirmed").value(true))
+                    .andExpect(jsonPath("$.observations[0].page").isNumber())
+                    .andExpect(jsonPath("$.observations[0].line").isNumber())
+                    .andExpect(jsonPath("$.observations[0].text").isString())
+                    .andExpect(jsonPath(folder.equals("register") ?
+                            "$.observations[*].detail.rank" : "$.observations[*].detail.event").isNotEmpty())
+                    .andExpect(jsonPath("$.observations[*].detail.x").doesNotExist());
+        }
     }
 
     @Test

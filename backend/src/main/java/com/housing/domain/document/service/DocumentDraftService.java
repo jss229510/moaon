@@ -1,6 +1,7 @@
 package com.housing.domain.document.service;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.housing.domain.document.dto.DocumentClassificationDto;
 import com.housing.domain.document.enums.*;
 import jakarta.annotation.PreDestroy;
@@ -39,9 +40,12 @@ public class DocumentDraftService {
     private final ObjectMapper mapper;
     private final DocumentClassificationService classifier = new DocumentClassificationService();
     private final Path script;
+    private final DocumentModelWarmup warmup;
 
-    public DocumentDraftService(ObjectMapper mapper, @Value("${app.document.ocr-script:}") String path) {
+    public DocumentDraftService(ObjectMapper mapper, @Value("${app.document.ocr-script:}") String path,
+                                DocumentModelWarmup warmup) {
         this.mapper = mapper;
+        this.warmup = warmup;
         // Gradle runs in backend/, while an IDE may start Spring from the repository root.
         Path entry = Path.of("document-ocr/read.mjs");
         if (path.isBlank() && !Files.isRegularFile(entry)) entry = Path.of("backend").resolve(entry);
@@ -60,10 +64,46 @@ public class DocumentDraftService {
         Session(String owner, String fingerprint) { this.owner = owner; this.fingerprint = fingerprint; }
     }
 
-    // 미확인 문구는 검토 세션에서만 사용한다. 응답, 저장 필드, 분석 요청에 포함하지 않는다.
-    public record Observation(int page, int line, String text) {}
+    // 좌표와 표 원문은 OCR 프로세스 안에서만 사용한다.
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Detail(String section, Integer rank, String date, Long maximumWon, Integer targetRank, String event) {
+        boolean matches(String text, int page) {
+            if (date != null) {
+                if (!date.matches("(19|20)[0-9]{2}-[0-9]{2}-[0-9]{2}")) return false;
+                try { LocalDate.parse(date); } catch (DateTimeException e) { return false; }
+            }
+            if (event != null) {
+                if (section != null || rank != null || maximumWon != null || targetRank != null) return false;
+                return switch (event) {
+                    case "MARK" -> page == 1 && date == null && text.equals("위반건축물");
+                    case "DESIGNATE" -> date != null && text.equals("위반건축물지정");
+                    case "RELEASE" -> date != null && text.matches("위반건축물(표시)?해제");
+                    case "MAIN_USE" -> date == null && text.matches("제[12]종근린생활시설|근린생활시설|단독주택|공동주택|다가구주택|다세대주택|다중주택|연립주택|아파트|오피스텔|업무시설|숙박시설");
+                    default -> false;
+                };
+            }
+            if (date == null || rank == null || rank < 1 || rank > 9999) return false;
+            if ("A".equals(section)) return targetRank == null && maximumWon == null &&
+                    text.matches("소유권이전|소유권보존|압류|가압류|임의경매개시결정|강제경매개시결정");
+            if (!"B".equals(section)) return false;
+            if (text.equals("설정등기말소"))
+                return maximumWon == null && targetRank != null && targetRank > 0 && targetRank < rank;
+            return text.equals("근저당권설정") && targetRank == null &&
+                    (maximumWon == null || maximumWon >= 1000 && maximumWon <= 999_999_999_999L);
+        }
+    }
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Observation(int page, int line, String text, Detail detail) {
+        public Observation(int page, int line, String text) { this(page,line,text,null); }
+        public Observation {
+            if (detail != null && (text == null || !detail.matches(text,page))) detail = null;
+        }
+    }
     public record Draft(String id, int retryCount, String itemId, DocumentClassificationDto classification,
                         Map<String,String> fields, byte[] pdf, @JsonIgnore List<Observation> observations) {
+        public Draft {
+            observations = permittedObservations(observations, classification.documentTypeCode());
+        }
         public Draft(String id, int retryCount, String itemId, DocumentClassificationDto classification,
                      Map<String,String> fields, byte[] pdf) {
             this(id, retryCount, itemId, classification, fields, pdf, List.of());
@@ -77,17 +117,39 @@ public class DocumentDraftService {
             "위반건축물(?:표시해제|지정|해제)?|시정완료|무단(?:증축|대수선|용도변경)|주용도|건축면적|전유부분|건축물현황|사용승인일|"
             + "(?:제[12]종)?근린생활시설|단독주택|공동주택|다가구주택|다세대주택|다중주택|연립주택|아파트|오피스텔|업무시설|숙박시설");
 
-    private static List<Observation> observations(JsonNode raw, DocumentType type) {
+    private static List<Observation> permittedObservations(List<Observation> entries, DocumentType type) {
         if (type != DocumentType.REAL_ESTATE_REGISTER && type != DocumentType.BUILDING_REGISTER) return List.of();
+        if (entries == null || entries.size() > 500) return List.of();
         var permitted = type == DocumentType.REAL_ESTATE_REGISTER ? REGISTER_TEXT : BUILDING_TEXT;
+        return entries.stream().filter(e -> e != null && e.page() >= 1 && e.page() <= 10
+                && e.line() >= 1 && e.line() <= 80000 && e.text() != null && e.text().length() <= 40
+                && permitted.matcher(e.text()).matches()).toList();
+    }
+
+    private Detail readDetail(JsonNode node) {
+        if (!node.isObject()) return null;
+        for (String key : node.propertyNames()) {
+            var value = node.path(key);
+            boolean valid = switch (key) {
+                case "rank", "targetRank" -> value.isIntegralNumber() && value.canConvertToInt();
+                case "maximumWon" -> value.isIntegralNumber() && value.canConvertToLong();
+                case "section", "date", "event" -> value.isString() && value.asString().length() <= 10;
+                default -> false;
+            };
+            if (!valid) return null;
+        }
+        return mapper.treeToValue(node, Detail.class);
+    }
+
+    private List<Observation> observations(JsonNode raw) {
         var entries = raw.path("observations");
         if (!entries.isArray() || entries.size() > 500) return List.of();
         var result = new ArrayList<Observation>();
         for (var entry : entries) {
+            if (!entry.path("page").isIntegralNumber() || !entry.path("line").isIntegralNumber()) continue;
             int page = entry.path("page").asInt(0), line = entry.path("line").asInt(0);
             String text = entry.path("text").stringValue("");
-            if (page < 1 || page > 10 || line < 1 || line > 80000 || text.length() > 40) continue;
-            if (permitted.matcher(text).matches()) result.add(new Observation(page, line, text));
+            result.add(new Observation(page, line, text, readDetail(entry.path("detail"))));
         }
         return List.copyOf(result);
     }
@@ -159,7 +221,8 @@ public class DocumentDraftService {
                         catch (ResponseStatusException rejected) { fields.put(key,""); }
                     }
                     s.current = new Draft(id,s.retries,itemId,result,Map.copyOf(fields),masked,
-                            observations(raw, result.documentTypeCode()));
+                            observations(raw));
+                    warmup.request(result, itemId);
                     return s.current;
                 } catch (RuntimeException failure) {
                     if (first) sessions.remove(id,s);

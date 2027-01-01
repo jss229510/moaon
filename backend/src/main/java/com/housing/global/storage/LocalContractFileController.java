@@ -3,9 +3,11 @@ package com.housing.global.storage;
 import com.housing.domain.document.dto.*;
 import com.housing.domain.document.entity.DocumentReviewEntity;
 import com.housing.domain.document.enums.ChecklistItemType;
+import com.housing.domain.document.enums.DocumentType;
 import com.housing.domain.document.enums.ReviewStatus;
 import com.housing.domain.document.service.*;
 import com.housing.global.auth.LocalAuthService;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.time.OffsetDateTime;
@@ -34,14 +36,20 @@ public class LocalContractFileController {
 
     public record UploadedFile(String fileId, String originalName, String contentType, long size,
             DocumentProgress progress, Long reviewId, Long previousDocumentId, String reviewStatus,
-            OffsetDateTime createdAt, JsonNode fields, JsonNode verification, String revisionRequest) {}
+            OffsetDateTime createdAt, JsonNode fields, JsonNode verification, String revisionRequest,
+            @JsonInclude(JsonInclude.Include.NON_NULL) JsonNode observations) {}
     public record StatusChange(String status, String revisionRequest) {}
 
     private UploadedFile describe(DocumentReviewEntity row, JsonNode targets) {
         var result = files.details(row);
+        var progress = files.progress(row,targets);
+        var observations = progress.detailedAnalysisAllowed() && result.at("/verification/confirmed").asBoolean(false)
+                && (progress.documentTypeCode() == DocumentType.REAL_ESTATE_REGISTER
+                    || progress.documentTypeCode() == DocumentType.BUILDING_REGISTER)
+                ? result.get("observations") : null;
         return new UploadedFile(row.getStoredFileName(),row.getOriginalFileName(),row.getFileType(),row.getFileSize(),
-                files.progress(row,targets),row.getId(),row.getPreviousDocumentId(),row.getReviewStatus(),row.getCreatedAt(),
-                result.path("fields"),result.path("verification"),result.path("revisionRequest").stringValue(null));
+                progress,row.getId(),row.getPreviousDocumentId(),row.getReviewStatus(),row.getCreatedAt(),
+                result.path("fields"),result.path("verification"),result.path("revisionRequest").stringValue(null),observations);
     }
 
     @GetMapping
@@ -55,6 +63,11 @@ public class LocalContractFileController {
     public List<ChecklistPolicy> checklist(@RequestHeader(value="Authorization",required=false) String authorization) {
         currentUserId(authorization);
         return Arrays.stream(ChecklistItemType.values()).map(ChecklistPolicy::of).toList();
+    }
+
+    @GetMapping("/checklist-status")
+    public ResponseEntity<ChecklistStatus> checklistStatus(@RequestHeader(value="Authorization",required=false) String authorization) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(files.checklistStatus(currentUserId(authorization)));
     }
 
     @PostMapping(value="/drafts", consumes=MediaType.APPLICATION_OCTET_STREAM_VALUE)
