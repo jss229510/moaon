@@ -150,6 +150,8 @@ function PolicyResults({ home, area, conditions, demo, savePending, onChooseHome
 
   const items = preview ? examples : state.items;
   const selected = items.filter(item => chosen.includes(item.id));
+  const policyLinks = items.filter(item => item.eligibilityCode !== "ineligible")
+    .map(item => ({ ...item, url: safeExternalUrl(item.originalUrl) })).filter(item => item.url);
   const visible = items.filter(item => filter !== "추가 확인" || (!preview && !personalized) || item.status === "추가 확인");
   const monthly = selected.reduce((sum, item) => sum + (preview ? item.monthly || 0 : 0), 0);
   const once = selected.reduce((sum, item) => sum + (preview ? item.once || 0 : 0), 0);
@@ -252,6 +254,13 @@ function PolicyResults({ home, area, conditions, demo, savePending, onChooseHome
           </dl>
         </> : <PolicyCostEstimate cost={cost} selected={selected} base={toWon(base)} rent={toWon(rent)} maintenance={toWon(maintenance)}
           assumptions={assumptions} onChange={changeAssumption} loading={state.loading} error={state.error} />}
+        {!preview && !state.loading && !state.error && <section className="jpa-policy-links" aria-label="지원 정책 공고">
+          <h4>지원 정책 공고</h4>
+          {policyLinks.length ? <ul>{policyLinks.map(item => <li key={item.id}>
+            <a href={item.url} target="_blank" rel="noopener noreferrer">{item.title}</a>
+            <small>{item.status || "자격 확인 필요"}</small>
+          </li>)}</ul> : <p>확인할 수 있는 공고 링크가 없어요.</p>}
+        </section>}
         <div className="jpa-selection"><h4>{preview ? "선택한 조합" : "검토할 정책"} <span>{selected.length}</span></h4>
           {selected.length ? <ul>{selected.map(item => <li key={item.id}><div><strong>{item.title}</strong>
             <small>{preview ? item.benefit : item.status || "자격 확인 필요"}</small></div>

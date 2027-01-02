@@ -712,7 +712,9 @@ test("같은 정책을 두 매물에서 각각 재개하고 매물별 월세로 
       await wait("document.querySelector('input[aria-label=\"청년전용 보증부 월세대출 검토 선택\"]')?.checked");
       assert.equal(await evaluate("window.calls.findLast(c=>c.body?.action==='resume').body.taskId"),task);
       assert.equal(await evaluate("window.calls.findLast(c=>c.path.endsWith('/selected-home')).body.selectedId"),home);
-      assert.ok(await evaluate("document.body.innerText.includes('대출 이자 가정 계산')"));
+      assert.ok(await evaluate("!document.body.innerText.includes('대출 이자 가정 계산')"));
+      assert.equal(await evaluate("document.querySelector('.jpa-policy-links a').textContent"), "월세 직접 지원");
+      assert.equal(await evaluate("document.querySelector('.jpa-policy-links a').href"), "https://example.com/");
       await evaluate("document.querySelector('input[aria-label=\"청년전용 보증부 월세대출 검토 선택\"]').click()");
       await evaluate("document.querySelector('input[aria-label=\"월세 직접 지원 검토 선택\"]').click()");
       await wait("document.querySelector('.jpa-savings dd')?.textContent.includes('원')");
@@ -861,4 +863,32 @@ test("매물을 선택하고 정책 화면을 열어도 분석 버튼을 누르�
     assert.deepEqual(await evaluate("window.analyses"),[{path:"/api/my/maru/policies/selected-home",body:{
       selectedId:"saved-home",userRequest:"월세 지원 찾아줘",policyTopic:"월세"}}]);
   });
+});
+
+test("대화 목록은 묶음 수와 마지막 한국 시간을 표시하고 대표 작업으로 이어간다", {skip:!existsSync(chrome)}, async()=>{
+  await reviewScreen(fixture, async ({evaluate,wait,click,cdp})=>{
+    await wait("document.querySelector('.agent-pending-toggle')");
+    await evaluate(`window.testResponse=path=>{
+      if(!path.endsWith('/journey/memory')) return;
+      const cmd=window.calls.at(-1).body;
+      if(cmd.action==='list') return Response.json({pending:[
+        {id:'latest',kind:'policy',label:'테스트 주거지',homeId:'test-home',count:12,updatedAt:'2027-01-02T15:04:21.123456+00:00'},
+        {id:'legacy',kind:'homes',label:'긴 검색 조건과 여러 지역의 이름이 있는 이전 대화',count:1,updatedAt:null}
+      ]});
+      if(cmd.action==='resume') return Response.json({point:{kind:'policy',label:'테스트 주거지',view:6,homeId:'test-home'}});
+    }`);
+    await click("대화 목록");
+    await wait("document.querySelector('.agent-pending time')");
+    assert.equal(await evaluate("document.querySelector('.agent-pending header span').textContent"), "2");
+    assert.match(await evaluate("document.querySelector('.agent-pending li').innerText"),/정책 검토 · 대화 12개/);
+    assert.match(await evaluate("document.querySelector('.agent-pending time').textContent"),/2027.*01.*03.*00:04/);
+    assert.match(await evaluate("document.querySelector('.agent-pending li:last-child').innerText"),/시간 기록 없음/);
+    for (const width of [1280,320]) {
+      await cdp.call("Emulation.setDeviceMetricsOverride",{width,height:750,deviceScaleFactor:1,mobile:false});
+      assert.ok(await evaluate("Array.from(document.querySelectorAll('.agent-pending,.agent-pending li button,.agent-pending-meta')).every(e=>e.scrollWidth<=e.clientWidth+1)"));
+    }
+    await evaluate("document.querySelector('.agent-pending li button').click()");
+    await wait("document.body.innerText.includes('이 집으로 받을 수 있는 정책 분석하기')");
+    assert.deepEqual(await evaluate("window.calls.filter(x=>x.body?.action==='resume').map(x=>x.body.taskId)"),["latest"]);
+  }, true);
 });

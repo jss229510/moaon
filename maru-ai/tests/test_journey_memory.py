@@ -1,4 +1,6 @@
 """격리된 SQLite와 가짜 Spring으로 저장 실패, 재접속, 작업별 정리를 검증한다."""
+import sqlite3
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -7,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import create_app
+from app.orchestration import journey_memory
 from app.orchestration.gateway import SpringGateway
 from app.orchestration.store import StateStore
 
@@ -114,9 +117,10 @@ def test_panel_only_clears_the_verified_task_and_preserves_other_work(memory):
     service.store = StateStore(database)
     records["policies"]["p1"] = "월세 지원"
     pending = call("list").json()["pending"]
-    assert {item["id"] for item in pending} == {current, other, housing}
-    assert all(set(item) == ({"id", "kind", "label", "homeId", "region"} if item["kind"] == "policy"
-                             else {"id", "kind", "label"}) for item in pending)
+    assert [(item["id"], item["count"]) for item in pending] == [(housing, 1), (other, 2)]
+    assert all(set(item) == ({"id", "kind", "label", "homeId", "region", "updatedAt", "count"}
+                             if item["kind"] == "policy" else {"id", "kind", "label", "updatedAt", "count"})
+               for item in pending)
     assert call("resume", current).json()["point"]["questions"] == point["questions"]
     records["receipts"][current] = {"homeId": "selected-home", "ids": ["p1"]}
     result = call("list").json()
@@ -126,6 +130,56 @@ def test_panel_only_clears_the_verified_task_and_preserves_other_work(memory):
     assert call("resume", other).json()["point"]["questions"] == point["questions"]
     assert call("resume", housing).json()["point"]["pickedId"] == "selected-home"
     assert call("lookup", query="세원빌딩").json()["saved"][0]["id"] == "selected-home"
+
+
+def test_list_uses_latest_change_and_does_not_touch_identical_checkpoints(memory, monkeypatch):
+    call, _, _, _ = memory
+    older, newer, distinct = (str(uuid4()) for _ in range(3))
+    clock = datetime(2027, 1, 2, 15, 0, tzinfo=UTC)
+    monkeypatch.setattr(journey_memory, "datetime", SimpleNamespace(now=lambda zone: clock))
+    point = dict(kind="homes", view=-1, label="동네·매물 찾기")
+    call("checkpoint", older, point=point).raise_for_status()
+    clock = clock.replace(minute=1)
+    call("checkpoint", newer, point=dict(point, label=" 동네·매물  찾기 ")).raise_for_status()
+    call("checkpoint", distinct, point=dict(point, label="금천구 월세")).raise_for_status()
+    clock = clock.replace(minute=2)
+    call("checkpoint", older, point=dict(point, maruFlow={"started": True})).raise_for_status()
+    clock = clock.replace(minute=3)
+    call("checkpoint", newer, point=dict(point, label=" 동네·매물  찾기 ")).raise_for_status()
+    pending = call("list").json()["pending"]
+    assert [(p["id"], p["count"]) for p in pending] == [(older, 2), (distinct, 1)]
+    assert datetime.fromisoformat(pending[0]["updatedAt"]) == clock.replace(minute=2)
+    assert call("resume", pending[0]["id"]).json()["point"]["maruFlow"]["started"]
+    assert call("resume", newer).is_success
+    assert call("list").json()["pending"] == pending
+
+
+def test_legacy_panel_keeps_unknown_times_and_groups_by_creation_order(memory, tmp_path):
+    call, _, service, _ = memory
+    path = tmp_path / "legacy.db"
+    older, newer = str(uuid4()), str(uuid4())
+    with sqlite3.connect(path) as db:
+        db.execute("CREATE TABLE journey_tasks (owner TEXT, id TEXT, kind TEXT, point TEXT, PRIMARY KEY(owner,id))")
+        for task in [older, newer]:
+            db.execute("INSERT INTO journey_tasks VALUES (?,?,?,?)",
+                       ("u", task, "homes", '{"kind":"homes","view":-1,"label":"매물 찾기"}'))
+    service.store = StateStore(path)
+    assert call("list").json()["pending"] == [
+        {"id": newer, "kind": "homes", "label": "매물 찾기", "count": 2, "updatedAt": None}]
+    call("checkpoint", older, point=dict(kind="homes", view=2, label="매물 찾기")).raise_for_status()
+    service.store = StateStore(path)
+    latest, = call("list").json()["pending"]
+    assert latest["id"] == older and latest["updatedAt"] and latest["count"] == 2
+
+
+def test_list_keeps_different_policy_combinations_and_kinds_separate(memory):
+    call, _, _, _ = memory
+    for key in ("p2", "p3"):
+        call("checkpoint", str(uuid4()), point=dict(kind="policy", view=6, homeId="a", label="공간오피스텔",
+             policies={"p1": "월세 지원", key: "지원금"})).raise_for_status()
+    call("checkpoint", str(uuid4()), point=dict(kind="homes", view=2, label="월세 지원 외 1건")).raise_for_status()
+    pending = call("list").json()["pending"]
+    assert len(pending) == 3 and all(p["count"] == 1 for p in pending)
 
 
 def test_same_policy_for_two_homes_has_separate_resume_points(memory):

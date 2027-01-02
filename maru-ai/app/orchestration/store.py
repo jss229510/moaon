@@ -35,9 +35,13 @@ class StateStore:
                     started REAL NOT NULL, response TEXT,
                     PRIMARY KEY(conversation, request));
                 CREATE TABLE IF NOT EXISTS journey_tasks (owner TEXT NOT NULL, id TEXT NOT NULL,
-                    kind TEXT NOT NULL, point TEXT, PRIMARY KEY(owner,id));
+                    kind TEXT NOT NULL, point TEXT, updated_at TEXT, PRIMARY KEY(owner,id));
                 CREATE INDEX IF NOT EXISTS conversations_owner ON conversations(owner);
             """)
+            # 기존 작업의 마지막 활동 시각은 알 수 없으므로 NULL로 둔다.
+            db.execute("BEGIN IMMEDIATE")
+            if not any(row["name"] == "updated_at" for row in db.execute("PRAGMA table_info(journey_tasks)")):
+                db.execute("ALTER TABLE journey_tasks ADD COLUMN updated_at TEXT")
 
     @contextmanager
     # 하나의 작업을 트랜잭션으로 묶고 성공 시 반영하며 실패 시 되돌린다.

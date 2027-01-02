@@ -40,8 +40,13 @@ html:has(.agent-pending[open]), body:has(.agent-pending[open]) { overflow: hidde
   text-align: left; border: 0; border-radius: 4px; background: transparent; color: var(--color-text);
 }
 .agent-pending li svg { flex: none; margin-top: 3px; }
-.agent-pending li span { min-width: 0; display: grid; gap: 4px; overflow-wrap: anywhere; }
-.agent-pending li small { color: var(--color-text-muted); font-size: 12px; }
+.agent-pending-content { min-width: 0; flex: 1; display: grid; gap: 4px; overflow-wrap: anywhere; }
+.agent-pending-meta {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+  gap: 3px 8px; color: var(--color-text-muted); font-size: 12px; line-height: 1.5;
+}
+.agent-pending-meta small { font-size: inherit; }
+.agent-pending-meta time { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .agent-pending li strong { font-size: 15px; line-height: 1.45; }
 .agent-pending li button:hover { background: var(--color-surface-soft); }
 .agent-pending button:focus-visible { outline: 2px solid var(--color-text); outline-offset: -2px; }

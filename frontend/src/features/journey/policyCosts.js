@@ -5,6 +5,7 @@ export function amount(value, limit = 1e12) {
 
 export const isLoanPolicy = policy => /대출|융자|이자\s*지원/.test(policy.title);
 
+/* 정책 공고 링크로 대체한 대출 이자 가정 계산.
 export function loanInterestEstimate(principal, currentRate, policyRate, months) {
   if (!/^\d+$/.test(principal) || !amount(Number(principal)) ||
       ![currentRate, policyRate].every(rate => /^\d+(\.\d{1,4})?$/.test(rate) && Number(rate) <= 100)) return null;
@@ -16,13 +17,15 @@ export function loanInterestEstimate(principal, currentRate, policyRate, months)
       ? Math.round(delta * Number(months)) : null };
 }
 
+*/
+
 export function policyCosts(selected, rentWon, maintenanceWon, assumptions = {}) {
   const result = { after: null, monthly: null, once: null, total: null, note: "", assumed: false };
   if (!selected.length) return { ...result, note: "검토할 정책을 선택해 주세요." };
   if (selected.some(p => p.eligibilityCode === "ineligible"))
     return { ...result, note: "조건 미충족 정책을 제외한 뒤 계산해 주세요." };
   if (selected.some(isLoanPolicy))
-    return { ...result, note: "대출은 월세 지원과 합산하지 않아요. 해당 정책만 선택해 이자 차이를 비교해 주세요." };
+    return { ...result, note: "대출은 월세 지원과 합산하지 않아요. 금리와 한도는 정책 공고에서 확인해 주세요." };
   if (selected.length > 1 && selected.some(p => p.stacking !== "allowed")) {
     return { ...result, note: selected.some(p => p.stacking === "exclusive")
       ? "함께 받을 수 없는 정책이 있어요. 한 건씩 선택해 비교해 주세요."

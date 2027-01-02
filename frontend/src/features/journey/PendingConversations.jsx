@@ -3,6 +3,18 @@ import { FiLayers, FiMapPin, FiSidebar, FiX } from "react-icons/fi";
 import Skeleton from "../../components/Skeleton";
 import { taskMemory } from "./taskMemory";
 
+const lastActivity = new Intl.DateTimeFormat("ko-KR", {
+  timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit",
+  hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+});
+
+function ConversationTime({ updatedAt }) {
+  const timestamp = Date.parse(updatedAt);
+  if (!Number.isFinite(timestamp)) return <small>시간 기록 없음</small>;
+  const label = lastActivity.format(timestamp);
+  return <time dateTime={updatedAt} aria-label={`마지막 대화 ${label} 한국 시간`} title="마지막 대화 (한국 시간)">{label}</time>;
+}
+
 export default function PendingConversations({ taskLabel, onResume, busy }) {
   const drawer = useRef(null);
   const [open, setOpen] = useState(false);
@@ -69,7 +81,13 @@ export default function PendingConversations({ taskLabel, onResume, busy }) {
       const Icon = policy ? FiLayers : FiMapPin;
       return <li key={item.id}><button type="button" disabled={busy} onClick={() => { drawer.current.close(); onResume(item.id); }}>
         <Icon aria-hidden="true" />
-        <span><small>{policy ? "정책 검토" : "매물 찾기"}</small><strong>{taskLabel(item)}</strong></span>
+        <span className="agent-pending-content">
+          <span className="agent-pending-meta">
+            <small>{policy ? "정책 검토" : "매물 찾기"}{item.count > 1 && ` · 대화 ${item.count}개`}</small>
+            <ConversationTime updatedAt={item.updatedAt} />
+          </span>
+          <strong>{taskLabel(item)}</strong>
+        </span>
       </button></li>;
     })}</ul>}
     </dialog>

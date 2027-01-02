@@ -1,14 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { policyCosts, loanInterestEstimate } from "./policyCosts.js";
-
-test("대출 이자 차이는 월세와 분리하며 0%와 비용 증가도 허용한다", () => {
-  assert.deepEqual(loanInterestEstimate("12000000", "4", "1", "12"),
-    { monthlyInterest: 10000, monthlyDifference: 30000, totalDifference: 360000 });
-  assert.equal(loanInterestEstimate("12000000", "0", "3", "").monthlyDifference, -30000);
-  assert.equal(loanInterestEstimate("12000000", "4", "", "12"), null);
-  assert.equal(loanInterestEstimate("100000", "4", "0", "0").totalDifference, null);
-});
+import { policyCosts } from "./policyCosts.js";
 
 const grant = { id: "one", monthlyWon: 200000, onceWon: 35000, months: 12, eligibilityCode: "eligible", stacking: "allowed" };
 
