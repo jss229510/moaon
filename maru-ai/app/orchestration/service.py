@@ -9,7 +9,6 @@ from uuid import UUID, uuid4
 
 from pydantic import ValidationError
 
-from ocr_agent.service import analyze_document, document_inputs
 
 from .first_stage import prepare_first_stage
 from .agents import AgentRegistry
@@ -24,9 +23,10 @@ LOG = logging.getLogger("maru.execution")
 ROUTES = {
     Intent.NEIGHBORHOOD: Agent.NEIGHBORHOOD, Intent.PROPERTY_SEARCH: Agent.PROPERTY,
     Intent.COMPARE: Agent.COMPARE, Intent.POLICY: Agent.POLICY,
-    Intent.DOCUMENT: Agent.DOCUMENT, Intent.SCHEDULE: Agent.MANAGEMENT,
-    Intent.NOTIFICATIONS: Agent.MANAGEMENT,
+    Intent.SCHEDULE: Agent.MANAGEMENT, Intent.NOTIFICATIONS: Agent.MANAGEMENT,
 }
+# 서류 요청은 조건 확인과 소유권 검증만 공유하고, 분석 실행은 서류 검토 화면에서 시작한다.
+TASK_INTENTS = ROUTES.keys() | {Intent.DOCUMENT}
 # 조건이 바뀌면 영향을 받는 이전 결과를 다시 계산하도록 연결한다.
 DEPENDENCIES = {
     Agent.NEIGHBORHOOD: {"region", "workplace", "deposit_won", "monthly_rent_won", "lease_type", "room_type", "max_commute_minutes", "transport_mode"},
@@ -43,7 +43,7 @@ QUESTIONS = {
     "selected_property": "먼저 1단계에서 분석할 주거지를 선택해 주세요.",
     "selected_property_region": "선택한 주거지의 실제 지역을 확인할 수 없어 정책 분석을 보류했어요.",
     "selected_property_verified": "예시 매물과 과거 계약 사례는 현재 계약 가능한 주거지로 확인되지 않았어요. 실제 매물을 선택해 주세요.",
-    "property_ids": "비교할 주거지를 2~3개 선택해 주세요.", "document_id": "분석할 서류를 업로드하고 선택해 주세요.",
+    "property_ids": "비교할 주거지를 2~3개 선택해 주세요.",
 }
 
 
@@ -354,7 +354,7 @@ class Orchestrator:
             state.pending_property_ids = list(turn.property_ids)
         state.pending_refresh = state.pending_refresh or turn.refresh
         # 재분석 요청이 들어오면 이전 성공 결과로 돌아가지 않도록 캐시를 비운다.
-        if state.pending_refresh:
+        if state.pending_refresh and intent in ROUTES:
             # 호출이나 확인 대기 전에 새로고침 의도를 저장해 이전 성공 결과로 대체하지 않게 한다.
             state.result_cache.pop(ROUTES[intent].value, None)
 
@@ -384,7 +384,7 @@ class Orchestrator:
             from .models import Interpretation
             parsed = Interpretation.model_validate(parsed.model_dump(mode="json"))
             # 새 요청이 이전과 다른 작업이면 미확정 조건과 이전 작업 상태를 버린다.
-            if parsed.intent in ROUTES and self._task_changed(state, turn, parsed.intent):
+            if parsed.intent in TASK_INTENTS and self._task_changed(state, turn, parsed.intent):
                 state.pending_conditions = None
                 self._clear_task(state)
         # 기존 조건과 충돌한 변경은 사용자의 확인을 받은 후에만 반영한다.
@@ -401,7 +401,7 @@ class Orchestrator:
                 return self._reply(state, turn, Intent.CHANGE_CONDITIONS, "needs_confirmation", "기존 조건을 바꿀지 확인해 주세요.", data={"proposed_conditions": state.pending_conditions.model_dump(mode="json", exclude_none=True)})
             interpretation_intent = state.pending_intent or Intent.CONDITIONS
             # 확인된 변경이 전문 작업과 연결돼 있으면 그 작업의 선택 상태를 준비한다.
-            if interpretation_intent in ROUTES:
+            if interpretation_intent in TASK_INTENTS:
                 self._prepare_task(state, context, turn, interpretation_intent)
             proposed = state.pending_conditions
             state.pending_conditions = None
@@ -425,7 +425,7 @@ class Orchestrator:
             # 일반 대화나 지원하지 않는 요청은 추출된 조건으로 기존 값을 바꾸지 않는다.
             if parsed.intent in (Intent.UNSUPPORTED, Intent.CHAT, Intent.HELP, Intent.PREVIOUS, Intent.UNCLEAR):
                 parsed.updates = Conditions()
-            task_intent = parsed.intent if parsed.intent in ROUTES else state.pending_intent if parsed.intent in (Intent.CONDITIONS, Intent.CHANGE_CONDITIONS) else None
+            task_intent = parsed.intent if parsed.intent in TASK_INTENTS else state.pending_intent if parsed.intent in (Intent.CONDITIONS, Intent.CHANGE_CONDITIONS) else None
             # 실행하거나 재개할 전문 작업이 있으면 선택 대상과 대기 상태를 준비한다.
             if task_intent is not None:
                 self._prepare_task(state, context, turn, task_intent)
@@ -445,13 +445,17 @@ class Orchestrator:
             # 이미 확정한 조건과 다른 값은 즉시 덮어쓰지 않고 변경 확인을 요청한다.
             if conflicts:
                 state.pending_conditions = proposed
-                state.pending_intent = parsed.intent if parsed.intent in ROUTES else state.pending_intent
+                state.pending_intent = parsed.intent if parsed.intent in TASK_INTENTS else state.pending_intent
                 return self._reply(state, turn, parsed.intent, "needs_confirmation", "기존 조건과 다른 정보가 있어요. 변경할 내용을 확인해 주세요.", data={"changed_fields": conflicts, "proposed_conditions": updates})
             self._apply(state, proposed)
             # 추가 조건을 답했다면 기다리던 전문 작업으로 다시 돌아간다.
             if parsed.intent in (Intent.CONDITIONS, Intent.CHANGE_CONDITIONS) and state.pending_intent:
                 interpretation_intent = state.pending_intent
         intent = interpretation_intent
+        if intent == Intent.DOCUMENT:
+            self._clear_task(state)
+            return self._reply(state, turn, intent, "ok",
+                               "서류 검토 화면에서 저장한 서류를 선택하거나 새 서류를 올려 분석해 주세요.")
         # 검증된 근무지 좌표가 포함된 동네 요청은 Spring 통근 추천 경로로 보낸다.
         if intent == Intent.NEIGHBORHOOD and turn.workplaceSelection is not None:
             return await self._recommend_commute(state, turn)
@@ -503,26 +507,16 @@ class Orchestrator:
         # 비교 대상이 두 개 미만이거나 사용자 맥락에 없는 ID가 있으면 추가 선택을 요청한다.
         if agent == Agent.COMPARE and (len(properties) < 2 or len(properties) != len(property_ids)):
             missing.append("property_ids")
-        document = None
-        # 문서 분석은 문서 접근 조건과 연결 매물을 확인한 뒤 실행한다.
-        if agent == Agent.DOCUMENT:
-            document_id = turn.document_id or state.pending_document_id
-            state.pending_document_id = None
-            document, related_property, required = document_inputs(context.documents, document_id, selected)
-            state.pending_document_id = document.id if document else None
-            missing.extend(required)
-        else:
-            state.pending_document_id = None
+        state.pending_document_id = None
         # 필수 입력이 모이기 전에는 외부 에이전트를 호출하지 않고 필요한 항목을 반환한다.
         if missing:
             state.pending_intent = intent
             missing = list(dict.fromkeys(missing))
-            return self._reply(state, turn, intent, "waiting" if any(key in missing for key in ("selected_property", "selected_property_region", "selected_property_verified", "document_id")) else "needs_input", " ".join(QUESTIONS.get(key, key) for key in missing[:3]), missing_fields=missing)
+            return self._reply(state, turn, intent, "waiting" if any(key in missing for key in ("selected_property", "selected_property_region", "selected_property_verified")) else "needs_input", " ".join(QUESTIONS.get(key, key) for key in missing[:3]), missing_fields=missing)
         minimal = Conditions.model_validate({key: getattr(state.conditions, key) for key in DEPENDENCIES[agent]})
         call = AgentCall(request_id=turn.request_id, conversation_id=state.id, condition_version=state.condition_version,
                          agent=agent, intent=intent, conditions=minimal,
-                         property=related_property, properties=properties if agent == Agent.COMPARE else [],
-                         document=document)
+                         property=related_property, properties=properties if agent == Agent.COMPARE else [])
         key = agent.value
         inputs = call.model_dump(mode="json", exclude={"request_id", "conversation_id", "condition_version"})
         versions = self._adapter_versions(agent)
@@ -532,28 +526,10 @@ class Orchestrator:
         # 입력과 버전이 같고 유효한 캐시만 재사용해 중복 호출을 줄인다.
         if (not state.pending_refresh and cached and cached.fingerprint == cache_key
                 and (agent != Agent.PROPERTY or self._property_cache_valid(state.conditions.region, cached.data))
-                and (agent != Agent.DOCUMENT or document.can_analyze()) and self._cache_current(cached)):
+                and self._cache_current(cached)):
             self._clear_task(state)
             return self._reply(state, turn, intent, "ok", "같은 입력으로 확인한 결과를 다시 보여드릴게요.", data=cached.data)
-        # 문서 분석은 문서 접근 조건과 연결 매물을 확인한 뒤 실행한다.
-        if agent == Agent.DOCUMENT:
-            # 백엔드 판독 결과 참조를 확보한 뒤에만 서류 분석 에이전트를 호출한다.
-            ocr = call.model_copy(update={"agent": Agent.OCR, "conditions": Conditions()})
-            ocr_reply = await self.agents.execute(ocr)
-            # OCR이 완료되지 않으면 존재하지 않는 판독 결과로 문서 분석을 진행하지 않는다.
-            if ocr_reply.status != "ok":
-                self._finish_agent_reply(state, ocr_reply)
-                return self._reply(state, turn, intent, ocr_reply.status, "서류 인식 결과가 준비되지 않았어요.",
-                                   missing_fields=ocr_reply.missing_fields)
-            # 심층 분석 권한이 없는 문서는 OCR 완료까지만 안내한다.
-            if not document.can_analyze():
-                self._clear_task(state)
-                return self._reply(state, turn, intent, "ok", "문자 인식만 완료했어요. 서류함에서 연결 항목과 분류를 확인해 주세요.",
-                                   data={"pages": ocr_reply.data["pages"]})
-            call.ocr_artifact_id = ocr_reply.data["artifact_id"]
-            reply = await analyze_document(self.agents, call)
-        else:
-            reply = await self.agents.execute(call)
+        reply = await self.agents.execute(call)
         self._finish_agent_reply(state, reply)
         # 성공한 결과만 캐시에 저장해 오류나 추가 질문을 성공처럼 재사용하지 않는다.
         if reply.status == "ok":

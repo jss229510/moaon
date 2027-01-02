@@ -43,16 +43,16 @@ Spring에서 마스킹된 초안이 준비되면 [DocumentModelWarmup](../../bac
 | 위치 | 역할 |
 |---|---|
 | [models.py](models.py) | 분석에 필요한 서류 메타데이터, 상세 분석 허용 조건, 요약·위험·확인 사항의 결과 형식 |
-| [service.py](service.py) | 사용자가 보유한 서류 선택, 분석 대상과 판독 결과 참조 확인, 상세 분석 요청 |
+| [service.py](service.py) | 확인한 서류의 분석 입력을 변환하고 자체 모델의 판단을 결과로 정리 |
 | [tests](tests) | 허용 범위와 판독 결과 참조를 검증하는 테스트 |
 
 ## 백엔드와 연결하는 방식
 
 1. [백엔드 OCR 엔진](../../backend/document-ocr/read.mjs)이 PDF·사진을 텍스트로 변환하고 계약 정보를 추출해 마스킹 열람본을 만든다. [Spring](../../backend/src/main/java/com/housing/domain/document/service/DocumentDraftService.java)이 사용자 확인과 재인식을 처리한다. 설치 방법은 [백엔드 실행 안내](../../backend/README.md)에 있다.
-2. [마루 조율 코드](../app/orchestration/service.py)는 OCR 단계가 성공하면 분석에 사용할 결과 참조를 확인한다. 계약 후·맞춤정책 또는 분석이 허용되지 않은 서류는 이 단계에서 종료한다.
-3. `analyze_document`는 허용된 서류와 `ocr_artifact_id`가 있는 경우에만 `Agent.DOCUMENT`에 요청한다. 에이전트에서 원본 파일을 다시 판독하지 않는다.
+2. 사용자가 서류 검토 화면에서 분석을 선택하면 Spring이 [비동기 분석 API](routes.py)에 작업을 요청한다. 임대차계약서, 등기부등본, 건축물대장의 확인된 정보를 사용한다.
+3. [마루 대화](../app/orchestration/service.py)에서 새 분석을 요청하면 서류 검토 화면을 안내한다. [채팅 조회 API](document_chat.py)는 Spring에서 저장한 서류 목록, 준비 현황, 분석 결과를 읽는다. 조회 시 OCR이나 모델 추론을 실행하지 않는다.
 
-현재 서류 화면에서 직접 시작하는 분석은 아래의 비동기 API를 사용한다. 마루 대화용 기본 레지스트리에는 판독 결과 조회와 서류 분석 어댑터가 아직 등록되지 않았다. 대화에서 실행하려면 요청과 작업 번호를 연결하고 결과를 조회하는 연동이 필요하다. 원본, 마스킹 전 전문, 모델 가중치는 Git에 넣지 않는다.
+원본, 마스킹 전 전문, 모델 가중치는 Git에 넣지 않는다.
 
 ## 계약 전 서류 입력 변환
 
@@ -120,7 +120,7 @@ result = await analyze_confirmed_document(
 
 ## 서류 분석을 백그라운드에서 실행하기
 
-[LeaseJobs](jobs.py)는 마루 프로세스 안에서 실행된다. [전용 라우터](routes.py)를 기존 마루 앱에 등록했다. Spring과 서류 검토 화면은 접수와 조회를 각각 요청한다. 총괄 AI의 대화 흐름은 아직 이 API를 자동 호출하지 않는다.
+[LeaseJobs](jobs.py)는 마루 프로세스 안에서 실행된다. [전용 라우터](routes.py)를 기존 마루 앱에 등록했다. 서류 검토 화면에서 Spring을 통해 작업 접수와 상태 조회를 요청한다.
 
 ### 저장 서류 선택 및 분석
 
