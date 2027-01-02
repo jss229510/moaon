@@ -32,12 +32,18 @@ from app.orchestration.service import Orchestrator
 from app.orchestration.journey_memory import MemoryCommand, journey_memory
 from app.orchestration.store import StateStore
 from app.graph.workflow import graph
+from app.graph.journey import JourneySupervisor, Step
 from app.schemas.contracts import RunRequest, RunResponse
 
 
 class JourneyRouteRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    workflow_id: UUID | None = None
     message: Annotated[str, StringConstraints(strict=True, strip_whitespace=True, min_length=1, max_length=500)]
+
+
+class JourneyListingsRequest(ListingQuery):
+    workflow_id: UUID | None = None
 
 
 class PolicyRagRequest(BaseModel):
@@ -95,12 +101,14 @@ def create_app(orchestrator=None, *, service_token=None, testing=False, property
     # 테스트에서 전달한 총괄 객체와 운영 환경의 설정을 구분한다.
     rag_workers = ThreadPoolExecutor(max_workers=2, thread_name_prefix="policy-rag")
     rag_owners = set()
+    journey = JourneySupervisor()
 
     @asynccontextmanager
     async def lifespan(application):
         try:
             yield
         finally:
+            journey.close()
             rag_workers.shutdown(wait=False, cancel_futures=True)
 
     application = FastAPI(title="MOAON Maru Coordinator", version="1.0.0", lifespan=lifespan)
@@ -181,12 +189,13 @@ def create_app(orchestrator=None, *, service_token=None, testing=False, property
             raise CoordinationError("USER_CONTEXT_REQUIRED", 401)
         return Principal(x_authenticated_user, x_user_authorization)
 
-    application.include_router(create_ranking_router(principal))
+    application.include_router(create_ranking_router(principal, supervisor=journey))
     application.include_router(create_ocr_router(principal))
 
     @application.post("/internal/ai/v1/journey/listings")
-    async def journey_listings(body: ListingQuery, who: Principal = Depends(principal)):
-        return await direct_listings(body, who)
+    async def journey_listings(body: JourneyListingsRequest, who: Principal = Depends(principal)):
+        query = ListingQuery.model_validate(body.model_dump(exclude={"workflow_id"}))
+        return await journey.run(who.owner, body.workflow_id, Step("listings", lambda: direct_listings(query, who)))
 
 
     @application.post("/internal/ai/v1/journey/route", response_model=JourneyRoute)
@@ -201,7 +210,7 @@ def create_app(orchestrator=None, *, service_token=None, testing=False, property
             raise CoordinationError("SERVICE_NOT_CONFIGURED", 503) from None
         await gateway.authorize(who)
         interpreter = OpenAIInterpreter(key, os.environ.get("MOAON_OPENAI_MODEL", "gpt-4.1-mini"))
-        return await interpreter.route_journey(body.message)
+        return await journey.run(who.owner, body.workflow_id, Step("route", lambda: interpreter.route_journey(body.message)))
 
     @application.post("/internal/ai/v1/policies/questions", response_model=PolicyRagResponse)
     async def policy_question(body: PolicyRagRequest, response: Response, who: Principal = Depends(principal)):
@@ -324,7 +333,13 @@ def create_app(orchestrator=None, *, service_token=None, testing=False, property
     async def selected_home_policies(body: SavedHomeSelection, response: Response, who: Principal = Depends(principal),
                                      service=Depends(coordinator)):
         response.headers["Cache-Control"] = "no-store"
-        return await service.saved_home_policies(who, body.selected_id, body.user_request, body.policy_topic, body.excluded_topics)
+        async def analyze():
+            return await service.saved_home_policies(
+                who, body.selected_id, body.user_request, body.policy_topic, body.excluded_topics,
+                topic_required=body.topic_required,
+            )
+
+        return await journey.run(who.owner, body.workflow_id, Step("policy", analyze, body.selected_id))
 
     @application.get("/internal/ai/v1/first-stage-preparation", response_model=FirstStagePreparation)
     async def first_stage_preparation(response: Response, who: Principal = Depends(principal), service=Depends(coordinator)):
@@ -334,7 +349,9 @@ def create_app(orchestrator=None, *, service_token=None, testing=False, property
 
     @application.post("/internal/ai/v1/conversations/{conversation_id}/turns", response_model=Reply)
     async def turn(conversation_id: UUID, body: Turn, who: Principal = Depends(principal), service=Depends(coordinator)):
-        # 한 번의 사용자 입력을 총괄 서비스에 전달한다.
+        if body.journey is not None:
+            action = "offer_policy" if body.journey.selected_id else "offer_search"
+            return await journey.run(who.owner, None, Step(action, lambda: service.turn(who, conversation_id, body)))
         return await service.turn(who, conversation_id, body)
 
     return application

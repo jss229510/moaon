@@ -1,6 +1,23 @@
 import { apiRequest } from "../../utils/apiClient.js";
+import { newTaskId } from "./taskMemory.js";
 
 const base = "/api/my/maru/conversations";
+
+// StrictMode가 마운트 직후 정리한 효과는 그래프를 먼저 재개하지 않도록 전송 전에 취소를 확인한다.
+export async function runJourneyEffect(signal, send) {
+  await Promise.resolve();
+  signal.throwIfAborted();
+  return send();
+}
+
+// 화면별 작업 ID와 별도로 검색·선택·정책을 잇는 같은 실행 ID를 전달한다.
+export async function routeJourney(message, signal, request = apiRequest) {
+  const workflowId = newTaskId();
+  const route = await request("/api/my/maru/journey/route", {
+    method: "POST", signal, body: JSON.stringify({ message, workflowId }),
+  });
+  return { ...route, workflowId };
+}
 
 async function journeyTurn(conversation, revision, selection, signal, request) {
   const requestId = crypto.randomUUID();
@@ -39,13 +56,26 @@ export async function analyzeJourneyOffer(home, signal, request = apiRequest, ag
 }
 
 function policyContext(request) {
-  return request ? { userRequest: request.text, policyTopic: request.policy_topic || "", ...(request.excluded_topics?.length && { excludedTopics: request.excluded_topics }) } : {};
+  if (!request) return {};
+  const topic = request.policy_topic || "";
+  // 이전 대화는 필수 여부를 저장하지 않았다. 원문에 명시된 월세 한정 요청만 복원한다.
+  const required = request.topic_required ?? (
+    /^월세(?:\s*지원)?$/.test(topic) &&
+    /월세\s*지원만\s*(?:(?:찾아|보여|알려)\s*(?:줘|주세요))?[.!?\s]*$/.test(request.text || "")
+  );
+  return {
+    userRequest: request.text, policyTopic: topic,
+    ...(required && { topicRequired: true }),
+    ...(request.excluded_topics?.length && { excludedTopics: request.excluded_topics }),
+  };
 }
 
 export async function analyzeSavedHome(home, signal, request = apiRequest, agentRequest) {
   try {
     const data = await request("/api/my/maru/policies/selected-home", {
-      method: "POST", signal, body: JSON.stringify({ selectedId: home.id, ...policyContext(agentRequest) }),
+      method: "POST", signal, body: JSON.stringify({
+        selectedId: home.id, workflowId: agentRequest?.workflowId, ...policyContext(agentRequest),
+      }),
     });
     return policyItems(home, data);
   } catch (error) {

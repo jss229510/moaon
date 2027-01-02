@@ -1,6 +1,39 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { searchJourneyOffers, analyzeJourneyOffer, analyzeSavedHome } from "./journeyOfferClient.js";
+import { searchJourneyOffers, analyzeJourneyOffer, analyzeSavedHome, routeJourney } from "./journeyOfferClient.js";
+
+test("화면별 작업과 독립적인 여정 실행 ID를 분류부터 정책까지 전달한다", async () => {
+  const calls = [];
+  const request = async (path, options) => {
+    calls.push(JSON.parse(options.body));
+    if (path.endsWith("/route")) return { agent: "homes", region: "서울 금천구" };
+    return { selected_property: { id: "B", deposit_won: 5000000, monthly_rent_won: 420000 }, policies: [] };
+  };
+  const route = await routeJourney("집 찾아줘", undefined, request);
+  assert.ok(route.workflowId);
+  assert.equal(calls[0].workflowId, route.workflowId);
+  await analyzeSavedHome({ id: "B", deposit: 500, rent: 42 }, undefined, request, { ...route, agent: "policy" });
+  assert.equal(calls[1].workflowId, route.workflowId);
+  assert.equal(calls[1].selectedId, "B");
+  const revised = await routeJourney("월세만 45만 원으로", undefined, request);
+  assert.notEqual(revised.workflowId, route.workflowId);
+});
+
+test("필수 주제를 전달하고 이전 월세 한정 요청도 복원한다", async () => {
+  const home = {id:"h", deposit:100, rent:30};
+  const check = async (context, required) => {
+    await analyzeSavedHome(home, undefined, async (_, options) => {
+      const sent = JSON.parse(options.body);
+      assert.equal(sent.topicRequired, required);
+      assert.deepEqual(sent.excludedTopics, ["대출"]);
+      return {selected_property:{id:"h", deposit_won:1000000, monthly_rent_won:300000}, policies:[]};
+    }, {policy_topic:"월세", excluded_topics:["대출"], ...context});
+  };
+  await check({text:"월세 지원 위주로", topic_required:true}, true);
+  await check({text:"대출 빼고 월세 지원만 찾아줘"}, true);
+  await check({text:"대출 빼고 월세 지원 우선으로 찾아줘"}, undefined);
+  await check({text:"월세 지원만 말고 다른 것도 찾아줘"}, undefined);
+});
 
 test("지도 매물은 ID만 보내고 서버가 확인한 가격의 정책만 표시한다", async () => {
   const home = { id: "sewon", deposit: 300, rent: 30 };

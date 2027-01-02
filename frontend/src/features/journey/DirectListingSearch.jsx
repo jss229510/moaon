@@ -7,6 +7,7 @@ import PropertyPinMap from "../../components/PropertyPinMap";
 import Skeleton from "../../components/Skeleton";
 import maruImage from "../../assets/maru-beaver.png";
 import { directListingCriteria, wantsDirectListings } from "./directListingCriteria";
+import { routeJourney, runJourneyEffect } from "./journeyOfferClient";
 import "../../pages/PropertyMapSearchPage.css";
 import "./DirectListingSearch.css";
 
@@ -60,7 +61,9 @@ export default function DirectListingSearch({ request, onSelect, onRoute }) {
       lease: current.rent_manwon != null || /월세/.test(current.text) ? "MONTHLY" : /전세/.test(current.text) ? "JEONSE" : null,
       rent_manwon: current.rent_manwon ?? null, deposit_manwon: current.deposit_manwon ?? null,
     };
-    apiRequest("/api/my/maru/journey/listings", {method: "POST", body: JSON.stringify(query), signal: controller.signal})
+    runJourneyEffect(controller.signal, () => apiRequest("/api/my/maru/journey/listings", {
+      method: "POST", body: JSON.stringify({ ...query, workflow_id: current.workflowId }), signal: controller.signal,
+    }))
       .then(response => response.needs_region ? null : rentalResults(response, query))
       .then(result => {
         if (controller.signal.aborted) return;
@@ -82,17 +85,16 @@ export default function DirectListingSearch({ request, onSelect, onRoute }) {
     const controller = new AbortController();
     chatFlight.current = controller; setSending(true); setChatError("");
     try {
-      const route = await apiRequest("/api/my/maru/journey/route", {method:"POST", signal:controller.signal,
-        body:JSON.stringify({message:text})});
+      const route = await routeJourney(text, controller.signal);
       if (controller.signal.aborted) return;
-      if (["policy", "contract"].includes(route.agent) || (route.agent === "homes" && !wantsDirectListings({...route, text}))) {
+      if (["policy", "contract", "moving", "move-in"].includes(route.agent) || (route.agent === "homes" && !wantsDirectListings({...route, text}))) {
         onRoute(route.agent, {...route, text}); return;
       }
       if (route.region == null && route.rent_manwon == null && route.deposit_manwon == null && !/전세|월세/.test(text)) {
         setChatError("변경할 지역이나 보증금·월세 상한을 알려주세요."); return;
       }
       setHistory(previous => [...previous, { text:current.text, summary }]);
-      const next = {...current, text, searchMode: "direct"};
+      const next = {...current, text, workflowId: route.workflowId, searchMode: "direct"};
       for (const key of ["region","rent_manwon","deposit_manwon"]) if (route[key] != null) next[key] = route[key];
       if (/전세/.test(text) && !/월세/.test(text)) next.rent_manwon = null;
       onRoute("homes", next); setDraft("");

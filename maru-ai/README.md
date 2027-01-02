@@ -46,14 +46,15 @@ Spring 전달은 310초다. 사용자가 대기를 중단해도 이미 시작한
 
 총괄 계층은 의도·조건·사용자 대기·라우팅·응답 검증·실행 상태를 담당한다.
 동네 추천 알고리즘, 정책 자격/중복 수급 판정, OCR, 계약 위험 판단, 알림 예약은 구현하지 않는다.
-프론트엔드·Spring·PostgreSQL 계약/스키마를 변경하지 않았다.
+프론트엔드와 Spring은 선택적인 여정 실행 ID를 전달한다. PostgreSQL 스키마 변경은 없다.
 
 확인한 현재 서비스:
 
 | 서비스 | 실제 코드/계약 | 이번 연결 |
 |---|---|---|
 | 마루 대화 | Spring `POST /api/maru/chat/stream`, SSE, `ChatRequest` | 기존 코드 보존. 새 대화 API로의 전환 미적용 |
-| 동네 추천 | Spring `POST /api/recommendations/neighborhoods`, `NeighborhoodRecommendationRequest` | 내부 알고리즘 보존. 입력 어댑터/검증된 근무지 좌표 제공 협의 필요 |
+| 동네 추천 | Spring `POST /api/recommendations/neighborhoods`, `NeighborhoodRecommendationRequest` | 로그인한 회원의 FINAL 순위 요청은 총괄에서 기존 동네 추천 그래프를 호출 |
+| 실거래 직접 검색 | Spring `POST /api/my/rental-examples/search` | 총괄 검색 노드에서 기존 1단계 함수를 호출하고 비교·선택을 기다림 |
 | 정책 자료 | `GET /api/housing-policies/library` | [정책 에이전트](policy_agent/README.md)에서 후보·근거·확인 항목 제공. `MARU_POLICY_ENABLED=1`로 활성화 |
 | 서류 | `GET /api/my/contract-files`, Spring의 파일별 `/analyze` | 소유권 있는 메타데이터 조회만 연결. 기존 유료 분석을 자동 재호출하지 않음 |
 | 사용자 상태 | `GET /api/my/state/conditions`, `/journey` | 읽기 전용 HTTP 클라이언트 구현 |
@@ -79,6 +80,36 @@ HTTPX는 기존 잠금 파일의 패키지를 직접 의존성으로 명시했�
 
 ## 실행 흐름
 
+### 이사여정 화면과 LangGraph
+
+`app/graph/journey.py`의 JourneySupervisor가 회원과 여정별로 다음 작업을 결정한다.
+화면의 작업 영수증 ID와 여정 실행 ID는 구분한다. 집을 바꿔 새 영수증을 만들 때도
+같은 검색의 실행 ID는 유지한다. 중단 시 HTTP 요청은 종료하고 다음 요청에서
+`Command(resume=...)`와 새 인증 문맥으로 이어 간다.
+
+| 화면 이벤트 | 실행 및 다음 상태 |
+|---|---|
+| 마루에 요청 | route에서 기존 모델로 분류한다. homes는 검색, policy는 주택 선택을 기다린다. 다른 목적지는 기존 화면으로 넘긴다. |
+| 직접 매물 검색 | listings는 실거래 조회를 한 번 수행한다. 결과가 있으면 선택 대기, 비어 있으면 종료한다. |
+| 동네 순위 및 답변 | ranking은 기존 동네 그래프를 실행한다. 도보 질문은 해당 그래프의 run_id로 재개하며 총괄은 답변 또는 선택을 기다린다. |
+| 비교 카드 변경 | 화면에서 비교·선택하고 Spring에 저장한다. 이때 정책 모듈은 호출하지 않는다. |
+| 선택한 집 분석 | select_home → policy → verify_policy. Spring이 확인한 현재 집을 사용하고, 이번 검색 후보이면 ID와 보증금·월세를 다시 대조한다. 다른 저장 매물도 본인의 현재 선택이어야 한다. |
+| 여정 전용 대화 요청 | offer_search와 offer_policy가 기존 대화 엔진을 호출한다. SQLite의 검색 영수증·버전·선택 검사를 유지한다. |
+
+클라이언트가 생성한 UUID는 인증 수단이 아니다. `/api/my/maru/journey/route`와
+`/api/my/maru/policies/selected-home`은 옵션 필드 `workflowId`를 Spring에서
+`workflow_id`로 변환한다. 직접 검색과 순위 시작은 `workflow_id`로 전달한다.
+모델·실거래 조건에는 이 ID를 넣지 않는다. 동일 실행의 동시 호출은 409 USER_BUSY,
+집이나 금액 불일치는 409 SELECTED_HOME_CHANGED로 처리한다.
+
+체크포인트에는 분기 정보와 검색 ID·금액의 해시만 남긴다. 인증·원문·실제 결과는 각 요청의
+runtime context로 전달한다. 대기는 프로세스당 최대 128개, 15분이며 완료·실패·취소 시 정리한다.
+만료·재시작·다른 프로세스·구버전 요청에서는 최신 저장 상태를 검증해 새 실행을 시작한다.
+중단점 자체의 다중 서버 공유나 영구 복구는 지원하지 않는다.
+배포 순서는 FastAPI → Spring → 프런트다. 기존 클라이언트는 실행 ID 없이도 조회할 수 있다.
+
+### 일반 대화 엔진
+
 1. 내부 서비스 인증 및 Spring `/api/users/me`로 사용자 일치 확인
 2. 요청 ID·예상 대화 버전·사용자 동시 실행·호출 한도 검사, 실행 세대 확보
 3. Spring의 사용자 조건·선택 매물·서류 메타데이터 조회 및 정규화
@@ -92,9 +123,7 @@ HTTPX는 기존 잠금 파일의 패키지를 직접 의존성으로 명시했�
 4·5단계는 만들지 않는다. 관리 기능은 별도 의도로 다룬다.
 사용자 행동을 기다리며 HTTP 연결을 열어 두지 않는다.
 
-기존 LangGraph는 레거시 검증/조건부 라우팅에 유지했다. 새 대화 흐름은 명확한 종료 조건을
-가진 async 서비스로 구성했다. DB 원자성·HTTP 대기 상태를 그래프 체크포인터와 중복 관리하지 않는다.
-동적 재귀 그래프나 불필요한 병렬 노드는 추가하지 않았다.
+일반 대화는 async 서비스가 처리한다. 기존 `/internal/ai/run`의 검증 그래프는 별도 호환 경로다.
 
 ## 실제 상태
 
@@ -224,11 +253,15 @@ Spring 여정 스냅샷의 지역 그룹은 검색 지역이다. 중복 매물 I
 
 ## HTTP 계약
 
-기존 `/internal/ai/run` 외에 다음 **새 내부 계약**을 추가했다. Spring 호출부 전환은 미적용이다.
+이사여정 화면은 Spring의 `/api/my/maru`를 통해 인증된 내부 API를 호출한다.
 
 | 메서드/경로 | 용도 |
 |---|---|
 | GET `/health` | 비밀/환경값 없는 프로세스 상태 |
+| POST `/internal/ai/v1/journey/route` | 한국어 요청 → JourneyRoute |
+| POST `/internal/ai/v1/journey/listings` | 지역·예산 → 실거래 목록 |
+| POST `/internal/ai/v1/journey/ranking`, `/{run_id}/answer` | 동네 추천 시작·답변 |
+| POST `/internal/ai/v1/policies/selected-home` | 선택 매물 ID·정책 범위 → 검증한 집과 후보 |
 | GET `/internal/ai/v1/first-stage-preparation` | 인증된 기본정보에서 근무 지역과 주거 조건을 1단계 전달용으로 준비 |
 | POST `/internal/ai/v1/conversations` | 인증된 사용자의 새 대화 생성 |
 | GET `/internal/ai/v1/conversations/{uuid}` | 자기 대화 revision/조건/확인 대기 상태 복원 |

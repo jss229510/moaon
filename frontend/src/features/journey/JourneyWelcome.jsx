@@ -2,7 +2,10 @@ import React, { useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect,
 import { createPortal } from "react-dom";
 import { FiArrowRight, FiArrowUp, FiChevronRight, FiFileText, FiLayers, FiMapPin, FiMessageCircle, FiX } from "react-icons/fi";
 import maruImage from "../../assets/maru-beaver.png";
-import { apiRequest, getServerSession } from "../../utils/apiClient.js";
+import { getServerSession } from "../../utils/apiClient.js";
+import SavedLeaseReply from "../contracts/SavedLeaseReply";
+import { leaseQuestion } from "../contracts/savedLeaseAnalysis";
+import { routeJourney } from "./journeyOfferClient";
 import { taskMemory, newTaskId } from "./taskMemory";
 import PendingConversations from "./PendingConversations";
 import "./JourneyWelcome.css";
@@ -15,6 +18,12 @@ const agents = [
   { id: "contract", title: "계약서 검토", description: "계약서에서 확인할 조항을 짚어요.", icon: FiFileText,
     matches: /계약|서류|등기|특약|업로드|OCR/i },
 ];
+
+const checklistDestinations = [
+  { id: "moving", title: "이사 준비 체크리스트" },
+  { id: "move-in", title: "입주 후 체크리스트" },
+];
+const destinations = [...agents, ...checklistDestinations];
 
 function AgentCards({ activeAgent, onSelect, compact = false }) {
   return <nav className={`agent-cards${compact ? " is-compact" : ""}`} aria-label="이사 여정 에이전트">
@@ -46,7 +55,7 @@ function RequestForm({ onSend, label, placeholder, pending = false, clearOnSend 
   </form>;
 }
 
-export default function JourneyWelcome({ activeAgent, currentTaskId, regions, onResumeTask, onSelectAgent, onOpenChatHome, page, transitionRef, demo }) {
+export default function JourneyWelcome({ activeAgent, currentTaskId, regions, onResumeTask, onSelectAgent, onOpenChatHome, page, transitionRef, demo, onContractChat, contractExclusions }) {
   const dialog = useRef(null);
   const thread = useRef(null);
   const launcher = useRef(null);
@@ -56,6 +65,14 @@ export default function JourneyWelcome({ activeAgent, currentTaskId, regions, on
   const [history, setHistory] = useState([]);
   const messageId = useRef(0);
   const [isOpen, setIsOpen] = useState(false);
+  const contract = activeAgent === "contract" && !demo;
+  const contractThread = useRef(null);
+  const reportSlot = useRef(null);
+  const riskSlot = useRef(null);
+  const progressSlot = useRef(null);
+  const [firstReport, setFirstReport] = useState("progress");
+  const [question, setQuestion] = useState(null);
+  const selectedLease = useRef(null);
   const [homeHint, setHomeHint] = useState("");
   const homeRequest = useRef(null);
   const homeInput = useRef(null);
@@ -71,12 +88,47 @@ export default function JourneyWelcome({ activeAgent, currentTaskId, regions, on
     return () => window.removeEventListener("maru:task-completed", forget);
   }, []);
 
+  function showChat(first) {
+    if (!dialog.current || folding) return;
+    setQuestion(null);
+    if (first) setFirstReport(first);
+    if (!dialog.current.open) dialog.current.showModal();
+    setIsOpen(true);
+    if (thread.current && contract) thread.current.scrollTop = 0;
+  }
+
+  useLayoutEffect(() => {
+    if (!question) return;
+    if (question.agent !== activeAgent || demo) {
+      setQuestion(null);
+      return;
+    }
+    if (home && !dialog.current?.open) dialog.current?.showModal();
+    if (thread.current) thread.current.scrollTop = 0;
+  }, [question, activeAgent, home, demo]);
+
+  // 서류의 본문은 대화 이력이나 navigation에 복사하지 않고, 현재 화면에서만 포털로 표시한다.
+  useLayoutEffect(() => {
+    const host = contractThread.current;
+    if (!contract || !host || !onContractChat) return;
+    onContractChat({
+      summary: reportSlot.current, risk: riskSlot.current, progress: progressSlot.current, isOpen,
+      show: first => { if (host.isConnected) showChat(first); },
+      close: () => { if (host.isConnected) dialog.current?.close(); },
+    });
+    return () => onContractChat(null);
+  }, [contract, isOpen, folding, onContractChat]);
+
   useEffect(() => {
-    if (isOpen && thread.current) thread.current.scrollTop = thread.current.scrollHeight;
-  }, [history, isOpen]);
+    if (dialog.current?.open && thread.current) thread.current.scrollTop = thread.current.scrollHeight;
+  }, [history]);
+  useEffect(() => {
+    if (isOpen && thread.current) thread.current.scrollTop = contract ? 0 : thread.current.scrollHeight;
+  }, [isOpen, contract]);
 
   function finishNavigation(to, commit, animateArrival = true) {
     dialog.current?.close();
+    setQuestion(null);
     setIsOpen(false);
     setHomeHint("");
     setRecall(null);
@@ -196,7 +248,7 @@ export default function JourneyWelcome({ activeAgent, currentTaskId, regions, on
     cancelHomeRequest();
     if (id === activeAgent && !request) dialog.current?.close();
     else {
-      const taskId = !demo && id !== "contract" ? newTaskId() : null;
+      const taskId = !demo && ["homes", "policy"].includes(id) ? newTaskId() : null;
       if (linkedMessage != null) setHistory(messages => messages.map(message =>
         message.id === linkedMessage ? { ...message, taskId } : message));
       onSelectAgent(id, request, taskId);
@@ -249,11 +301,9 @@ export default function JourneyWelcome({ activeAgent, currentTaskId, regions, on
         setHomeHint("");
         return;
       }
-      const route = await apiRequest("/api/my/maru/journey/route", {
-        method: "POST", body: JSON.stringify({ message: text }), signal: request.signal,
-      });
+      const route = await routeJourney(text, request.signal);
       if (request.signal.aborted || token !== getServerSession()?.token) return;
-      const target = agents.find(agent => agent.id === (mode ? "homes" : route?.agent));
+      const target = destinations.find(agent => agent.id === (mode ? "homes" : route?.agent));
       if (!target && route?.agent !== "clarify") throw new Error("Invalid journey route");
       const reply = target ? `${target.title} 화면에서 이어갈 수 있어요.`
         : "어떤 일을 먼저 할까요? 원하는 작업을 말하거나 아래 카드를 골라 주세요.";
@@ -277,7 +327,28 @@ export default function JourneyWelcome({ activeAgent, currentTaskId, regions, on
   }
 
   function send(text) {
+    const saved = !demo && leaseQuestion(text, question, contractExclusions ?? []);
+    if (saved) {
+      if (!saved.followUp) selectedLease.current = null;
+      setHomeHint("");
+      setRecall(null);
+      setQuestion({ ...saved, id: ++messageId.current, agent: activeAgent });
+      return;
+    }
+    setQuestion(null);
+    if (home) return routeHome(text);
     const command = text.replace(/\s+/g, "").replace(/[.!?]+$/, "");
+    if (contract && /^(?:현재|내|지금)?(?:계약서?)?(?:서류)?(?:준비율|준비현황|준비상태|체크현황)(?:을|를|이|가)?(?:보여줘|알려줘|확인|어때|얼마야)?$/.test(command)) {
+      showChat("progress");
+      return;
+    }
+    if (contract && /^(?:계약서|서류)?(?:위험분석|분석|요약|분류)결과(?:를)?(?:보여줘|알려줘|확인)?$/.test(command)) {
+      const risk = riskSlot.current?.childElementCount > 0;
+      const summary = reportSlot.current?.childElementCount > 0;
+      showChat(command.includes("분류") ? "files" : command.includes("위험") && risk ? "risk"
+        : summary ? "summary" : risk ? "risk" : "files");
+      return;
+    }
     if (/^(?:마루(?:와|의)?|처음|첫|메인|새)*(?:채팅|대화)(?:창|방|페이지|화면)?(?:으로|로|에)?(?:다시)?(?:돌아가|이동|열어|보내|시작|가)(?:기|줘|해줘|주세요|자)?$/.test(command)
       || /^(?:마루와)?(?:첫|새|메인)?(?:채팅|대화)(?:창|방|페이지|화면)?$/.test(command)) {
       dialog.current?.close();
@@ -344,7 +415,7 @@ export default function JourneyWelcome({ activeAgent, currentTaskId, regions, on
           <h1 id="agent-home-title">이사 준비, 무엇부터 도와드릴까요?</h1>
           <p id="agent-route-notice">원하는 일을 말하거나, 전에 보던 매물·정책 이름을 입력해 주세요.</p>
         </header>
-        <RequestForm inputRef={homeInput} onSend={routeHome} pending={routing} descriptionId="agent-route-notice" label="마루에게 요청하기" placeholder="마루에게 물어보세요" />
+        <RequestForm inputRef={homeInput} onSend={send} pending={routing} descriptionId="agent-route-notice" label="마루에게 요청하기" placeholder="마루에게 물어보세요" />
         {homeHint && <p className="agent-hint" role="status">{homeHint}</p>}
         {memoryOptions}
         </div>
@@ -368,13 +439,15 @@ export default function JourneyWelcome({ activeAgent, currentTaskId, regions, on
   );
 
   const chatDock = <>
-    <button type="button" ref={launcher} className="agent-launcher" aria-haspopup="dialog" aria-expanded={isOpen}
+    {!home && <button type="button" ref={launcher} className="agent-launcher" aria-haspopup="dialog" aria-expanded={isOpen}
       data-arrival={(!home && arrival === activeAgent) || undefined} inert={folding}
-      onClick={() => { dialog.current.showModal(); setIsOpen(true); }}>
+      onClick={() => showChat()}>
       <img key={activeAgent} src={maruImage} alt="" /><span>마루와 대화</span>
-    </button>
-    {!home && <dialog className="agent-dialog" ref={dialog} aria-labelledby="agent-chat-title" data-folding={folding || undefined}
+    </button>}
+    <dialog className="agent-dialog" ref={dialog} aria-labelledby="agent-chat-title" data-contract={contract || question ? true : undefined} data-folding={folding || undefined}
       onClose={() => {
+        setQuestion(null);
+        selectedLease.current = null;
         setIsOpen(false);
         if (!handoff?.restoring) setHandoff(null);
       }}>
@@ -383,8 +456,14 @@ export default function JourneyWelcome({ activeAgent, currentTaskId, regions, on
         <button type="button" aria-label="마루 대화 닫기" onClick={() => dialog.current.close()}><FiX aria-hidden="true" /></button>
       </header>
       <div className="agent-thread" ref={thread} role="log" aria-label="마루와 나눈 대화">
-        <p className="agent-reply">동네와 매물, 주거지원 정책, 계약서 중 어떤 걸 도와드릴까요?</p>
-        {history.map(({ id, text, reply, options, request }) => <React.Fragment key={id}>
+        {question && <SavedLeaseReply key={question.id} question={question} selectedFile={selectedLease}
+          onBack={contract ? () => showChat("progress") : null} />}
+        {contract ? <div className="contract-thread" ref={contractThread} data-first={firstReport} hidden={Boolean(question)}>
+          <div ref={reportSlot} data-part="summary" />
+          <div ref={riskSlot} data-part="risk" />
+          <div ref={progressSlot} data-part="progress" />
+        </div> : !question && <p className="agent-reply">동네와 매물, 주거지원 정책, 계약서 중 어떤 걸 도와드릴까요?</p>}
+        {!question && history.map(({ id, text, reply, options, request }) => <React.Fragment key={id}>
           <p className="agent-question">{text}</p><div className="agent-reply"><p>{reply}</p>
             {options.map(option => <button className="agent-action" type="button" key={option.id} onClick={() => selectAgent(option.id, request ? { ...request, agent: option.id } : null, id)}>
               {option.title}<FiArrowRight aria-hidden="true" />
@@ -395,10 +474,10 @@ export default function JourneyWelcome({ activeAgent, currentTaskId, regions, on
       {homeHint && <p role="status">{homeHint}</p>}
       {memoryOptions}
       <RequestForm onSend={send} pending={routing} clearOnSend label="마루 대화 입력" placeholder="이어서 물어보세요" />
-    </dialog>}
+    </dialog>
   </>;
   return <>
     {screen}
-    {(activeAgent === "policy" || activeAgent === "contract" || folding) && createPortal(chatDock, document.body)}
+    {(activeAgent === "policy" || activeAgent === "contract" || folding || (home && question)) && createPortal(chatDock, document.body)}
   </>;
 }

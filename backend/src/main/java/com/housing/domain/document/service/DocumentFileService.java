@@ -57,6 +57,27 @@ public class DocumentFileService {
 
     /** 사용자 상태는 사용 목적만 정한다. 분류 근거는 서버가 보관한 판독 결과만 사용한다. */
     public DocumentProgress progress(DocumentReviewEntity file, JsonNode targets) {
+        return progress(file, targets, null);
+    }
+
+    // 상세 분석 작업자가 checklist_items만 갱신해도 목록에 반영한다. 본문은 선택한 파일만 읽는다.
+    @Transactional(readOnly = true)
+    public Map<Long, DocumentProgress> uploadProgress(List<DocumentReviewEntity> uploads, JsonNode targets) {
+        var ids = uploads.stream().filter(row -> DocumentType.LEASE_CONTRACT.name().equals(row.getDocumentType()))
+                .map(DocumentReviewEntity::getId).toList();
+        var statuses = new HashMap<Long, String>();
+        if (!ids.isEmpty()) {
+            for (var item : checklist.findAllByDocumentReviewIdInAndItemTypeOrderByDisplayOrderAsc(
+                    ids, ChecklistItemType.LEASE_AGREEMENT.name())) {
+                statuses.putIfAbsent(item.getDocumentReviewId(), Objects.requireNonNullElse(item.getAnalysisStatus(), "PENDING"));
+            }
+        }
+        var result = new HashMap<Long, DocumentProgress>();
+        for (var file : uploads) result.put(file.getId(), progress(file, targets, statuses.get(file.getId())));
+        return result;
+    }
+
+    private DocumentProgress progress(DocumentReviewEntity file, JsonNode targets, String analysisStatus) {
         JsonNode link = targets.path(file.getStoredFileName());
         String target = link.isString() || link.isIntegralNumber() ? link.asString() : null;
         String summary = file.getRecognitionResult();
@@ -67,7 +88,8 @@ public class DocumentFileService {
             JsonNode recognition = mapper.readTree(summary);
             var ocr = ReviewStatus.valueOf(recognition.path("ocrStatus").stringValue(""));
             var result = classifier.classify(recognition.path("classification"));
-            var analysis = ReviewStatus.valueOf(recognition.path("analysisStatus").stringValue("PENDING"));
+            var analysis = ReviewStatus.valueOf(analysisStatus != null ? analysisStatus
+                    : recognition.path("analysisStatus").stringValue("PENDING"));
             return DocumentProgress.of(target, ocr, result, analysis);
         } catch (JacksonException | IllegalArgumentException invalid) {
             return DocumentProgress.of(target, ReviewStatus.NEEDS_REVIEW, null, ReviewStatus.PENDING);
@@ -213,12 +235,14 @@ public class DocumentFileService {
         file.updateReview(current,result.toString());
     }
 
+    @Transactional(readOnly = true)
     public JsonNode analysisResult(String login, String fileId) {
         var file = requireUpload(login,fileId);
         if (!progress(file,targets(login)).canAnalyzeLease()) throw invalid("계약 단계에서만 확인할 수 있습니다.");
         return checklist.findAllByDocumentReviewIdOrderByDisplayOrderAsc(file.getId()).stream()
-                .filter(i -> i.getItemType().equals("LEASE_AGREEMENT") && i.getAnalysisResult()!=null)
-                .map(i -> mapper.readTree(i.getAnalysisResult())).findFirst()
+                .filter(i -> ChecklistItemType.LEASE_AGREEMENT.name().equals(i.getItemType())).findFirst()
+                .filter(i -> ReviewStatus.COMPLETED.name().equals(i.getAnalysisStatus()) && i.getAnalysisResult() != null)
+                .map(i -> mapper.readTree(i.getAnalysisResult())).filter(JsonNode::isObject)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"저장된 요약이 없습니다."));
     }
 

@@ -1,11 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
-import { searchJourneyOffers } from "./journeyOfferClient.js";
+import { apiRequest } from "../../utils/apiClient.js";
 
-export default function JourneyOfferSearch({ onPick, agentRequest, batch, onBatch }) {
+export default function JourneyOfferSearch({ onPick, batch, onSearchRegion }) {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const active = useRef(null);
-  const conversation = useRef(batch?.conversation ?? null);
   useEffect(() => () => active.current?.abort(), []);
   async function search() {
     if (active.current) return;
@@ -13,10 +12,11 @@ export default function JourneyOfferSearch({ onPick, agentRequest, batch, onBatc
     active.current = controller;
     setBusy(true); setNotice("");
     try {
-      const result = await searchJourneyOffers(conversation, controller.signal, undefined, agentRequest);
+      const result = await apiRequest("/api/my/maru/first-stage-preparation", { signal: controller.signal });
       if (!controller.signal.aborted) {
-        onBatch(result);
-        if (!result.homes.length) setNotice("이 조건에서 찾은 매물이 없어요.");
+        const region = result.candidates?.[0];
+        if (result.status === "ready" && region?.sido) onSearchRegion([region.sido, region.sigungu].filter(Boolean).join(" "));
+        else setNotice("기본정보에서 근무 지역을 먼저 입력해 주세요.");
       }
     } catch (error) {
       if (!controller.signal.aborted) setNotice(error.message);

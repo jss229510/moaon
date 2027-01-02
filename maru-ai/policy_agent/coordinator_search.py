@@ -14,14 +14,14 @@ REQUEST_SECONDS = 7.0
 UNAVAILABLE = "추가 근거 조회가 지연되거나 연결되지 않아 자료실 기준으로 안내합니다. 원문을 확인하세요."
 
 
-def prepare(rows, home, conditions, *, topic=None, excluded_topics=()):
+def prepare(rows, home, conditions, *, topic=None, topic_required=False, excluded_topics=()):
     try:
         candidates, _ = selected_home.filter_library(rows, [home.region])
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         # 지역 목록이 손상되면 시도 전체로 범위를 넓히지 않는다.
         raise CoordinationError("SERVICE_NOT_CONFIGURED", 503) from None
     user = conditions.model_copy(update={"region": home.region, "lease_type": home.lease_type})
-    return search.recommend(candidates, user, [], home=home, topic=topic, excluded_topics=excluded_topics)
+    return search.recommend(candidates, user, [], home=home, topic=topic, topic_required=topic_required, excluded_topics=excluded_topics)
 
 
 def notes(entry):
@@ -90,8 +90,8 @@ class UnifiedSearch:
         if not future.cancelled():
             future.exception()
 
-    async def run(self, rows, home, conditions, started, *, topic=None, excluded_topics=()):
-        result = await asyncio.to_thread(prepare, rows, home, conditions, topic=topic, excluded_topics=excluded_topics)
+    async def run(self, rows, home, conditions, started, *, topic=None, topic_required=False, excluded_topics=()):
+        result = await asyncio.to_thread(prepare, rows, home, conditions, topic=topic, topic_required=topic_required, excluded_topics=excluded_topics)
         if result["status"] == "empty":
             return []
         facts = profile_router.Facts(age=conditions.age_years)

@@ -40,6 +40,23 @@ erDiagram
 - 상세 분석 시 소유자, 단일 연결, 단계, 판독 근거를 다시 확인한다. 계약 단계의 임대차계약서 요약은 사용자의 별도 요청으로만 실행한다. 수정본은 이전 요청 메모 및 전후 확정값을 함께 비교한다. 수정본 특약과 인용문이 맞지 않으면 확인 필요로 표시한다.
 - [통합 테스트](../../backend/src/test/java/com/housing/domain/document/service/DocumentArchiveTest.java)는 별도 PostgreSQL에서 실행한다. 환경 변수 MOAON_SYNTHETIC_LEASE_0008에 합성 계약서 lease-0008의 contract.pdf 경로를 지정하면 실제 판독과 재로그인 후 다운로드까지 검사한다.
 
+### 마루에서 임대차계약서 분석 결과 조회
+
+계약 단계에 연결된 임대차계약서의 기존 `checklist_items` 행을 사용한다. 같은 `document_review_id`와 `item_type = 'LEASE_AGREEMENT'`인 행에 `analysis_result`와 `analysis_status = 'COMPLETED'`를 함께 갱신한다. 금액에는 원 또는 만 원 등 단위를 포함한다. 아래는 가상 예시다.
+
+```json
+{
+  "deposit": "1,000만 원",
+  "monthlyRent": "55만 원",
+  "period": "2027년 3월 1일부터 2029년 2월 28일까지",
+  "warnings": [{"message": "수리비 부담 범위를 확인하세요.", "evidence": "수리 비용은 별도 합의한다."}],
+  "revision": null,
+  "revisionEvidence": null
+}
+```
+
+요약 문장 `summary`와 문자열 배열 `warnings`, `checks`도 표시할 수 있다. 알 수 없는 값은 `null`로 두고 원본 파일이나 개인정보를 포함하지 않는다. 문서 판독·분류와 연결 정보는 기존 업로드 절차를 따른다. 마루는 질문할 때마다 `GET /api/my/contract-files`에서 본인의 완료된 문서를 찾고 `GET /api/my/contract-files/{fileId}/analysis`로 선택한 한 건을 읽는다. 직접 체크한 상태나 임시 위험 분석 작업만으로는 저장 결과가 생기지 않는다.
+
 ## 새 환경 확인
 
 관리자 테이블과 도보 거리 테이블은 빈 상태로 생성된다. 계정, 지역 데이터와 도보 거리 결과를 SQL에 포함하지 않는다. 관리자 로그인이 필요하면 [백엔드 설정](../../backend/README.md#새-환경-구성)에 따라 계정을 만든다.

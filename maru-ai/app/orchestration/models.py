@@ -304,6 +304,7 @@ class JourneyHandoff(Schema):
     user_request: str | None = Field(default=None, max_length=500, exclude_if=lambda v: v is None)
     excluded_topics: ExcludedTopics = Field(default_factory=list, exclude_if=lambda v: not v)
     policy_topic: str | None = Field(default=None, max_length=40, exclude_if=lambda v: v is None)
+    topic_required: bool = Field(default=False, exclude_if=lambda v: not v)
     # 선택 요청은 ID만 받는다. 금액과 지역은 저장된 1단계 응답에서 복원한다.
     selected_id: Text | None = None
     offer_request_id: UUID | None = None
@@ -316,9 +317,11 @@ class JourneyHandoff(Schema):
 
 
 class SavedHomeSelection(Schema):
+    workflow_id: UUID | None = Field(default=None, exclude_if=lambda v: v is None)
     user_request: str | None = Field(default=None, max_length=500, exclude_if=lambda v: v is None)
     excluded_topics: ExcludedTopics = Field(default_factory=list, exclude_if=lambda v: not v)
     policy_topic: str | None = Field(default=None, max_length=40, exclude_if=lambda v: v is None)
+    topic_required: bool = Field(default=False, exclude_if=lambda v: not v)
     selected_id: Text
 
 
@@ -373,6 +376,7 @@ class AgentCall(Schema):
     user_request: str | None = Field(default=None, max_length=500, exclude_if=lambda v: v is None)
     excluded_topics: ExcludedTopics = Field(default_factory=list, exclude_if=lambda v: not v)
     policy_topic: str | None = Field(default=None, max_length=40, exclude_if=lambda v: v is None)
+    topic_required: bool = Field(default=False, exclude_if=lambda v: not v)
     preparation: FirstStagePreparation | None = Field(default=None, exclude_if=lambda value: value is None)
     request_id: UUID
     conversation_id: UUID

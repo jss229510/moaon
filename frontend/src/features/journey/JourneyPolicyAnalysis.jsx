@@ -2,7 +2,7 @@ import { apiRequest, getServerSession } from "../../utils/apiClient";
 import React, { useEffect, useId, useRef, useState } from "react";
 import Skeleton from "../../components/Skeleton";
 import { filterPolicies, safeExternalUrl } from "../../data/policyLibraryUtils";
-import { analyzeJourneyOffer, analyzeSavedHome } from "./journeyOfferClient.js";
+import { analyzeJourneyOffer, analyzeSavedHome, runJourneyEffect } from "./journeyOfferClient.js";
 import { askPolicyQuestion, policyNoticeId, policyRagErrorMessage } from "./policyRagClient.js";
 import "./JourneyPolicyAnalysis.css";
 import PolicyCostEstimate from "./PolicyCostEstimate";
@@ -124,7 +124,7 @@ function PolicyResults({ home, area, conditions, demo, savePending, onChooseHome
     setState({ loading: true, items: [], error: "" });
     if (personalized) {
       const analyze = home.agentOffer ? analyzeJourneyOffer : analyzeSavedHome;
-      analyze(home, controller.signal, undefined, agentRequest)
+      runJourneyEffect(controller.signal, () => analyze(home, controller.signal, undefined, agentRequest))
         .then(items => {
           if (!active) return;
           setState({ loading: false, items, error: "" });

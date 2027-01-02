@@ -34,6 +34,7 @@ window.fetch=async(url,options={})=>{
   if(path.endsWith("/state/journey")) value={area:{city:"부산",name:"수영구"},dates:{},regions:{"부산 수영구":{homes:[home],selectedId:home.id,progress:{}}}};
   if(path.endsWith("/contract-files")) value=[{fileId,originalName:"가상계약서.pdf",size:1000,progress:{itemId:"2",stage:"CONTRACT",classificationStatus:"COMPLETED",ocrStatus:"COMPLETED",documentTypeCode:"LEASE_CONTRACT",detailedAnalysisAllowed:true}}];
   if(path.endsWith("/contract-files/checklist"))value=[{itemId:"2",targets:{"2":["LEASE_CONTRACT"]},fields:[]}];
+  if(path.endsWith("/contract-files/checklist-status"))value={items:{"2":"VERIFIED"},taxParts:{}};
   if(path.endsWith("/state/documents"))value={_fileTypes:{[fileId]:2}};
   if(window.testResponse) {
     const override=await window.testResponse(path,value);
@@ -47,11 +48,12 @@ window.fetch=async(url,options={})=>{
 createRoot(document.getElementById("root")).render(<App/>);
 `;
 
-async function reviewScreen(entry, check) {
+async function reviewScreen(entry, check, styles = false) {
   const bundle = await build({stdin:{contents:entry,resolveDir:process.cwd(),loader:"jsx"},bundle:true,write:false,
-    format:"iife",define:{"process.env.NODE_ENV":'"test"',"import.meta.env":"{}"},
-    loader:{".mp4":"empty",".png":"dataurl",".jpg":"dataurl",".webp":"dataurl",".svg":"dataurl",".css":"empty"}});
-  await withBrowser(bundle, check);
+    format:"iife",outdir:"dist",define:{"process.env.NODE_ENV":'"test"',"import.meta.env":"{}"},
+    loader:{".mp4":"empty",".png":"dataurl",".jpg":"dataurl",".webp":"dataurl",".svg":"dataurl",".css":styles?"css":"empty"}});
+  const css = styles ? "*{box-sizing:border-box}" + bundle.outputFiles.find(file=>file.path.endsWith(".css")).text : "";
+  await withBrowser(bundle, check, css);
 }
 
 async function typeValue(evaluate, label, value) {
@@ -59,6 +61,40 @@ async function typeValue(evaluate, label, value) {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,${JSON.stringify(value)});
     input.dispatchEvent(new Event('input',{bubbles:true}));})()`);
 }
+
+test("StrictMode에서도 같은 여정의 검색과 정책 요청을 한 번씩만 보낸다", {skip:!existsSync(chrome)}, async()=>{
+  const entry=fixture.replace("<App/>", "<React.StrictMode><App/></React.StrictMode>")
+    .replace('step:"moving-journey",journeyView:-1',
+      'step:"journey-analysis",journeyView:-1,agentRequest:{agent:"homes",searchMode:"direct",region:"부산 수영구",text:"월세",workflowId:"fixture-run"}')
+    .replace('if(path.endsWith("/journey/route"))', `if(path.endsWith("/journey/listings")) return Response.json({
+      listings:[{id:home.id,title:home.title,region:home.address,sourceKind:"RENTAL_TRANSACTION",
+        leaseType:"MONTHLY",depositWon:10000000,monthlyRentWon:500000}]});
+      if(path.endsWith("/journey/route"))`);
+  await reviewScreen(entry, async({evaluate,wait,click})=>{
+    await wait("window.calls.some(c=>c.path.endsWith('/journey/listings'))");
+    await wait("document.querySelector('.direct-panel [aria-pressed]')");
+    await evaluate("document.querySelector('.direct-panel [aria-pressed]').click()");
+    await click("이 매물 선택해 두기");
+    await click("선택한 집의 정책 화면 열기");
+    await click("이 집으로 받을 수 있는 정책 분석하기");
+    await wait("window.calls.some(c=>c.path.endsWith('/selected-home'))");
+    const sent = await evaluate("window.calls.filter(c=>c.path.endsWith('/journey/listings') || c.path.endsWith('/selected-home')).map(c=>c.body.workflow_id || c.body.workflowId)");
+    assert.deepEqual(sent, ["fixture-run", "fixture-run"]);
+  });
+});
+
+test("근무 지역 버튼은 저장된 근무지로 실거래 검색을 실행한다", {skip:!existsSync(chrome)}, async()=>{
+  await reviewScreen(fixture.replace("journeyView:-1","journeyView:1"), async({wait,click,evaluate})=>{
+    await evaluate(`window.testResponse = path => {
+      if(path.endsWith("/first-stage-preparation")) return Response.json({status:"ready",candidates:[{sido:"부산광역시",sigungu:"수영구"}]});
+      if(path.endsWith("/journey/listings")) return Response.json({listings:[]});
+    }`);
+    await click("근무 지역 기준 매물 찾기");
+    await wait("window.calls.some(x=>x.path.endsWith('/journey/listings'))");
+    assert.match(await evaluate("window.calls.find(x=>x.path.endsWith('/journey/listings')).body.region"), /수영구/);
+    assert.equal(await evaluate("window.calls.some(x=>x.path.endsWith('/conversations'))"),false);
+  });
+});
 
 test("정책 화면의 후속 채팅에서 계약 담당자에게 새 요청과 제외 조건을 전달한다", {skip:!existsSync(chrome)}, async()=>{
   await reviewScreen(fixture.replace("journeyView:-1","journeyView:6"), async({wait,click,evaluate})=>{
@@ -74,6 +110,30 @@ test("정책 화면의 후속 채팅에서 계약 담당자에게 새 요청과 
   });
 });
 
+test("A집 저장 완료가 늦게 도착해도 B집 선택과 정책 인계가 유지된다", {skip:!existsSync(chrome)}, async()=>{
+  const entry = fixture.replace("journeyView:-1", 'journeyView:2,agentRequest:{agent:"homes",workflowId:"fixture-run"}')
+    .replace("homes:[home],selectedId:home.id", 'homes:[home,{...home,id:"second",title:"B집",deposit:500,rent:42}],selectedId:null')
+    .replace('if(body.action==="list")', 'if(body.action==="confirm") return new Promise(resolve=>{window.finishA=()=>resolve(Response.json({completed:true}));}); if(body.action==="list")');
+  await reviewScreen(entry, async({wait,evaluate,click})=>{
+    const cards = "document.querySelectorAll('input[name=journey-compare-pick]')";
+    await wait(cards+".length===2");
+    await evaluate(cards+"[0].click()");
+    await click("이 매물 선택해 두기");
+    await wait("typeof window.finishA==='function'");
+    await evaluate(cards+"[1].click()");
+    await wait("history.state.passNavigation.taskDetail?.pickedId==='second'");
+    await evaluate("window.finishA()");
+    await wait("window.calls.some(c=>c.body?.action==='checkpoint' && c.body.point.pickedId==='second')");
+    assert.ok(await evaluate(cards+"[1].checked"));
+    await click("선택한 집의 정책 화면 열기");
+    await click("이 집으로 받을 수 있는 정책 분석하기");
+    await wait("window.calls.some(c=>c.path.endsWith('/policies/selected-home'))");
+    const data=await evaluate("window.calls.find(c=>c.path.endsWith('/policies/selected-home')).body");
+    assert.equal(data.selectedId,"second");
+    assert.equal(data.workflowId,"fixture-run");
+  });
+});
+
 test("비교 중인 매물이 없어지면 다른 집을 대신 저장하거나 정책 화면을 열지 않는다", {skip:!existsSync(chrome)},async()=>{
   await reviewScreen(fixture.replace("journeyView:-1",'journeyView:2,taskDetail:{pickedId:"removed"}'),async({wait,evaluate})=>{
     await wait("document.querySelector('.journey-compare-footer') && document.querySelector('input[name=journey-compare-pick]')");
@@ -82,6 +142,179 @@ test("비교 중인 매물이 없어지면 다른 집을 대신 저장하거나 
     await evaluate("document.querySelector('input[name=journey-compare-pick]').click()");
     await wait("!document.querySelector('.journey-compare-footer .journey-primary').disabled");
     assert.equal(await evaluate("history.state.passNavigation.taskDetail.pickedId"),"test-home");
+  });
+});
+
+const contractEntry = fixture.replace("journeyView:-1", 'journeyView:3,agentRequest:{agent:"contract",document:"lease"}');
+
+const savedAnswer = "document.querySelector('.agent-dialog[open] .saved-lease')";
+async function askMaru(evaluate, text) {
+  await typeValue(evaluate, "마루 대화 입력", text);
+  await evaluate("document.querySelector('.agent-dialog form button').click()");
+}
+
+test("마루가 선택한 계약서의 최신 저장값만 설명하고 후속 질문이나 닫기에서 이전 결과를 분리한다", {skip:!existsSync(chrome)}, async()=>{
+  const entry = contractEntry.replace("<App/>","<React.StrictMode><App/></React.StrictMode>")
+    .replace("createRoot(document", `window.testResponse=(path,value)=>{
+      if(path.endsWith("/contract-files")){
+        value[0].progress.analysisStatus="COMPLETED";
+        value.push({...value[0], fileId:"second.pdf", originalName:"수정계약서.pdf"});
+      }
+      if(path.includes("/second.pdf/analysis")){
+        if(window.hold) return new Promise(resolve=>window.finish=()=>resolve(Response.json({summary:"이전 응답"})));
+        return Response.json({deposit:"1,000만 원",monthlyRent:window.rent||"55만 원",period:"2027년 1월부터 2년",
+          warnings:[{message:"수리비 부담 확인", evidence:"수리 비용은 별도 합의한다."}]});
+      }
+    };createRoot(document`);
+  await reviewScreen(entry, async({wait, click, evaluate, cdp}) => {
+    await click("마루와 대화");
+    await askMaru(evaluate,"임대차 계약서 분석결과 알려줘");
+    await wait(savedAnswer+"?.innerText.includes('2건')");
+    assert.equal(await evaluate("window.calls.filter(c=>c.path.includes('/analysis')).length"),0);
+    await click("수정계약서.pdf");
+    await wait(savedAnswer+"?.innerText.includes('보증금은 1,000만 원입니다.')");
+    assert.match(await evaluate(savedAnswer+".innerText"),/월세는 55만 원입니다.[\s\S]*계약기간은 2027년 1월부터 2년입니다.[\s\S]*수리비 부담 확인/);
+    await evaluate(savedAnswer+".querySelector('summary').click()");
+    assert.ok(await evaluate(savedAnswer+".innerText.includes('수리 비용은 별도 합의한다.')"));
+    for (const width of [1280,390]) {
+      await cdp.call("Emulation.setDeviceMetricsOverride",{width,height:850,deviceScaleFactor:1,mobile:false});
+      assert.ok(await evaluate("Array.from(document.querySelectorAll('.agent-dialog,.agent-thread,.saved-lease')).every(e=>e.scrollWidth<=e.clientWidth+1)"));
+    }
+    await evaluate("window.rent='60만 원'");
+    await askMaru(evaluate,"월세만 알려줘");
+    await wait(savedAnswer+"?.innerText.includes('월세는 60만 원입니다.')");
+    assert.doesNotMatch(await evaluate(savedAnswer+".innerText"),/보증금|수리비|55만/);
+    await askMaru(evaluate,"보증금 말고 수리 조항만 보여줘");
+    await wait(savedAnswer+"?.innerText.includes('수리비 부담 확인')");
+    assert.doesNotMatch(await evaluate(savedAnswer+".innerText"),/1,000|60만/);
+    assert.ok(await evaluate("window.calls.some(c=>decodeURIComponent(c.path).endsWith('/second.pdf/analysis?exclude=보증금'))"));
+    assert.equal(await evaluate("window.calls.filter(c=>c.path.includes('/analysis')).length"),3);
+    assert.ok(await evaluate("!window.calls.some(c=>/analyze|risk-jobs|journey\\/route|test.pdf\\/analysis/.test(c.path)||JSON.stringify(c.body||{}).includes('1,000만'))"));
+    await evaluate("window.hold=true");
+    await askMaru(evaluate,"월세는 얼마야?");
+    await wait("window.finish");
+    await evaluate("document.querySelector('.agent-dialog header button').click()");
+    await wait("!document.querySelector('.saved-lease')");
+    await evaluate("window.finish()");
+    await click("마루와 대화");
+    await wait("document.querySelector('.agent-dialog[open] .contract-thread:not([hidden])')");
+    assert.ok(await evaluate("!document.querySelector('.agent-dialog').textContent.includes('이전 응답') && !JSON.stringify(history.state).includes('60만 원')"));
+  }, true);
+});
+
+test("저장 결과 없는 직접 체크, 진행 중, 조회 오류를 구분하고 준비율로 돌아간다", {skip:!existsSync(chrome)}, async()=>{
+  const entry = contractEntry.replace("createRoot(document", `window.testResponse=(path,value)=>{
+    if (path.endsWith("/checklist-status")) value.items={"2":"MANUAL"};
+    if (path.endsWith("/contract-files")) {
+      if(!window.state) return Response.json([]);
+      if(window.state==="offline") return new Response("private server detail",{status:503});
+      value[0].progress.analysisStatus=window.state;
+    }
+  };createRoot(document`);
+  await reviewScreen(entry, async({wait,click,evaluate})=>{
+    await click("마루와 대화");
+    await askMaru(evaluate,"내 임대차 계약서 검토 결과 좀 보여줘");
+    await wait(savedAnswer+"?.innerText.includes('직접 체크')");
+    await evaluate("window.state='PROCESSING'");
+    await askMaru(evaluate,"계약서 분석 결과 알려줘");
+    await wait(savedAnswer+"?.innerText.includes('분석하고 있어요')");
+    await evaluate("window.state='offline'");
+    await askMaru(evaluate,"계약서 분석 결과 알려줘");
+    await wait(savedAnswer+"?.innerText.includes('불러오지 못했어요')");
+    assert.ok(await evaluate("!document.querySelector('.agent-dialog').textContent.includes('private server detail')"));
+    await evaluate("window.state='COMPLETED'");
+    await click("다시 조회");
+    await wait(savedAnswer+"?.innerText.includes('가상 분석 완료')");
+    await click("계약 준비 현황으로");
+    await wait("!document.querySelector('.saved-lease') && !document.querySelector('.contract-thread').hidden");
+    assert.equal(await evaluate("window.calls.filter(c=>c.path.endsWith('/analysis')).length"),1);
+  });
+});
+
+test("첫 마루 입력에서도 계약서 저장 결과는 새 분석과 여정 라우팅 없이 읽는다", {skip:!existsSync(chrome)}, async()=>{
+  const entry = fixture.replace("createRoot(document", `window.testResponse=(path,value)=>{
+    if(path.endsWith("/contract-files")) value[0].progress.analysisStatus="COMPLETED";
+  };createRoot(document`);
+  await reviewScreen(entry,async({wait,evaluate})=>{
+    await wait("document.querySelector('.agent-home form')");
+    await typeValue(evaluate,"마루에게 요청하기","임대차계약서 분석결과 알려줘");
+    await evaluate("document.querySelector('.agent-home form button').click()");
+    await wait(savedAnswer+"?.innerText.includes('가상 분석 완료')");
+    assert.ok(await evaluate("!window.calls.some(c=>c.path.endsWith('/journey/route')||c.path.includes('/analyze')||c.body?.action==='lookup')"));
+  });
+});
+
+test("마루가 서버 준비율, 직접 체크, 혼합 세목과 판독·상세 분석을 구분한다", {skip:!existsSync(chrome)}, async()=>{
+  const entry = contractEntry.replace("createRoot(document", `window.testResponse=(path,value)=>{
+    if(path.endsWith("/checklist-status")) {
+      if(window.failStatus) return new Response("",{status:503});
+      value.items={registry:"MANUAL",building:"NEEDS_REVIEW",tax:"MANUAL","2":"VERIFIED",brokerReport:window.checked?"MANUAL":"EMPTY"};
+      value.taxParts={nationalTax:"VERIFIED",localTax:"MANUAL"};
+    }
+    if(path.endsWith("/state/documents") && window.calls.at(-1).body) window.checked=window.calls.at(-1).body._checks.brokerReport;
+    if(path.endsWith("/contract-files") && window.calls.some(x=>x.path.includes("/analyze?")))value[0].progress.analysisStatus="COMPLETED";
+  };createRoot(document`);
+  await reviewScreen(entry,async({wait,click,evaluate,cdp})=>{
+    const chat="document.querySelector('.agent-dialog[open] [data-part=progress]')";
+    await wait("document.querySelector('.doc-total')?.innerText.includes('15%')");
+    assert.ok(await evaluate("!document.querySelector('.agent-dialog[open],.doc-page .doc-summary')"));
+    await click("마루와 대화");
+    await wait(chat+"?.innerText.includes('15%')");
+    const rows = await evaluate("Object.fromEntries(Array.from("+chat+".querySelectorAll('[data-status]'),r=>[r.querySelector('b').textContent,r.querySelector('p').textContent]))");
+    assert.equal(rows["등기부등본"], "사용자가 직접 체크한 서류입니다.");
+    assert.equal(rows["지방세 납세증명서"],rows["등기부등본"]);
+    assert.match(rows["국세 납세증명서"], /자동으로 체크/);
+    assert.ok(await evaluate(chat+".innerText.includes('납세증명서 2/2 준비')"));
+    assert.match(rows["건축물대장"], /확인/);
+    assert.match(rows["임대차계약서"], /판독과 분류/);
+    assert.ok(!await evaluate(chat+".innerText.includes('분석이 완료된 서류입니다.')"));
+    assert.ok(!await evaluate("window.calls.some(x=>/analyze|analysis|risk-jobs|test.pdf/.test(x.path))"));
+    await evaluate("document.querySelector('.agent-dialog header button').click()");
+    await wait("!document.querySelector('.doc-check-items input[aria-label=\\\"중개대상물 확인·설명서\\\"]').disabled");
+    await evaluate("document.querySelector('.doc-check-items input[aria-label=\\\"중개대상물 확인·설명서\\\"]').click()");
+    await wait("document.querySelector('.doc-total')?.innerText.includes('20%')");
+    await click("마루와 대화");
+    await wait(chat+"?.innerText.includes('20%')");
+    await evaluate("document.querySelector('.agent-dialog header button').click()");
+    await click("계약서 요약");
+    await wait(chat+"?.innerText.includes('분석이 완료된 서류입니다.')");
+    assert.ok(await evaluate("document.querySelector('.agent-dialog [data-part=summary]').innerText.includes('가상 분석 완료')"));
+    for (const width of [1280,390]) {
+      await cdp.call("Emulation.setDeviceMetricsOverride",{width,height:850,deviceScaleFactor:1,mobile:false});
+      assert.ok(await evaluate("Array.from(document.querySelectorAll('.agent-dialog,.agent-thread,.contract-report')).every(e=>e.scrollWidth<=e.clientWidth+1)"));
+    }
+    await typeValue(evaluate,"마루 대화 입력","서류 분류 결과 보여줘");
+    await evaluate("document.querySelector('.agent-dialog form button').click()");
+    await wait("document.querySelector('.contract-thread').dataset.first==='files'");
+    await typeValue(evaluate,"마루 대화 입력","현재 계약 준비율 알려줘");
+    await evaluate("document.querySelector('.agent-dialog form button').click()");
+    await wait("document.querySelector('.contract-thread').dataset.first==='progress'");
+    assert.ok(!await evaluate("window.calls.some(x=>x.path.endsWith('/journey/route'))"));
+    await evaluate("window.failStatus=true;document.querySelector('.agent-dialog header button').click()");
+    await wait("document.querySelector('.agent-launcher').getAttribute('aria-expanded')==='false'");
+    await click("마루와 대화");
+    await wait(chat+"?.innerText.includes('불러오지 못했어요')");
+    assert.ok(!await evaluate(chat+".innerText.includes('20%')"));
+    await evaluate("window.failStatus=false;"+chat+".querySelector('[role=alert] button').click()");
+    await wait(chat+"?.innerText.includes('20%')");
+  },true);
+});
+
+test("계약서 위험 분석은 요청 뒤 마루에만 표시하고 단계 변경 시 제거한다", {skip:!existsSync(chrome)}, async()=>{
+  const entry = contractEntry.replace("createRoot(document", `if(!crypto.randomUUID) crypto.randomUUID=()=>"risk-test";
+  window.testResponse=(path,value)=>{
+    if(path.endsWith("/contract-files"))value[0].verification={confirmed:true,retryCount:0,correctedFields:[]};
+    if(path.includes("/risk-jobs/"))return Response.json({request_id:path.split("/").at(-1),document_id:fileId,
+      job_id:"sample",status:"COMPLETED",result:{summary:"수리 조항 확인",warnings:["수리 주체"],checks:["수리 기간"]}});
+  };createRoot(document`);
+  await reviewScreen(entry,async({wait,click,evaluate})=>{
+    await click("위험 분석 시작");
+    await wait("document.querySelector('.agent-dialog[open] .risk-result')?.innerText.includes('수리 조항 확인')");
+    assert.ok(await evaluate("!document.querySelector('.doc-page .risk-result')"));
+    assert.equal(await evaluate("window.calls.filter(x=>x.path.includes('/risk-jobs/')).length"),1);
+    await evaluate("document.querySelector('.agent-dialog header button').click()");
+    await evaluate("document.querySelector('.doc-steps button').click()");
+    await wait("!document.querySelector('.risk-result')");
   });
 });
 
@@ -271,7 +504,9 @@ test("첫 요청을 계약서 검토에 전달하고 정책 호출 없이 종료
     await wait("document.body.innerText.includes('어떤 일을 먼저')");
     await evaluate("Array.from(document.querySelectorAll('.agent-cards strong')).find(x=>x.textContent==='계약서 검토').closest('button').click()");
     await click("계약서 요약");
-    await wait("document.querySelector('.doc-review-results').innerText.includes('확인할 내용 0건') && window.calls.some(x=>x.path.includes('/analyze?'))");
+    await wait("document.querySelector('.agent-dialog[open] [data-part=summary]')?.innerText.includes('확인할 내용 0건') && window.calls.some(x=>x.path.includes('/analyze?'))");
+    assert.ok(await evaluate("!document.querySelector('.doc-page .doc-summary,.doc-page .doc-analysis-fields')"));
+    await evaluate("document.querySelector('.agent-dialog header button').click()");
     assert.equal(await evaluate("window.calls.find(x=>x.path.includes('/analyze?')).body.userRequest"),"보증금 빼고 계약서 특약만 검토해줘");
     assert.deepEqual(await evaluate("window.calls.find(x=>x.path.includes('/analyze?')).body.excludedTopics"),["보증금"]);
     assert.equal(await evaluate("history.state.passNavigation.documentPoint?.analysis"),true);
@@ -286,7 +521,11 @@ test("첫 요청을 계약서 검토에 전달하고 정책 호출 없이 종료
     assert.equal(await evaluate("window.calls.some(x=>x.path.includes('/policies/selected-home')||x.path.endsWith('/journey')&&x.path.includes('/conversations/'))"),false);
     assert.equal(await evaluate("history.state.passNavigation.documentPoint?.analysis"),true);
     await wait("document.querySelector('.doc-file-list')?.innerText.includes('가상계약서')");
+    assert.equal(await evaluate("window.calls.filter(x=>x.path.includes('/test.pdf/analysis')).length"),0);
+    await click("마루와 대화");
     await wait("window.calls.some(x=>new URL(x.path,'http://test').searchParams.get('exclude')==='보증금' && x.path.includes('/test.pdf/analysis'))");
+    await wait("document.querySelector('.agent-dialog[open]')?.innerText.includes('가상 분석 완료')");
+    await evaluate("document.querySelector('.agent-dialog header button').click()");
     assert.equal(await evaluate("window.calls.filter(x=>x.path.includes('/analyze?')).length"),1);
     await click("이전 화면");
     await wait("history.state.passNavigation.step==='mypage'");
@@ -351,6 +590,10 @@ test("늦은 요약 응답과 실패한 미리보기 후에도 마지막으로 �
     await click("이사여정 마치고 마이페이지로");
     await click("이사 여정");
     await click("이어서 진행하기");
+    await wait("document.querySelector('.doc-file-list')?.innerText.includes('두번째.pdf')");
+    assert.ok(await evaluate("!document.querySelector('.doc-original-pane iframe')"));
+    await click("마루와 대화");
+    await click("마지막 열람본 보기");
     await wait("document.querySelector('iframe[title=\"두번째.pdf 원문\"]')");
   });
 });

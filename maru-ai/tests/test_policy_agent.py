@@ -96,6 +96,20 @@ def test_special_group_is_a_check_not_an_inferred_user_trait():
     assert str(policy.evidence[1].url).endswith("plcyNo=20261021005400214208")
 
 
+def test_required_rent_support_filters_and_preferred_rent_support_orders():
+    housing = ROW | dict(id="housing", title="청년 매입임대주택 사업", benefit="월세 조건으로 주택 공급")
+    facility = ROW | dict(id="facility", title="청년복합주거공간 운영(금수장)")
+    grant = ROW | dict(id="grant", title="청년 주거비 사업", benefit="실 임차료 일부 지원")
+    loan = ROW | dict(id="loan", title="청년 월세 지원 대출")
+    rows = [housing, facility, loan, grant]
+    options = dict(topic="월세", excluded_topics=["대출"])
+    assert [p.id for p in recommend(rows, HOME, USER, topic_required=True, **options)] == ["grant"]
+    preferred = recommend(rows, HOME, USER, **options)
+    assert preferred[0].id == "grant"
+    assert {p.id for p in preferred[1:]} == {"facility", "housing"}
+    assert recommend(rows[:-1], HOME, USER, topic_required=True, **options) == []
+
+
 def test_lh_multiple_periods_and_optional_extraction():
     row = ROW | dict(id="lh-1", source="lh", title="행복주택 공고", region="서울특별시",
                      originalUrl="https://apply.lh.or.kr/notice", updatedAt="2024.01.03",

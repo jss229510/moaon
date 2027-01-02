@@ -1,4 +1,4 @@
-import { apiRequest, getServerSession } from "../../utils/apiClient";
+import { apiRequest, getServerSession } from "../../utils/apiClient.js";
 
 const path = "/api/my/maru/journey/memory";
 let queue = Promise.resolve();

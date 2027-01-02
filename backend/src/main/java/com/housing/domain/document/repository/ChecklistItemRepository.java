@@ -7,4 +7,12 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface ChecklistItemRepository extends JpaRepository<ChecklistItemEntity, Long> {
     List<ChecklistItemEntity> findAllByDocumentReviewIdOrderByDisplayOrderAsc(Long documentReviewId);
+
+    interface AnalysisState {
+        Long getDocumentReviewId();
+        String getAnalysisStatus();
+    }
+
+    List<AnalysisState> findAllByDocumentReviewIdInAndItemTypeOrderByDisplayOrderAsc(
+            List<Long> documentReviewIds, String itemType);
 }

@@ -178,14 +178,16 @@ public class MaruChatController {
         }
     }
 
-    public record SavedHomeSelection(@NotBlank @Size(max = 128) String selectedId,
-            @Size(max = 500) String userRequest, @Size(max = 40) String policyTopic, @Size(max = 12) java.util.List<@NotBlank @Size(max = 40) String> excludedTopics) {}
+    public record SavedHomeSelection(@NotBlank @Size(max = 128) String selectedId, UUID workflowId,
+            @Size(max = 500) String userRequest, @Size(max = 40) String policyTopic, Boolean topicRequired, @Size(max = 12) java.util.List<@NotBlank @Size(max = 40) String> excludedTopics) {}
 
     @PostMapping("/api/my/maru/policies/selected-home")
     public ResponseEntity<byte[]> savedHomePolicies(@Valid @RequestBody SavedHomeSelection selection,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization, Principal principal) {
         try {
-            byte[] body = FACTS_READER.writeValueAsBytes(policySelection(selection.selectedId(), selection.userRequest(), selection.policyTopic(), selection.excludedTopics()));
+            var data = policySelection(selection.selectedId(), selection.userRequest(), selection.policyTopic(), selection.topicRequired(), selection.excludedTopics());
+            if (selection.workflowId() != null) data.put("workflow_id", selection.workflowId());
+            byte[] body = FACTS_READER.writeValueAsBytes(data);
             return forwardCoordinator("/internal/ai/v1/policies/selected-home", body, authorization, principal);
         } catch (JacksonException failure) {
             return ResponseEntity.badRequest().build();
@@ -211,14 +213,17 @@ public class MaruChatController {
         return forwardCoordinator("/internal/ai/v1/journey/listings", body, authorization, principal, true);
     }
 
-    public record JourneyRouteRequest(@NotBlank @Size(max = 500) String message) {}
+    public record JourneyRouteRequest(@NotBlank @Size(max = 500) String message, UUID workflowId) {}
 
     @PostMapping(path = "/api/my/maru/journey/route", consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<byte[]> routeJourney(@Valid @RequestBody JourneyRouteRequest request,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization, Principal principal) {
         try {
-            byte[] body = FACTS_READER.writeValueAsBytes(Map.of("message", request.message().strip()));
+            var data = new java.util.HashMap<String, Object>();
+            data.put("message", request.message().strip());
+            if (request.workflowId() != null) data.put("workflow_id", request.workflowId());
+            byte[] body = FACTS_READER.writeValueAsBytes(data);
             return forwardCoordinator("/internal/ai/v1/journey/route", body, authorization, principal);
         } catch (JacksonException failure) {
             return ResponseEntity.status(HttpStatus.BAD_GATEWAY).build();
@@ -230,13 +235,14 @@ public class MaruChatController {
             @Size(max = 12) String commute_mode, @jakarta.validation.constraints.Min(1) @jakarta.validation.constraints.Max(1440) Integer commute_minutes) {}
 
     public record JourneyTurn(@NotNull UUID requestId, @NotNull @PositiveOrZero Long expectedRevision,
-                              @Size(min = 1, max = 128) String selectedId, UUID offerRequestId, @Valid SearchCriteria searchCriteria, @Size(max = 500) String userRequest, @Size(max = 40) String policyTopic, @Size(max = 12) java.util.List<@NotBlank @Size(max = 40) String> excludedTopics) {}
+                              @Size(min = 1, max = 128) String selectedId, UUID offerRequestId, @Valid SearchCriteria searchCriteria, @Size(max = 500) String userRequest, @Size(max = 40) String policyTopic, Boolean topicRequired, @Size(max = 12) java.util.List<@NotBlank @Size(max = 40) String> excludedTopics) {}
 
-    private static Map<String, Object> policySelection(String id, String request, String topic, java.util.List<String> excluded) {
+    private static Map<String, Object> policySelection(String id, String request, String topic, Boolean required, java.util.List<String> excluded) {
         var data = new java.util.HashMap<String, Object>();
         if (id != null) data.put("selected_id", id);
         if (excluded != null && !excluded.isEmpty()) data.put("excluded_topics", excluded);
         if (request != null && !request.isBlank()) data.put("user_request", request);
+        if (Boolean.TRUE.equals(required)) data.put("topic_required", true);
         if (topic != null && !topic.isBlank()) data.put("policy_topic", topic);
         return data;
     }
@@ -247,7 +253,7 @@ public class MaruChatController {
         boolean searching = input.selectedId() == null;
         if (searching != (input.offerRequestId() == null)) return ResponseEntity.badRequest().build();
         try {
-            Map<String, Object> journey = policySelection(input.selectedId(), input.userRequest(), input.policyTopic(), input.excludedTopics());
+            Map<String, Object> journey = policySelection(input.selectedId(), input.userRequest(), input.policyTopic(), input.topicRequired(), input.excludedTopics());
             if (searching && input.searchCriteria() != null) journey.put("search_criteria", input.searchCriteria());
             if (!searching) journey.put("offer_request_id", input.offerRequestId());
             byte[] body = FACTS_READER.writeValueAsBytes(Map.of(

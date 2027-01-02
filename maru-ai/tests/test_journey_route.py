@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import main
+from journey_agent.direct_listings import ListingQuery, find_listings
 
 
 PATH = "/internal/ai/v1/journey/route"
@@ -20,7 +21,7 @@ HEADERS = {
 @pytest.fixture
 def routing(monkeypatch):
     calls = []
-    answer = {"excluded_topics": [], "agent": "homes", "region": None, "rent_manwon": None, "deposit_manwon": None, "document": None, "policy_topic": None, "workplace": None, "commute_mode": None, "commute_minutes": None}
+    answer = {"excluded_topics": [], "agent": "homes", "region": None, "rent_manwon": None, "deposit_manwon": None, "document": None, "topic_required": False, "policy_topic": None, "workplace": None, "commute_mode": None, "commute_minutes": None}
 
     def respond(request):
         assert request.url.path == "/v1/responses"
@@ -71,3 +72,32 @@ def test_unknown_model_destination_cannot_select_a_screen(routing):
     reply = client.post(PATH, headers=HEADERS, json={"message": "hello"})
     assert reply.status_code == 502
     assert reply.json()["error_code"] == "LLM_SCHEMA_INVALID"
+
+
+@pytest.mark.parametrize("amount", ["1000만원", "1,000만 원", "천만 원"])
+@pytest.mark.anyio
+async def test_deposit_reaches_listing_search_in_won(routing, amount):
+    client, answer, _, _ = routing
+    answer.update(region="서울 금천구", deposit_manwon=100, rent_manwon=50)
+    message = f"서울 금천구에서 보증금 {amount} 이하, 월세 50만원 이하인 집을 찾아줘"
+    response = client.post(PATH, headers=HEADERS, json={"message": message})
+    assert response.status_code == 200
+    route = response.json()
+    assert route["deposit_manwon"] == 1000
+    query = ListingQuery.model_validate({key: route[key] for key in ("region", "deposit_manwon", "rent_manwon")})
+    search = AsyncMock(return_value={"listings": []})
+    await find_listings(query, {}, search)
+    search.assert_awaited_once_with("서울 금천구", {
+        "leaseType": "MONTHLY", "maxDepositWon": 10_000_000, "maxMonthlyRentWon": 500_000, "roomType": None,
+    })
+
+
+@pytest.mark.parametrize("message, deposit", [
+    ("보증금 1000만원 말고 2000만원 이하로 찾아줘", 2000),
+    ("보증금 1000만원은 제외하고 월세만 봐줘", None),
+    ("보증금 1000만원에서 보증금 500만원으로 변경해줘", 500),
+])
+def test_does_not_replace_a_negated_or_superseded_deposit(routing, message, deposit):
+    client, answer, _, _ = routing
+    answer["deposit_manwon"] = deposit
+    assert client.post(PATH, headers=HEADERS, json={"message": message}).json()["deposit_manwon"] == deposit
