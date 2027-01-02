@@ -34,7 +34,7 @@ function Auth({ signup }) {
       {signup ? <><Field soft /><div className="pgsk-verify"><Field label={84} soft /><Box w={108} h={47} text={72} /><Box w={82} h={47} text={46} /></div>{times(4, index => <Field key={index} soft />)}<Line w={170} mt={14} /><Bar h={48} r={9} strong style={{ marginTop: 22 }} /></>
         : <><Field soft /><Field soft /><div className="sk-inline sk-between" style={{ minHeight: 23, marginTop: 15 }}><Bar w={200} h={12} /><Bar w={78} h={12} /></div>
           <Bar h={48} r={9} strong style={{ marginTop: 23 }} /><Line w={150} lh={21} fs={11} mt={18} className="is-center" />
-          <div className="pgsk-socials">{[130, 66, 66, 70].map((w, index) => <Box key={index} h={45} text={w} />)}</div><Line w="82%" mt={13} /></>}
+          <div className="pgsk-socials">{[130, 66, 66].map((w, index) => <Box key={index} h={45} text={w} />)}</div><Line w="82%" mt={13} /></>}
       <Line w={190} lh={23} mt={16} className="is-center" />
     </div></div>
   </div>;

@@ -7,7 +7,7 @@ import TrendChart from "../../components/TrendChart";
 import MyEmptyState from "./MyEmptyState";
 import { menuLabel } from "./MySidebar";
 import { ChangeText, PriceText, changeClass, formatViewedAt } from "./marketDisplay";
-import { loadFavoriteRegionNames, loadRecentRegions, toggleFavoriteRegion } from "../../utils/recentRegionsStore";
+import { loadFavoriteRegionNames, loadRecentRegions, subscribeRecentRegions, toggleFavoriteRegion } from "../../utils/recentRegionsStore";
 import { fetchMarketPrices, findMarketRegion } from "../../utils/marketPrices";
 
 // 홈 시세 카드와 같은 /api/market-prices 응답(실패 시 같은 규칙의 목업)을 씁니다.
@@ -41,11 +41,22 @@ export default function Dashboard({ onNavigate, onOpenTab, onCompareRegions, onO
   const [selected, setSelected] = useState([]);
   const [favorites, setFavorites] = useState(loadFavoriteRegionNames);
   const [notice, setNotice] = useState("");
+  const [viewedRegions, setViewedRegions] = useState(loadRecentRegions);
+  // 새로고침 직후에는 서버 기록이 화면보다 늦게 도착하므로, 도착하면 다시 읽습니다.
+  useEffect(() => {
+    const refresh = () => {
+      setViewedRegions(loadRecentRegions());
+      setFavorites(loadFavoriteRegionNames());
+    };
+    const unsubscribe = subscribeRecentRegions(refresh);
+    refresh();
+    return unsubscribe;
+  }, []);
   const combos = marketCombos(filters);
   const markets = useMarketPriceSet(combos);
   const showType = combos.length > 1;
   const filterLabel = `${filters.room ?? "전체 방 유형"} · ${filters.deal ?? "전체 거래 유형"}`;
-  const recentRegions = loadRecentRegions().map((region) => {
+  const recentRegions = viewedRegions.map((region) => {
     const prices = combos.map((combo) => {
       const matched = findMarketRegion(markets[combo.key]?.regions, region.name);
       return {

@@ -74,13 +74,16 @@ export function loadRecentRegions() {
   }
 }
 
+// source를 주지 않으면 이미 기록된 지역의 분류(마루 추천·지역 검색)를 유지합니다.
 export function recordRecentRegion(name, source) {
   const normalizedName = normalizeName(name);
   if (!normalizedName) return [];
 
+  const saved = loadRecentRegions();
+  const nextSource = source ?? saved.find((region) => region.name === normalizedName)?.source;
   const next = [
-    { name: normalizedName, source: source === "maru" ? "maru" : "search", viewedAt: Date.now() },
-    ...loadRecentRegions().filter((region) => region.name !== normalizedName),
+    { name: normalizedName, source: nextSource === "maru" ? "maru" : "search", viewedAt: Date.now() },
+    ...saved.filter((region) => region.name !== normalizedName),
   ].slice(0, MAX_RECENT_REGIONS);
 
   try {
@@ -176,13 +179,25 @@ export async function hydrateRecentRegionState() {
   try {
     const owner = getServerSession()?.userId;
     const previousFavorites = window.localStorage.getItem(FAVORITES_STORAGE_KEY);
+    const previousRecent = window.localStorage.getItem(STORAGE_KEY);
     const [recent, favorite, comparison] = await Promise.allSettled([
       apiRequest("/api/my/state/recentRegions"),
       apiRequest("/api/my/state/favorites"),
       apiRequest("/api/my/state/comparisons"),
     ]);
     if (!owner || owner !== getServerSession()?.userId) return;
-    if (Array.isArray(recent.value)) window.localStorage.setItem(STORAGE_KEY, JSON.stringify(recent.value));
+    if (Array.isArray(recent.value)) {
+      const changed = window.localStorage.getItem(STORAGE_KEY) !== previousRecent;
+      const local = changed ? loadRecentRegions() : [];
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(recent.value));
+      // 불러오는 동안 새로 본 지역이 있으면 서버 기록과 합쳐 둘 다 남깁니다.
+      if (changed) {
+        const merged = [...local, ...loadRecentRegions().filter((region) => !local.some((item) => item.name === region.name))]
+          .sort((left, right) => right.viewedAt - left.viewedAt).slice(0, MAX_RECENT_REGIONS);
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+        persistState("recentRegions", merged);
+      }
+    }
     if (Array.isArray(favorite.value) && window.localStorage.getItem(FAVORITES_STORAGE_KEY) === previousFavorites) {
       window.localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(favorite.value));
     }

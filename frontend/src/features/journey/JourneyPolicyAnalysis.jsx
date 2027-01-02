@@ -1,4 +1,5 @@
 import { apiRequest, getServerSession } from "../../utils/apiClient";
+import { NOTIFICATIONS_CHANGED_EVENT } from "../notifications/notificationInbox";
 import React, { useEffect, useId, useRef, useState } from "react";
 import Skeleton from "../../components/Skeleton";
 import { filterPolicies, safeExternalUrl } from "../../data/policyLibraryUtils";
@@ -203,6 +204,7 @@ function PolicyResults({ home, area, conditions, demo, savePending, onChooseHome
     try {
       const ids = selected.map(p => p.id);
       await apiRequest("/api/my/state/savedPolicies/append", { method: "PUT", body: JSON.stringify(ids) });
+      window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED_EVENT));
       if (!token || token !== getServerSession()?.token) return;
       onSaveReceipt(ids, Object.fromEntries(selected.map(p => [p.id, p.title])));
       setMessage("관심 정책을 저장했어요. 총괄에서 DB 저장 결과를 확인합니다.");

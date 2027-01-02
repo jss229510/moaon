@@ -12,7 +12,7 @@ import { REGIONS } from "../data/regions";
 import { findRegionLabel } from "../utils/kakaoRegion";
 import { loadKakaoMaps } from "../utils/loadKakaoMaps";
 import { FACILITY_TYPES, LIFESTYLE_FACILITY_TYPES, SEARCH_RADIUS, fetchNearbyFacilities, formatDistance } from "../utils/nearbyFacilities";
-import { recordRecentRegion, recordRegionComparison } from "../utils/recentRegionsStore";
+import { loadRecentRegions, recordRecentRegion, recordRegionComparison } from "../utils/recentRegionsStore";
 import { loadListings, loadMaruListingResults } from "../utils/loadListings";
 import { listingToHome } from "../features/journey/listingToHome";
 import { distinctTitles } from "../features/journey/distinctTitles";
@@ -470,6 +470,10 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
     if (!region || handledSearchRegionRef.current === searchKey) return;
 
     handledSearchRegionRef.current = searchKey;
+    // 홈 추천 카드, 관심 지역, 마루 추천처럼 지역이 정해진 채 들어와도 최근 본 지역에 남깁니다.
+    const neighborhood = initialListingSearch?.neighborhood;
+    const recordedByMaru = neighborhood && loadRecentRegions().some((item) => item.name === neighborhood);
+    recordRecentRegion(recordedByMaru ? neighborhood : region, initialListingSearch ? "maru" : undefined);
     const maruLocation = getMaruLocation(region, initialListingSearch);
     setSearchText(region);
     setQuery(region);
@@ -684,6 +688,8 @@ function PropertyMapSearchPage({ initialSearchRegion = "", initialCompareRegions
       showNotice("이사계획과 다른 지역의 매물은 담을 수 없어요.");
       return;
     }
+    // 검색하지 않고 처음 보이는 지역에서 바로 매물을 골라도 둘러본 지역으로 남깁니다.
+    if (!initialListingSearch) recordRecentRegion(query);
     setSelected([...selected, listing]);
     setActiveId(listing.id);
     changePanelView("selected");

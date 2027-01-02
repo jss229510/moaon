@@ -1,0 +1,72 @@
+/* 마루 홈의 "마루에게 물어보기" 대화창 */
+.my-page .my-content .maru-ask { margin-top: 22px; padding: 18px; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
+.my-page .my-content .maru-ask > header { display: flex; align-items: center; gap: 12px; margin: 0; padding: 0; }
+.my-page .my-content .maru-ask > header img { flex: none; width: 44px; height: 44px; object-fit: contain; }
+.my-page .my-content .maru-ask > header div { flex: 1; min-width: 0; }
+.my-page .my-content .maru-ask h3 { margin: 0; font-size: 16px; }
+.my-page .my-content .maru-ask p { margin: 0; line-height: 1.6; word-break: keep-all; overflow-wrap: anywhere; }
+.my-page .my-content .maru-ask > header p { margin-top: 2px; color: var(--color-text-muted); font-size: 13px; }
+.my-page .my-content .maru-ask-usage { flex: none; padding: 4px 10px; border-radius: 999px; background: var(--color-surface-soft); color: var(--color-text-muted); font-size: 12px; }
+.my-page .my-content .maru-ask-usage b { color: var(--color-text); }
+
+.my-page .my-content .maru-ask-thread { display: flex; flex-direction: column; gap: 10px; max-height: 420px; margin-top: 16px; padding: 14px; overflow-y: auto; border-radius: 12px; background: var(--color-surface-soft); font-size: 14px; }
+.my-page .my-content .maru-ask-mine { align-self: flex-end; max-width: 80%; padding: 9px 14px; border-radius: 14px 14px 4px; background: var(--color-primary); color: #fff; }
+.my-page .my-content .maru-ask-reply { align-self: flex-start; max-width: 88%; padding: 10px 14px; border: 1px solid var(--color-border); border-radius: 14px 14px 14px 4px; background: var(--color-surface); white-space: pre-line; }
+.my-page .my-content .maru-ask-thinking { display: flex; align-items: center; gap: 4px; color: var(--color-text-muted); }
+.my-page .my-content .maru-ask-thinking span { margin-right: 4px; }
+.my-page .my-content .maru-ask-thinking i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; animation: maru-ask-dot 1.2s infinite; }
+.my-page .my-content .maru-ask-thinking i:nth-of-type(2) { animation-delay: 0.2s; }
+.my-page .my-content .maru-ask-thinking i:nth-of-type(3) { animation-delay: 0.4s; }
+@keyframes maru-ask-dot { 0%, 60%, 100% { opacity: 0.25; } 30% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .my-page .my-content .maru-ask-thinking i { animation: none; } }
+
+.my-page .my-content .maru-ask-schedule { display: flex; align-items: center; gap: 12px; margin-top: 10px; padding: 12px; border: 1px solid var(--color-accent); border-radius: 12px; background: var(--color-accent-soft); }
+.my-page .my-content .maru-ask-schedule > div { flex: 1; min-width: 0; }
+.my-page .my-content .maru-ask-schedule-icon { flex: none; color: var(--color-accent-hover); font-size: 17px; }
+.my-page .my-content .maru-ask-schedule p { color: var(--color-text-muted); font-size: 13px; }
+.my-page .my-content .maru-ask-schedule .maru-ask-note { margin-top: 4px; color: var(--color-text); font-size: 12px; }
+.my-page .my-content .maru-ask-added { display: flex; flex: none; align-items: center; gap: 6px; color: var(--color-text-muted); font-size: 13px; font-weight: 700; }
+
+.my-page .my-content .maru-ask-policies { margin-top: 10px; }
+.my-page .my-content .maru-ask .maru-ask-basis { color: var(--color-text-muted); font-size: 13px; }
+.my-page .my-content .maru-ask .maru-ask-basis b { margin-right: 4px; color: var(--color-text); }
+.my-page .my-content .maru-ask-policies ul { display: grid; gap: 8px; margin: 10px 0; padding: 0; list-style: none; }
+.my-page .my-content .maru-ask-policies li { padding: 12px 14px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface-soft); }
+.my-page .my-content .maru-ask-policies li p { margin-top: 3px; color: var(--color-text-muted); font-size: 13px; }
+.my-page .my-content .maru-ask-policy-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 10px; }
+.my-page .my-content .maru-ask .maru-ask-policy-actions .maru-ask-link { margin-top: 0; background: var(--color-surface); }
+.my-page .my-content .maru-ask-policies a { display: inline-flex; align-items: center; gap: 6px; color: var(--color-text); font-size: 13px; font-weight: 700; text-decoration: underline; }
+.my-page .my-content .maru-ask-policies a svg { font-size: 11px; }
+
+.my-page .my-content .maru-ask button { margin: 0; cursor: pointer; }
+.my-page .my-content .maru-ask button:focus-visible, .my-page .my-content .maru-ask-thread:focus-visible { outline: 2px solid var(--color-accent-hover); outline-offset: 2px; }
+.my-page .my-content .maru-ask .maru-ask-add { flex: none; min-height: 36px; padding: 0 16px; border: 0; border-radius: 10px; background: var(--color-primary); color: #fff; font-size: 13px; font-weight: 700; }
+.my-page .my-content .maru-ask .maru-ask-add:hover { background: #1f1e1c; }
+.my-page .my-content .maru-ask .maru-ask-text { padding: 4px; border: 0; background: none; color: var(--color-text); font-size: 13px; text-decoration: underline; }
+.my-page .my-content .maru-ask .maru-ask-link { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; margin-top: 10px; padding: 0 14px; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-surface-soft); color: var(--color-text); font-size: 13px; font-weight: 700; }
+.my-page .my-content .maru-ask-suggestions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.my-page .my-content .maru-ask .maru-ask-suggestions button { min-height: 36px; padding: 0 14px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface); color: var(--color-text); font-size: 13px; }
+.my-page .my-content .maru-ask :is(.maru-ask-link, .maru-ask-suggestions button):hover { border-color: var(--color-accent); background: var(--color-accent-soft); }
+
+.my-page .my-content .maru-ask .maru-ask-error { margin-top: 12px; padding: 10px 14px; border-radius: 10px; background: #fff4ee; color: #8a3b12; font-size: 13px; }
+.my-page .my-content .maru-ask form { display: flex; gap: 8px; margin-top: 14px; }
+.my-page .my-content .maru-ask form input { flex: 1; min-width: 0; height: 46px; padding: 0 16px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface); color: var(--color-text); font-size: 15px; }
+.my-page .my-content .maru-ask form input:focus { border-color: var(--color-primary); outline: none; }
+.my-page .my-content .maru-ask form input:disabled { background: var(--color-surface-soft); }
+.my-page .my-content .maru-ask form button { display: grid; flex: none; place-items: center; width: 46px; height: 46px; padding: 0; border: 0; border-radius: 12px; background: var(--color-primary); color: #fff; }
+.my-page .my-content .maru-ask form button:disabled { background: var(--color-border); cursor: default; }
+.my-page .my-content .maru-ask .maru-ask-foot { margin-top: 10px; color: var(--color-text-muted); font-size: 12px; }
+
+@media (max-width: 760px) {
+  .my-page .my-content .maru-ask { padding: 14px; }
+  .my-page .my-content .maru-ask > header { flex-wrap: wrap; }
+  .my-page .my-content .maru-ask > header div { flex-basis: calc(100% - 56px); }
+  .my-page .my-content .maru-ask-usage { margin-left: auto; }
+  .my-page .my-content .maru-ask-thread { padding: 10px; }
+  .my-page .my-content .maru-ask-reply { max-width: 100%; }
+  .my-page .my-content .maru-ask-schedule { flex-wrap: wrap; }
+  .my-page .my-content .maru-ask-schedule > div { flex-basis: calc(100% - 29px); }
+  .my-page .my-content .maru-ask .maru-ask-add { width: 100%; min-height: 40px; }
+  .my-page .my-content .maru-ask-added { margin-left: auto; }
+  .my-page .my-content .maru-ask form input { font-size: 16px; }
+}

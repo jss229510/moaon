@@ -1,52 +1,54 @@
 // 알림 메뉴 컴포넌트를 표시합니다.
 import React, { useEffect, useRef, useState } from "react";
 import { FaRegBell } from "react-icons/fa";
-import { FiFileText, FiGift, FiHome, FiSettings, FiTrendingUp, FiX } from "react-icons/fi";
+import { FiCalendar, FiChevronRight, FiFileText, FiGift, FiSettings, FiX } from "react-icons/fi";
+import { countUnread, notificationTarget } from "../features/notifications/notificationInbox";
+import useNotifications from "../features/notifications/useNotifications";
 import "./NotificationMenu.css";
 
-const initialNotifications = [];
-
-const typeIcons = {
-  market: FiTrendingUp,
-  property: FiHome,
-  support: FiGift,
-  document: FiFileText,
+const typeViews = {
+  schedule: [FiCalendar, "일정"],
+  policy: [FiGift, "정책 마감"],
+  document: [FiFileText, "서류"],
 };
 
-export function NotificationInbox({ notifications = initialNotifications, onNavigate }) {
-  const [selectedId, setSelectedId] = useState(null);
-  const [readIds, setReadIds] = useState([]);
-  const selected = notifications.find(item => item.id === selectedId);
-  if (!notifications.length) return (
-    <div className="notification-blank">
-      <span className="notification-blank-icon"><FaRegBell aria-hidden="true" /></span>
-      <strong>아직 받은 알림이 없어요</strong>
-      <p>알림 기능은 준비 중이에요. 받고 싶은 알림은 미리 설정해 둘 수 있어요.</p>
-    </div>
-  );
-  return <div className="notification-inbox">
-    <ul>{notifications.map(item => {
-      const Icon = typeIcons[item.type] || FiFileText;
-      const read = item.read || readIds.includes(item.id);
-      return <li key={item.id}><button type="button" className={`notification-item${read ? "" : " unread"}`} aria-expanded={selectedId === item.id} onClick={() => { setSelectedId(item.id); setReadIds(ids => ids.includes(item.id) ? ids : [...ids, item.id]); }}>
-        <span className="notification-icon"><Icon aria-hidden="true" /></span>
-        <span className="notification-body"><b>{item.title}</b><span>{item.message}</span><small>{item.date || item.time || "날짜 미제공"} · {read ? "읽음" : "읽지 않음"}</small></span>
-      </button></li>;
-    })}</ul>
-    {selected && <section className="notification-detail" aria-label="알림 상세" aria-live="polite"><h3>{selected.title}</h3><p>{selected.message}</p><p>{selected.date || selected.time || "날짜 미제공"}</p>
-      <div className="notification-detail-actions">
-        {["support", "documents", "contracts", "mypage", "moving-journey", "property-map-search"].includes(selected.step) && <button className="notification-link" type="button" onClick={() => onNavigate(selected.step)}>관련 화면 보기</button>}
-        <button className="notification-link" type="button" onClick={() => setSelectedId(null)}>상세 닫기</button>
-      </div>
-    </section>}
-    <p className="notification-note">읽음 표시는 현재 화면에만 반영됩니다. 서버 알림 연동은 준비 중입니다.</p>
+function Blank({ title, children, action }) {
+  return <div className="notification-blank">
+    <span className="notification-blank-icon"><FaRegBell aria-hidden="true" /></span>
+    <strong>{title}</strong>
+    <p>{children}</p>
+    {action}
   </div>;
 }
 
-function NotificationMenu({ onNavigate, notifications = initialNotifications }) {
+function NotificationInbox({ signedIn, items, status, onRetry, onOpen, onReadAll }) {
+  if (!signedIn) return <Blank title="로그인하면 알림을 볼 수 있어요">다가오는 일정과 관심 정책의 신청 마감일을 알려드려요.</Blank>;
+  if (status === "loading") return <p className="notification-status" role="status">알림을 불러오고 있어요.</p>;
+  if (status === "error") return <Blank title="알림을 불러오지 못했어요"
+    action={<button className="notification-link" type="button" onClick={onRetry}>다시 불러오기</button>}>잠시 후 다시 시도해 주세요.</Blank>;
+  if (!items.length) return <Blank title="지금은 새로운 알림이 없어요">일정과 관심 정책의 신청 마감이 7일 앞으로 다가오면 알려드려요.</Blank>;
+  const unread = countUnread(items);
+  return <div className="notification-inbox">
+    <div className="notification-inbox-head">
+      <strong>알림</strong>
+      <button type="button" disabled={!unread} onClick={onReadAll}>모두 읽음</button>
+    </div>
+    <ul>{items.map((item) => {
+      const [Icon, label] = typeViews[item.type];
+      return <li key={item.id}><button type="button" className={`notification-item${item.read ? "" : " unread"}`} onClick={() => onOpen(item)}>
+        <span className="notification-icon"><Icon aria-hidden="true" /></span>
+        <span className="notification-body"><b>{item.title}</b><span>{item.message}</span><small>{label} · {item.read ? "읽음" : "읽지 않음"}</small></span>
+        <FiChevronRight className="notification-go" aria-hidden="true" />
+      </button></li>;
+    })}</ul>
+  </div>;
+}
+
+function NotificationMenu({ user, onNavigate }) {
   const [isOpen, setIsOpen] = useState(false);
   const menuRef = useRef(null);
-  const unreadCount = notifications.filter((item) => !item.read).length;
+  const { items, status, refresh, markRead } = useNotifications(user?.userId);
+  const unreadCount = countUnread(items);
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -64,6 +66,19 @@ function NotificationMenu({ onNavigate, notifications = initialNotifications }) 
     };
   }, [isOpen]);
 
+  const toggle = () => {
+    if (!isOpen) refresh();
+    setIsOpen(!isOpen);
+  };
+  const moveTo = (step, changes) => {
+    setIsOpen(false);
+    onNavigate(step, changes);
+  };
+  const open = (item) => {
+    if (!item.read) markRead([item.id]);
+    moveTo(...notificationTarget(item));
+  };
+
   return (
     <div className="notification-menu" ref={menuRef}>
       <button
@@ -72,17 +87,19 @@ function NotificationMenu({ onNavigate, notifications = initialNotifications }) 
         aria-label={unreadCount ? `알림 ${unreadCount}개 읽지 않음` : "알림"}
         aria-expanded={isOpen}
         aria-haspopup="true"
-        onClick={() => setIsOpen((open) => !open)}
+        onClick={toggle}
       >
         <FaRegBell aria-hidden="true" />
-        {unreadCount > 0 && <span className="notification-count">{unreadCount}</span>}
+        {unreadCount > 0 && <span className="notification-count">{unreadCount > 99 ? "99+" : unreadCount}</span>}
       </button>
 
       {isOpen && (
         <div className="notification-panel" role="dialog" aria-label="알림">
-          <NotificationInbox notifications={notifications} onNavigate={step => { setIsOpen(false); onNavigate(step); }} />
+          <NotificationInbox signedIn={Boolean(user)} items={items} status={status} onRetry={refresh} onOpen={open}
+            onReadAll={() => markRead(items.filter((item) => !item.read).map((item) => item.id))} />
           <div className="notification-panel-foot">
-            <button className="notification-settings" type="button" onClick={() => { setIsOpen(false); onNavigate("notifications"); }}><FiSettings aria-hidden="true" />알림 수신 설정</button>
+            {user ? <button className="notification-settings" type="button" onClick={() => moveTo("notifications")}><FiSettings aria-hidden="true" />알림 수신 설정</button>
+              : <button className="notification-settings" type="button" onClick={() => moveTo("login")}>로그인</button>}
             <button className="notification-close" type="button" aria-label="닫기" title="닫기" onClick={() => setIsOpen(false)}><FiX aria-hidden="true" /></button>
           </div>
         </div>

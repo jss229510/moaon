@@ -20,7 +20,7 @@ function NotificationToggleRow({
     <label className={`notification-toggle-row ${disabled ? "is-disabled" : ""}`} htmlFor={inputId}>
       <span className="notification-toggle-icon" aria-hidden="true"><Icon /></span>
       <span className="notification-toggle-copy">
-        <strong>{title}</strong>
+        <strong>{title}{disabled && <em className="notification-soon">준비 중</em>}</strong>
         {description && <small>{description}</small>}
       </span>
       <input

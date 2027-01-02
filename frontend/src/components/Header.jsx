@@ -4,7 +4,7 @@ import NotificationMenu from "./NotificationMenu";
 import SessionExpiry from "./SessionExpiry";
 import logoImage from "../assets/moaon-logo.svg";
 
-function Header({ activeStep, onNavigate, onNotify, onOpenJourney, user, onLogout }) {
+function Header({ activeStep, onNavigate, onOpenScreen, onNotify, onOpenJourney, user, onLogout }) {
   const navRef = useRef(null);
   const menuRef = useRef(null);
   const [collapsed, setCollapsed] = useState(false);
@@ -76,7 +76,7 @@ function Header({ activeStep, onNavigate, onNotify, onOpenJourney, user, onLogou
           <button className="login-link" onClick={() => onNavigate("login")}>로그인</button>
           <button className="mypage-link" onClick={() => onNavigate("login")}>마이페이지</button>
         </>}
-        <NotificationMenu onNavigate={onNavigate} />
+        <NotificationMenu user={user} onNavigate={onOpenScreen} />
       </div>
     </header>
   );

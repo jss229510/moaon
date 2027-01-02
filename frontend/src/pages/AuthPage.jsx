@@ -9,7 +9,6 @@ import { startKakaoLogin, startNaverLogin, takeOAuthCallback } from "../utils/oa
 const socialLogins = [
   ["naver", "네이버", "https://cdn.simpleicons.org/naver/03C75A"],
   ["kakao", "카카오", "https://cdn.simpleicons.org/kakaotalk/3C1E1E"],
-  ["github", "GitHub", "https://cdn.simpleicons.org/github/181717"],
 ];
 
 // 제공자 로그인 페이지로 이동했다가 돌아오는 방식

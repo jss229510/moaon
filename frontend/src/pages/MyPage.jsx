@@ -81,6 +81,7 @@ function MyPage({
   active,
   onSectionChange,
   onNavigate,
+  onOpenPolicy,
   onCompareRegions,
   onOpenRegionSearch,
   onEditCondition,
@@ -124,7 +125,7 @@ function MyPage({
   const go = onSectionChange;
   const maruPanel = () => {
     if (section === "alerts") return <NotificationsPage embedded />;
-    return <MaruAssistant plan={journeyPlan} userName={authUser?.nickname} onOpenTab={go} onOpenJourney={onOpenJourney} onNavigate={onNavigate} onUpdatePlan={onUpdateJourney} />;
+    return <MaruAssistant plan={journeyPlan} userName={authUser?.nickname} onOpenTab={go} onOpenJourney={onOpenJourney} onNavigate={onNavigate} onOpenPolicy={onOpenPolicy} onUpdatePlan={onUpdateJourney} />;
   };
   const panel = () => {
     if (inMaru) return <MaruHub active={section} onSelect={go}>{maruPanel()}</MaruHub>;

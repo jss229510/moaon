@@ -228,9 +228,9 @@ class OpenAIInterpreter:
         }
         return await self._request_structured(body, Interpretation)
 
-    async def _request_structured(self, body, response_type):
+    async def _request_structured(self, body, response_type, *, timeout=8):
         try:
-            async with httpx.AsyncClient(timeout=httpx.Timeout(8, connect=3), trust_env=False, transport=self.transport) as client:
+            async with httpx.AsyncClient(timeout=httpx.Timeout(timeout, connect=3), trust_env=False, transport=self.transport) as client:
                 async with client.stream("POST", "https://api.openai.com/v1/responses", json=body, headers={"Authorization": f"Bearer {self._key}"}) as response:
                     # 모델 서버 오류를 정상 구조화 응답으로 읽지 않는다.
                     if response.status_code != 200:

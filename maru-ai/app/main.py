@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, Validation
 
 from app.orchestration.property_integration import PropertyRegistry, property_registry
 from journey_agent.preference_routes import create_preference_router
+from policy_agent.matching import region_from_address
 from app.orchestration.direct_listings import direct_listings
 from journey_agent.direct_listings import ListingQuery
 from journey_agent.ranking_routes import create_ranking_router
@@ -24,6 +25,8 @@ from ocr_agent.routes import create_ocr_router
 from ocr_agent.document_chat import document_chat_router
 
 from app.orchestration.agents import AgentRegistry
+from app.orchestration.assistant import AssistantReply, AssistantRequest, answer as answer_question
+from app.orchestration.assistant_policies import find_policies
 from app.orchestration.errors import CoordinationError
 from app.orchestration.gateway import Principal, SpringGateway
 from app.orchestration.first_stage import FirstStagePreparation, prepare_first_stage
@@ -212,6 +215,22 @@ def create_app(orchestrator=None, *, service_token=None, testing=False, property
         await gateway.authorize(who)
         interpreter = OpenAIInterpreter(key, os.environ.get("MOAON_OPENAI_MODEL", "gpt-4.1-mini"))
         return await journey.run(who.owner, body.workflow_id, Step("route", lambda: interpreter.route_journey(body.message)))
+
+    @application.post("/internal/ai/v1/assistant", response_model=AssistantReply)
+    async def assistant(body: AssistantRequest, response: Response, who: Principal = Depends(principal)):
+        # 마이페이지 질문에 답한다. 일정은 제안만 하고 저장은 사용자가 화면에서 확인한 뒤 한다.
+        response.headers["Cache-Control"] = "no-store"
+        spring = os.environ.get("MARU_SPRING_ORIGIN")
+        key = os.environ.get("OPENAI_API_KEY")
+        if not spring or not key:
+            raise CoordinationError("SERVICE_NOT_CONFIGURED", 503)
+        try:
+            gateway = SpringGateway(spring, address_region=region_from_address)
+        except ValueError:
+            raise CoordinationError("SERVICE_NOT_CONFIGURED", 503) from None
+        await gateway.authorize(who)
+        interpreter = OpenAIInterpreter(key, os.environ.get("MOAON_OPENAI_MODEL", "gpt-4.1-mini"))
+        return await answer_question(body, interpreter, lambda topic, excluded: find_policies(gateway, who, topic, excluded))
 
     @application.post("/internal/ai/v1/policies/questions", response_model=PolicyRagResponse)
     async def policy_question(body: PolicyRagRequest, response: Response, who: Principal = Depends(principal)):

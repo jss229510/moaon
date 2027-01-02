@@ -56,7 +56,7 @@ function PolicyDetail({ policy, saved, onSave, onClose }) {
   </dialog>;
 }
 
-export default function SupportPage({ initialRegion = "", initialSavedOnly = false, embedded = false, showHeader = true }) {
+export default function SupportPage({ initialRegion = "", initialPolicyId = "", policyRequest, initialSavedOnly = false, embedded = false, showHeader = true }) {
   const [library, setLibrary] = useState({ items: [], sources: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -71,6 +71,8 @@ export default function SupportPage({ initialRegion = "", initialSavedOnly = fal
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState(null);
   const [storageMessage, setStorageMessage] = useState("");
+  const [missingPolicy, setMissingPolicy] = useState(false);
+  const pendingPolicyId = useRef(initialPolicyId);
 
   useEffect(() => {
     loadUserState("savedPolicies")
@@ -97,6 +99,19 @@ export default function SupportPage({ initialRegion = "", initialSavedOnly = fal
       .finally(() => { window.clearTimeout(timeout); if (active) setLoading(false); });
     return () => { active = false; window.clearTimeout(timeout); controller.abort(); };
   }, [reload]);
+
+  // 마루 추천이나 알림에서 넘어오면 자료를 불러온 뒤 그 정책의 상세를 한 번만 엽니다.
+  useEffect(() => {
+    pendingPolicyId.current = initialPolicyId;
+    setMissingPolicy(false);
+  }, [initialPolicyId, policyRequest]);
+  useEffect(() => {
+    if (!pendingPolicyId.current || !library.items.length) return;
+    const policy = library.items.find((item) => item.id === pendingPolicyId.current);
+    pendingPolicyId.current = "";
+    if (policy) setSelected(policy);
+    else setMissingPolicy(true);
+  }, [library, initialPolicyId, policyRequest]);
 
   const items = import.meta.env.DEV && preview ? policyExamples : library.items;
   const results = useMemo(() => filterPolicies(items, { ...filters, category, sort, savedOnly, saved }), [items, filters, category, sort, savedOnly, saved]);
@@ -141,6 +156,7 @@ export default function SupportPage({ initialRegion = "", initialSavedOnly = fal
 
       <div className="pl-results">
         <div className="pl-results-heading"><div><h2>주거지원 정책 자료</h2><p>{preview ? "화면 예시" : "불러온 자료"} {loading && !preview ? <SkeletonText width="3em" /> : <><b>{results.length}</b>건</>}{activeFilter && " · 선택한 조건 기준"}</p></div><button type="button" className={`pl-save-filter ${savedOnly ? "is-active" : ""}`} aria-pressed={savedOnly} onClick={() => { setSavedOnly((value) => !value); setPage(1); }}><FiBookmark /> 저장한 자료</button></div>
+        {missingPolicy && <div className="pl-connection-note" role="status"><FiInfo /><div><b>선택한 정책을 찾지 못했어요</b><p>공고가 내려갔거나 자료가 바뀌었을 수 있어요. 아래에서 정책명으로 검색해 보세요.</p></div></div>}
         {preview && <div className="pl-example-note"><FiInfo /><span><b>화면 미리보기</b> · 아래는 자료실 구성을 보여주는 예시입니다. 실제 신청 가능한 공고가 아닙니다.</span><button type="button" onClick={changePreview}>예시 닫기</button></div>}
         {!preview && !loading && (error || connected.length < 2 || library.sources.some((source) => source.truncated)) && <div className="pl-connection-note"><FiInfo /><div><b>{error ? "자료 연결을 확인해 주세요" : connected.length === 0 ? "공식 정책 자료를 연결할 준비를 하고 있어요" : "일부 기관의 자료를 표시하고 있어요"}</b><p>{error || (connected.length === 0 ? "연결이 완료되면 이곳에서 지역별 정책과 모집공고를 확인할 수 있어요." : "기관별 연결 상태와 수집 범위에 따라 자료가 일부만 표시될 수 있어요.")}</p></div><button type="button" onClick={() => setReload((value) => value + 1)} aria-label="정책 자료 다시 불러오기"><FiRefreshCw /> 다시 확인</button></div>}
         <div className="pl-results-toolbar"><span>{filters.keyword ? <>검색어 <b>“{filters.keyword}”</b></> : "나에게 필요한 지원을 찾아보세요"}</span><label><span className="pl-sr-only">자료 정렬</span><select value={sort} onChange={(event) => { setSort(event.target.value); setPage(1); }}><option value="updated">최근 수정순</option><option value="title">가나다순</option></select></label></div>

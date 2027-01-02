@@ -255,6 +255,8 @@ public class DocumentFileService {
         if (status == ReviewStatus.COMPLETED && response != null) {
             result.set("openAiSummary",response);
         }
+        // 알림에서 요약이 끝난 시각으로 사용한다.
+        if (status == ReviewStatus.COMPLETED) result.put("analyzedAt",java.time.Instant.now().toString());
         if (!result.path("fullRiskStored").asBoolean(false)
                 && (status == ReviewStatus.COMPLETED || link.getAnalysisResult() == null)) {
             link.review(status.name(),response == null ? null : response.toString());

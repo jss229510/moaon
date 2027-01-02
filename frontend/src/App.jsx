@@ -241,7 +241,7 @@ function App() {
       ...(!journeySteps.has(nextStep) || nextStep === "moving-journey" && changes.journeyView === -1 ? { agentRequest: null } : {}),
       ...(nextStep !== current.step && {
         maruFlow: journeySteps.has(current.step) && journeySteps.has(nextStep) ? current.maruFlow : null,
-        section: null, demoMode: false, journeyImport: null,
+        section: null, demoMode: false, journeyImport: null, policyId: null,
         ...(current.maruListingSearch && { maruListingSearch: null, mapSearchRegion: null }),
       }),
       ...changes,
@@ -718,6 +718,11 @@ function App() {
     navigate("property-detail", { propertyId: property.id, section: null });
   };
 
+  // 정책 페이지에서 같은 정책 알림을 다시 눌러도 상세가 열리도록 누를 때마다 요청을 구분합니다.
+  const openFromNotification = (step, changes = {}) => {
+    navigate(step, changes.policyId ? { ...changes, policyRequest: Date.now() } : changes);
+  };
+
   const openRegionComparison = (regions) => {
     navigate("property-map-search", { mapCompareRegions: regions });
   };
@@ -796,7 +801,7 @@ function App() {
         }}>새로 시작하기</button>
         <button type="button" onClick={() => journeyChoice.current?.close()}>취소</button>
       </dialog>
-      {!isStandalonePage && <Header activeStep={headerStep} onOpenJourney={resumeJourney} onNavigate={setStep} onNotify={notify} user={authUser} onLogout={logout} />}
+      {!isStandalonePage && <Header activeStep={headerStep} onOpenJourney={resumeJourney} onNavigate={setStep} onOpenScreen={openFromNotification} onNotify={notify} user={authUser} onLogout={logout} />}
       <main ref={page} className={pageLayout(step).container}>
         <Suspense fallback={<PageSkeleton navigation={navigation} />}>
         {waitingForPlan && (journeyError ? <p role="status">저장한 이사계획을 확인한 후 편집할 수 있어요.</p>
@@ -890,7 +895,7 @@ function App() {
           initialListingSearch={navigation.maruListingSearch} journeyImport={navigation.journeyImport ?? null} onImportToJourney={importToJourney}
           onCancelJourneyImport={() => goBack(() => openJourney(2))} />}
         {step === "property-detail" && <PropertyDetailPage property={selectedProperty} activeCategoryId={navigation.section ?? "overview"} onCategoryChange={section => navigate(step, { section })} onBack={() => goBack(() => setStep("property-map-search"))} onNext={() => setStep("support")} />}
-        {step === "support" && <SupportPage onDocuments={() => setStep("documents")} />}
+        {step === "support" && <SupportPage initialPolicyId={navigation.policyId ?? ""} policyRequest={navigation.policyRequest} onDocuments={() => setStep("documents")} />}
         {step === "documents" && <DocumentsPage onNotify={notify} onPolicies={() => setStep("support")} />}
         {step === "contracts" && <ContractsPage onNavigate={setStep} />}
         {step === "notifications" && <NotificationsPage />}
@@ -902,7 +907,7 @@ function App() {
             onMaru={() => startJourneyAnalysis(false)} onSupport={() => openJourney(6)}
             onDocuments={() => setStep("journey-documents")} onMyPage={() => navigate("mypage", { section: "dashboard" })} />}
           active={navigation.section ?? "dashboard"} onSectionChange={section => navigate(step, { section })}
-          onNavigate={setStep} onCompareRegions={openRegionComparison} onOpenRegionSearch={openRegionSearch}
+          onNavigate={setStep} onOpenPolicy={policyId => navigate("support", { policyId })} onCompareRegions={openRegionComparison} onOpenRegionSearch={openRegionSearch}
           onEditCondition={stepId => navigate("conditions-edit", { editStep: stepId })} onNotify={notify}
         />}
         {step === "customer-center" && <CustomerCenterPage onNavigate={setStep} onNotify={notify} />}

@@ -970,39 +970,6 @@
   background: #111 !important;
 }
 
-/* 마루 홈: 대화 기능 연결 전 '준비 중' 안내 카드 */
-.my-page .my-content .maru-ask-soon {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-top: 22px;
-  padding: 16px 18px;
-  border: 1px dashed #d9d6d1;
-  border-radius: 14px;
-  background: var(--color-surface-soft);
-}
-.my-page .my-content .maru-ask-soon-icon {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--color-accent) 22%, #fff);
-  color: var(--color-accent-hover);
-  font-size: 17px;
-}
-.my-page .my-content .maru-ask-soon strong { display: flex; align-items: center; gap: 8px; font-size: 15px; }
-.my-page .my-content .maru-ask-soon p { margin: 4px 0 0; color: var(--color-text-muted); font-size: 13px; line-height: 1.55; word-break: keep-all; }
-.my-page .my-content .maru-ask-soon-badge {
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: #e9e7e3;
-  color: var(--color-text-muted);
-  font-size: 11px;
-  font-weight: 700;
-}
-
 /* 최근 본 지역: 넓은 화면은 표, 760px 이하는 지역별 카드 */
 .my-page .dashboard-region-cards { display: none; }
 @media (max-width: 760px) {

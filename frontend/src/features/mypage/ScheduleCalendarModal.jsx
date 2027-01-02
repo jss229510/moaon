@@ -54,7 +54,8 @@ const spanDates = (start, end) => {
   return list;
 };
 const formatRange = (start, end) => `${formatShort(start)} ~ ${formatShort(end)} · ${daysBetween(start, end) + 1}일`;
-const newId = () => globalThis.crypto?.randomUUID?.() ?? `s-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+export const formatScheduleDate = (item) => (scheduleEnd(item) > item.date ? formatRange(item.date, scheduleEnd(item)) : formatLong(item.date));
+export const newScheduleId = () => globalThis.crypto?.randomUUID?.() ?? `s-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
 // 입주 예정일 일정: kind가 "move"인 일정은 하나만 두고, 그 시작 날짜를 이사 계획의 입주 예정일(plan.dates.move)로 씁니다.
 export const MOVE_KIND = "move";
@@ -74,7 +75,7 @@ export function withMoveDate(plan, value) {
   const current = findMoveSchedule(list);
   const rest = list.filter((item) => item.kind !== MOVE_KIND);
   const schedules = isIso(value)
-    ? sortSchedules([...rest, { id: newId(), time: "", endTime: "", title: "입주 예정일", memo: "", color: "gold", ...current, kind: MOVE_KIND, date: value, endDate: "" }])
+    ? sortSchedules([...rest, { id: newScheduleId(), time: "", endTime: "", title: "입주 예정일", memo: "", color: "gold", ...current, kind: MOVE_KIND, date: value, endDate: "" }])
     : rest;
   return { ...plan, schedules, dates: { ...(plan?.dates ?? {}), move: value } };
 }
@@ -218,7 +219,7 @@ function ScheduleEditor({ date, endDate = null, schedules, initialId, initialMov
       return;
     }
     onSave({
-      id: draft.id ?? newId(),
+      id: draft.id ?? newScheduleId(),
       date: draft.date,
       endDate: draft.endDate > draft.date ? draft.endDate : "",
       time: draft.allDay ? "" : draft.time,

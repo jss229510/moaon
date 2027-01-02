@@ -27,4 +27,22 @@ public interface HousingPolicyRepository extends JpaRepository<HousingPolicyEnti
             ) saved where bookmark_id in (:ids)
             """, nativeQuery = true)
     List<BookmarkTitle> bookmarkTitles(@Param("ids") List<String> ids);
+
+    interface BookmarkPayload {
+        String getSourceCode();
+        String getPayload();
+    }
+
+    // 관심 정책의 신청 마감일을 알리기 위해 저장된 공고 원본만 읽는다. 정책 수집은 실행하지 않는다.
+    @Query(value = """
+            select source_code as "sourceCode", cast(raw_payload as text) as payload from (
+                select source_code, raw_payload, case source_code
+                    when 'youth' then 'youth-' || external_policy_id
+                    else 'lh-' || external_policy_id || '-' || coalesce(raw_payload->>'AIS_TP_CD', '') || '-' || trim(raw_payload->>'PAN_NM')
+                    end as bookmark_id
+                from housing_policies
+                where source_code in ('youth', 'lh') and raw_payload is not null
+            ) saved where bookmark_id in (:ids)
+            """, nativeQuery = true)
+    List<BookmarkPayload> bookmarkPayloads(@Param("ids") List<String> ids);
 }

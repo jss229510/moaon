@@ -9,16 +9,16 @@ import {
   FaCheckCircle,
   FaChevronRight,
   FaClipboardList,
-  FaCommentDots,
   FaFileAlt,
   FaHeart,
 } from "react-icons/fa";
 import maruImage from "../../assets/maru-beaver.png";
 import { menuLabel } from "./MySidebar";
 import { getMoveTasks } from "./moveTasks";
+import MaruAskChat from "./MaruAskChat";
 import ScheduleCalendarModal, { ScheduleGroups, scheduleEnd, sortSchedules, withSchedules } from "./ScheduleCalendarModal";
 
-export default function MaruAssistant({ plan, userName, onOpenTab, onOpenJourney, onNavigate, onUpdatePlan, compact = false }) {
+export default function MaruAssistant({ plan, userName, onOpenTab, onOpenJourney, onNavigate, onOpenPolicy, onUpdatePlan, compact = false }) {
   // null이면 닫힘, { initialEditor }가 있으면 그 일정의 입력 모달까지 함께 엽니다.
   const [calendar, setCalendar] = useState(null);
   const area = plan?.area;
@@ -131,16 +131,11 @@ export default function MaruAssistant({ plan, userName, onOpenTab, onOpenJourney
         </div>
       </section>
     </div>
-    {!compact && <>
-      {/* 마루 대화는 아직 연결 전이라 입력칸 대신 '준비 중' 안내만 작게 둡니다. 알림은 상단 종 아이콘과 알림 설정 탭에서 봅니다. */}
-      <section className="maru-ask-soon" aria-label="마루에게 물어보기">
-        <span className="maru-ask-soon-icon" aria-hidden="true"><FaCommentDots /></span>
-        <div>
-          <strong>마루에게 물어보기 <span className="maru-ask-soon-badge">준비 중</span></strong>
-          <p>이사 준비, 정책 신청, 계약 확인처럼 궁금한 점을 곧 마루에게 바로 물어볼 수 있어요.</p>
-        </div>
-      </section>
-    </>}
+    {/* 마루가 뽑은 일정은 여기서만 저장합니다. 같은 일정을 두 번 눌러도 한 번만 들어갑니다. */}
+    {!compact && <MaruAskChat schedules={schedules} onOpenTab={onOpenTab} onNavigate={onNavigate} onOpenPolicy={onOpenPolicy}
+      onEditSchedule={entry => setCalendar({ initialEditor: { date: schedules.find(item => item.id === entry.id)?.date ?? entry.date, id: entry.id } })}
+      onAddSchedule={entry => onUpdatePlan?.(current => current.schedules?.some(item => item.id === entry.id) ? current
+        : withSchedules(current, list => sortSchedules([...list, entry])))} />}
     {compact && <button type="button" onClick={() => onOpenTab("maru")}>개인비서 마루 열기</button>}
     {calendar && <ScheduleCalendarModal schedules={schedules} initialEditor={calendar.initialEditor} onClose={() => setCalendar(null)}
       onChange={update => onUpdatePlan?.(current => withSchedules(current, update))} />}

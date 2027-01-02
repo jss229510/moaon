@@ -265,6 +265,7 @@ Spring 여정 스냅샷의 지역 그룹은 검색 지역이다. 중복 매물 I
 | POST `/internal/ai/v1/conversations` | 인증된 사용자의 새 대화 생성 |
 | GET `/internal/ai/v1/conversations/{uuid}` | 자기 대화 revision/조건/확인 대기 상태 복원 |
 | POST `/internal/ai/v1/conversations/{uuid}/turns` | 한 번의 유한 실행 |
+| POST `/internal/ai/v1/assistant` | 마이페이지 "마루에게 물어보기" 답변, 일정 제안, 저장된 조건에 맞는 정책 추천. 저장된 조건은 서버 안에서만 비교하고 OpenAI로 보내지 않는다. 저장하지 않으며 횟수 제한은 Spring이 맡는다 |
 
 v1 필수 헤더:
 
