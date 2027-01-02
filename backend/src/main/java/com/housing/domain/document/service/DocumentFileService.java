@@ -63,13 +63,22 @@ public class DocumentFileService {
     // 상세 분석 작업자가 checklist_items만 갱신해도 목록에 반영한다. 본문은 선택한 파일만 읽는다.
     @Transactional(readOnly = true)
     public Map<Long, DocumentProgress> uploadProgress(List<DocumentReviewEntity> uploads, JsonNode targets) {
-        var ids = uploads.stream().filter(row -> DocumentType.LEASE_CONTRACT.name().equals(row.getDocumentType()))
-                .map(DocumentReviewEntity::getId).toList();
+        var kinds = new HashMap<Long,String>();
+        for (var file : uploads) {
+            String type = file.getDocumentType();
+            if (type == null) continue;
+            switch (type) {
+                case "LEASE_CONTRACT" -> kinds.put(file.getId(), "LEASE_AGREEMENT");
+                case "REAL_ESTATE_REGISTER" -> kinds.put(file.getId(), "PROPERTY_REGISTRY");
+                case "BUILDING_REGISTER" -> kinds.put(file.getId(), "BUILDING_LEDGER");
+            }
+        }
         var statuses = new HashMap<Long, String>();
-        if (!ids.isEmpty()) {
-            for (var item : checklist.findAllByDocumentReviewIdInAndItemTypeOrderByDisplayOrderAsc(
-                    ids, ChecklistItemType.LEASE_AGREEMENT.name())) {
-                statuses.putIfAbsent(item.getDocumentReviewId(), Objects.requireNonNullElse(item.getAnalysisStatus(), "PENDING"));
+        if (!kinds.isEmpty()) {
+            for (var item : checklist.findAllByDocumentReviewIdInAndItemTypeInOrderByDisplayOrderAsc(
+                    List.copyOf(kinds.keySet()), kinds.values().stream().distinct().toList())) {
+                if (item.getItemType().equals(kinds.get(item.getDocumentReviewId())))
+                    statuses.putIfAbsent(item.getDocumentReviewId(), Objects.requireNonNullElse(item.getAnalysisStatus(), "PENDING"));
             }
         }
         var result = new HashMap<Long, DocumentProgress>();
@@ -80,6 +89,8 @@ public class DocumentFileService {
     private DocumentProgress progress(DocumentReviewEntity file, JsonNode targets, String analysisStatus) {
         JsonNode link = targets.path(file.getStoredFileName());
         String target = link.isString() || link.isIntegralNumber() ? link.asString() : null;
+        if (ChecklistStatus.validSharing(link) && "2".equals(link.path(0).asString()))
+            target = "2"; // 확정일자에 참조해도 계약서가 기본 용도다.
         String summary = file.getRecognitionResult();
         if (summary == null || summary.isBlank()) {
             return DocumentProgress.of(target, ReviewStatus.PENDING, null, ReviewStatus.PENDING);
@@ -90,6 +101,8 @@ public class DocumentFileService {
             var result = classifier.classify(recognition.path("classification"));
             var analysis = ReviewStatus.valueOf(analysisStatus != null ? analysisStatus
                     : recognition.path("analysisStatus").stringValue("PENDING"));
+            if (analysis == ReviewStatus.PROCESSING && DocumentRiskStore.expired(recognition.path("riskJob")))
+                analysis = ReviewStatus.FAILED;
             return DocumentProgress.of(target, ocr, result, analysis);
         } catch (JacksonException | IllegalArgumentException invalid) {
             return DocumentProgress.of(target, ReviewStatus.NEEDS_REVIEW, null, ReviewStatus.PENDING);
@@ -132,7 +145,7 @@ public class DocumentFileService {
         return file.getRecognitionResult() == null ? mapper.createObjectNode() : mapper.readTree(file.getRecognitionResult());
     }
 
-    private DocumentReviewEntity locked(String login, String fileId) {
+    DocumentReviewEntity locked(String login, String fileId) {
         return reviews.lockOwned(userId(login),fileId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"등록된 서류가 없습니다."));
     }
@@ -219,31 +232,72 @@ public class DocumentFileService {
         file.updateReview(next,result.toString());
     }
 
+    ChecklistItemEntity analysisLink(DocumentReviewEntity file, DocumentProgress progress, boolean create) {
+        var type = ChecklistItemType.fromTarget(progress.itemId()).filter(ChecklistItemType::allowsDetailedAnalysis)
+                .orElseThrow(() -> invalid("분석할 수 없는 서류입니다."));
+        return checklist.findAllByDocumentReviewIdOrderByDisplayOrderAsc(file.getId()).stream()
+                .filter(i -> type.name().equals(i.getItemType())).findFirst()
+                .orElseGet(() -> {
+                    if (!create) throw missingResult();
+                    return checklist.save(new ChecklistItemEntity(file.getId(),type.name(),
+                            progress.documentTypeCode().checklistName(),type.ordinal(),"PENDING"));
+                });
+    }
+
+    // 기존 OpenAI 버튼은 별도 요약을 유지한다. 자체 분석 완료 후에는 대표 결과를 변경하지 않는다.
     @Transactional
     public void finishAnalysis(String login, String fileId, ReviewStatus status, JsonNode response) {
         var file = locked(login,fileId);
-        if (!progress(file,targets(login)).canAnalyzeLease()) throw invalid("연결된 항목이 바뀌었습니다.");
-        var link = checklist.findAllByDocumentReviewIdOrderByDisplayOrderAsc(file.getId()).stream()
-                .filter(i -> i.getItemType().equals("LEASE_AGREEMENT")).findFirst()
-                .orElseGet(() -> new ChecklistItemEntity(file.getId(),"LEASE_AGREEMENT","임대차계약서",0,null));
-        link.review(status.name(),response == null ? null : response.toString());
-        checklist.save(link);
-        var result = details(file).asObject().put("analysisStatus",status.name());
+        var progress = progress(file,targets(login));
+        if (!progress.canAnalyzeLease()) throw invalid("연결된 항목이 바뀌었습니다.");
+        var link = analysisLink(file, progress, true);
+        var result = details(file).asObject();
+        if (status == ReviewStatus.COMPLETED && response != null) {
+            result.set("openAiSummary",response);
+        }
+        if (!result.path("fullRiskStored").asBoolean(false)
+                && (status == ReviewStatus.COMPLETED || link.getAnalysisResult() == null)) {
+            link.review(status.name(),response == null ? null : response.toString());
+            result.put("analysisStatus",status.name());
+        }
         String current = file.getReviewStatus();
         if (Set.of("PENDING","FAILED","REVISED").contains(current))
             current = status == ReviewStatus.COMPLETED ? "NEEDS_REVIEW" : "FAILED";
         file.updateReview(current,result.toString());
     }
 
+    private static ResponseStatusException missingResult() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND,"저장된 분석 결과가 없습니다.");
+    }
+
     @Transactional(readOnly = true)
     public JsonNode analysisResult(String login, String fileId) {
+        return analysisResult(login,fileId,"default");
+    }
+
+    @Transactional(readOnly = true)
+    public JsonNode analysisResult(String login, String fileId, String source) {
         var file = requireUpload(login,fileId);
-        if (!progress(file,targets(login)).canAnalyzeLease()) throw invalid("계약 단계에서만 확인할 수 있습니다.");
-        return checklist.findAllByDocumentReviewIdOrderByDisplayOrderAsc(file.getId()).stream()
-                .filter(i -> ChecklistItemType.LEASE_AGREEMENT.name().equals(i.getItemType())).findFirst()
-                .filter(i -> ReviewStatus.COMPLETED.name().equals(i.getAnalysisStatus()) && i.getAnalysisResult() != null)
-                .map(i -> mapper.readTree(i.getAnalysisResult())).filter(JsonNode::isObject)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"저장된 요약이 없습니다."));
+        var progress = progress(file,targets(login));
+        if (!progress.detailedAnalysisAllowed()) throw invalid("서류 연결을 확인해 주세요.");
+        var data = details(file);
+        if ("partial".equals(source)) {
+            if (!progress.canAnalyzeLease() || !data.path("partialRisk").isObject()) throw missingResult();
+            return data.get("partialRisk");
+        }
+        if ("summary".equals(source)) {
+            if (!progress.canAnalyzeLease()) throw missingResult();
+            if (data.path("openAiSummary").isObject()) return data.get("openAiSummary");
+            if (data.path("fullRiskStored").asBoolean(false)) throw missingResult();
+        } else if (!"default".equals(source) && !"risk".equals(source)) {
+            throw invalid("분석 종류를 확인해 주세요.");
+        }
+        var link = analysisLink(file,progress,false);
+        if (!"COMPLETED".equals(link.getAnalysisStatus()) || link.getAnalysisResult() == null) throw missingResult();
+        var report = mapper.readTree(link.getAnalysisResult());
+        if (!report.isObject() || ("risk".equals(source) && !"OCR_AGENT".equals(report.path("source").asString(""))))
+            throw missingResult();
+        return report;
     }
 
     public JsonNode revisionContext(String login, DocumentReviewEntity file) {

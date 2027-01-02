@@ -9,6 +9,11 @@
 .mo-review header strong { font-size:19px; }
 .mo-review header small { display:block; text-overflow:ellipsis; white-space:nowrap; overflow:hidden; color:#666; }
 .mo-review footer { justify-content:flex-end; border-top:1px solid #e0e5e4; }
+.mo-analysis-choice { flex:1 0 100%; color:#174d40; font-size:15px; word-break:keep-all; }
+.mo-analysis-choice p { margin:3px 0 6px; color:#526360; font-size:13px; }
+@media(min-width:721px) {
+ .mo-review:has(.mo-analysis-choice) .mo-review-body { height:clamp(180px, 94dvh - 242px, 740px); }
+}
 .mo-review button,.mo-history button { background:white; color:#203a34; border:1px solid #ccd5d2; border-radius:8px; padding:8px 13px; font:inherit; font-size:13px; cursor:pointer; }
 .mo-review button[aria-pressed=true],.mo-review .mo-primary { background:#126750; color:white; border-color:#126750; }
 .mo-review button:disabled,.mo-history button:disabled { opacity:.48; cursor:default; }

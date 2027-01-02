@@ -7,6 +7,20 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ContractReviewScopeTest {
     @Test
+    void excludedMonthlyCostsAreNotRevealedByTotalsOrSuggestions() {
+        var result = new ObjectMapper().createObjectNode().put("maintenanceFee","5만원")
+                .put("monthlyTotal","60만원").put("monthlyRent","55만원");
+        result.putArray("warnings").addObject().put("suggestion","관리비 내역 확인");
+        result.putArray("checks").add("관리비 점검");
+        result.putArray("findings").addObject().put("topic","관리비");
+        ContractAnalysisService.omitExcludedTopics(result,List.of("관리비"));
+        assertTrue(result.path("maintenanceFee").isNull());
+        assertFalse(result.has("monthlyTotal"));
+        assertEquals("55만원",result.path("monthlyRent").asString());
+        for (String key : List.of("warnings","checks","findings")) assertTrue(result.path(key).isEmpty());
+    }
+
+    @Test
     void excludeDepositAndKeepRepairEvidence() {
         var result = new ObjectMapper().createObjectNode().put("deposit", "1000만원");
         result.put("revision", "반영 추정").put("revisionEvidence", "보증금은 반환한다");

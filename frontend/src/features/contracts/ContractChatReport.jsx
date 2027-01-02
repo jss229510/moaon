@@ -2,7 +2,7 @@ import React from "react";
 import "./ContractChatReport.css";
 
 // 서버의 분류 코드와 사용자가 선택한 연결 항목은 서로 다를 수 있다.
-const types = {
+export const types = {
   IDENTITY_DOCUMENT: "신분 확인 서류", RESIDENT_REGISTRATION: "주민등록등본",
   LEASE_CONTRACT: "임대차계약서", INCOME_CERTIFICATE: "소득 증빙 서류",
   BANK_ACCOUNT_COPY: "통장 사본", REAL_ESTATE_REGISTER: "등기부등본",

@@ -1,16 +1,16 @@
 // 서류 화면을 표시합니다.
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { FiChevronDown, FiFileText, FiLock, FiShield, FiUploadCloud } from "react-icons/fi";
 import Skeleton, { SkeletonText } from "../components/Skeleton";
 import { apiRequest } from "../utils/apiClient";
-import PageHeader from "../components/PageHeader";
-import DocumentFileIcon from "../components/DocumentFileIcon";
 import { loadUserState, saveUserState } from "../utils/userStateSync";
 import "./DocumentsPage.css";
 import DocumentReviewModal from "../features/contracts/DocumentReviewModal";
-import DocumentRiskPanel from "../features/contracts/DocumentRiskPanel";
+import DocumentRiskPanel, { useUploadAnalysis } from "../features/contracts/DocumentRiskPanel";
 import ContractChatReport from "../features/contracts/ContractChatReport";
 import { savedSummary } from "../features/contracts/savedLeaseAnalysis";
+import { chatFilesPath, checklistChoices } from "../features/contracts/documentReview";
 import { ArchiveTools } from "../features/contracts/ArchiveTools";
 
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -101,23 +101,33 @@ function TaxChecklist({ item, ...actions }) {
 function StageChecklist({ group, loading, failed, onRetry, ...actions }) {
   const { title, items, completed, optional } = group;
   const percent = Math.round(100 * completed / items.length);
+  const [collapsed, setCollapsed] = useState({});
+  const expanded = !collapsed[group.step];
+  const panelId = React.useId();
   return (
     <section className="doc-card doc-stages">
-      <div className="doc-check-head">
-        <h2>{title}</h2>
-        <span role="status">{optional && "선택 "}{failed ? "조회 실패" : loading ? <SkeletonText width="4em" /> : `${completed} / ${items.length} 준비 · ${percent}%`}</span>
-      </div>
+      <h2>
+        <button type="button" className="doc-check-head" aria-expanded={expanded} aria-controls={panelId}
+          aria-label={title + (expanded ? " 체크리스트 접기" : " 체크리스트 펼치기")}
+          onClick={() => setCollapsed(current => ({ ...current, [group.step]: !current[group.step] }))}>
+          {title}
+          <span role="status">{optional && "선택 "}{failed ? "조회 실패" : loading ? <SkeletonText width="4em" /> : `${completed} / ${items.length} 준비 · ${percent}%`}</span>
+          <FiChevronDown aria-hidden="true" />
+        </button>
+      </h2>
       <div className="doc-progress" role="progressbar" aria-label={title + " 준비율"}
         aria-valuenow={loading || failed ? undefined : completed} aria-valuemin={0} aria-valuemax={items.length}>
         <div key={title} style={{ transform: `scaleX(${completed / items.length})` }} />
       </div>
-      {failed ? <p role="alert">준비 현황을 불러오지 못했어요. <button type="button" onClick={onRetry}>다시 조회</button></p> :
-        <ul className="doc-check-items">
+      {failed && <p role="alert">준비 현황을 불러오지 못했어요. <button type="button" onClick={onRetry}>다시 조회</button></p>}
+      <div id={panelId} hidden={!expanded} className="doc-check-body">
+        {!failed && <ul className="doc-check-items">
           {items.map(item => item.parts
             ? <TaxChecklist key={item.id} item={item} {...actions} />
             : <li key={item.id}><CheckRow item={item} {...actions} /></li>)}
         </ul>}
-      <p>파일 없이도 직접 체크할 수 있어요. ‘서류 확인 완료’는 서류 종류가 일치한다는 뜻이에요. AI 위험 분석 결과는 별도로 확인하세요.</p>
+        <p>파일 없이도 직접 체크할 수 있어요. ‘서류 확인 완료’는 서류 종류가 일치한다는 뜻이에요. AI 위험 분석 결과는 별도로 확인하세요.</p>
+      </div>
     </section>
   );
 }
@@ -126,10 +136,6 @@ function fileIsValid(file) {
   if (!/\.(pdf|png|jpe?g)$/i.test(file.name)) return "PDF, PNG, JPG 파일만 올릴 수 있어요.";
   if (!file.size || file.size > MAX_BYTES) return "파일당 최대 10MB까지 올릴 수 있어요.";
   return "";
-}
-
-function formatSize(bytes) {
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
 function AnalysisContent({ analysis, overview, onPreview, compact = false }) {
@@ -170,7 +176,8 @@ function DocumentsPage({ onNotify, embedded = false, children, agentRequest, doc
   const [statusLoading, setStatusLoading] = useState(true);
   const [retry, setRetry] = useState(0);
   const [sharing, setSharing] = useState(null);
-  const [uploadTarget, setUploadTarget] = useState(documentPoint?.target ?? ({ lease: "2", registry: "registry", building: "building" })[agentRequest?.document] ?? "");
+  const uploadRisk = useUploadAnalysis({ setFiles, chat, blocked: queue.length > 0 || Boolean(sharing), request: agentRequest });
+
   const [loading, setLoading] = useState(true);
   const [initialFailed, setInitialFailed] = useState(false);
   const [reload, setReload] = useState(0);
@@ -187,12 +194,18 @@ function DocumentsPage({ onNotify, embedded = false, children, agentRequest, doc
     return () => { if (url) URL.revokeObjectURL(url); };
   }, [preview?.url]);
   const inputRef = useRef(null);
+  const previewPane = useRef(null);
+  useEffect(() => {
+    if (preview && window.matchMedia("(max-width: 760px), (max-width: 980px) and (max-height: 760px)").matches) {
+      previewPane.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [preview]);
   const targetIndexRef = useRef(null);
   const dialogRef = useRef(null);
   const initialPoint = useRef(documentPoint);
   const showClassification = useRef(false);
   const reviewVersion = useRef(0);
-  const remember = (changes) => onDocumentPoint?.({ stage: activeStage, target: uploadTarget, ...changes });
+  const remember = (changes) => onDocumentPoint?.({ stage: activeStage, target: "", ...changes });
 
   useEffect(() => {
     let cancelled = false;
@@ -220,7 +233,7 @@ function DocumentsPage({ onNotify, embedded = false, children, agentRequest, doc
     const file = files.find(item => item.fileId === point.fileId);
     if (!file || !reviewForFile(file, fileTypes[file.fileId], policies).canAnalyze) return;
     const controller = new AbortController();
-    savedSummary(file.fileId, controller.signal, agentRequest?.excluded_topics ?? []).then(result => {
+    savedSummary(file.fileId, controller.signal, agentRequest?.excluded_topics ?? [], file.risk?.summary).then(result => {
       if (controller.signal.aborted || reviewVersion.current) return;
       setAnalysisFile(file);
       setAnalysis(result);
@@ -234,7 +247,7 @@ function DocumentsPage({ onNotify, embedded = false, children, agentRequest, doc
     _fileTypes: fileTypes, _checks: checks, ...changes,
   });
 
-  // 다른 화면에서 체크한 내용도 대화를 열 때 서버에서 다시 확인한다.
+  // 대화를 열 때만 추가 조회한다. 닫는 순간의 재조회로 직접 체크를 막지 않는다.
   useEffect(() => {
     if (chat?.isOpen) setRetry(n => n + 1);
   }, [chat?.isOpen]);
@@ -244,7 +257,8 @@ function DocumentsPage({ onNotify, embedded = false, children, agentRequest, doc
     const controller = new AbortController();
     setStatusLoading(true);
     setStatusFailed(false);
-    apiRequest("/api/my/contract-files/checklist-status", { signal: controller.signal })
+    const base = chat?.isOpen ? chatFilesPath : "/api/my/contract-files";
+    apiRequest(base + "/checklist-status", { signal: controller.signal, cache: "no-store" })
       .then(result => {
         if (!result?.items || !result?.taxParts) throw new Error("서류 준비 상태 누락");
         if (!controller.signal.aborted) setSnapshot(result);
@@ -299,11 +313,12 @@ function DocumentsPage({ onNotify, embedded = false, children, agentRequest, doc
   };
 
   const uploadFiles = (chosen) => {
-    const target = targetIndexRef.current ?? uploadItems.find(item => String(item.id) === uploadTarget)?.id;
+    const target = targetIndexRef.current;
     targetIndexRef.current = null;
     if (!chosen.length || busy || loading || queue.length) return;
     const rejected = chosen.find(fileIsValid);
     if (rejected) { setError(fileIsValid(rejected)); return; }
+    uploadRisk.clear();
     setError("");
     setQueue(chosen.map(file => ({ file, target, key: crypto.randomUUID() })));
   };
@@ -315,16 +330,20 @@ function DocumentsPage({ onNotify, embedded = false, children, agentRequest, doc
     setChecks(restoreChecks(saved?._checks));
   };
 
-  const onSaved = stored => {
-    showClassification.current = Boolean(chat);
-    const target = queue[0].target ?? allItems.find(item => String(item.id) === stored.progress.itemId)?.id;
-    setQueue(list => list.slice(1));
-    setFiles(list => [stored,...list]);
+  const onSaved = async (stored, kind, purpose) => {
+    showClassification.current = Boolean(chat && !kind);
+    const target = allItems.find(item => String(item.id) === stored.progress.itemId)?.id ?? queue[0].target;
+    setFiles(list => [stored, ...list]);
     if (target != null) {
       setFileTypes(current => ({ ...current, [stored.fileId]: target }));
       if (queue.length === 1 && reviewForFile(stored,target,policies).verified === target)
         offerSharing(target,[stored.fileId]);
+    } else if (purpose != null) {
+      // 용도가 여러 개인 서류만 기존 파일 연결 API로 저장하고 다음 서류로 넘어간다.
+      await linkFile(stored, purpose);
     }
+    setQueue(list => list.slice(1));
+    uploadRisk.enqueue(stored, kind);
     onNotify?.("확인한 마스킹본을 저장했어요.");
   };
 
@@ -332,25 +351,25 @@ function DocumentsPage({ onNotify, embedded = false, children, agentRequest, doc
   useEffect(() => {
     if (!showClassification.current || queue.length || sharing || !chat) return;
     showClassification.current = false;
-    chat.show("files");
-  }, [queue.length, sharing, chat]);
+    if (!uploadRisk.batch) chat.show("files");
+  }, [queue.length, sharing, chat, uploadRisk.batch]);
 
-  const linkFile = async (file, value) => {
-    const target = allItems.find(item => String(item.id) === value)?.id;
-    const next = { ...fileTypes };
-    if (target == null) delete next[file.fileId];
-    else next[file.fileId] = target;
+  const linkFile = async (file, target) => {
+    const choices = checklistChoices(file.progress.documentTypeCode, allItems, policies);
+    if (!choices.some(item => item.id === target)) return;
+    const next = { ...fileTypes, [file.fileId]: target };
     setBusy(true);
     setError("");
     try {
       await saveDocuments({ _fileTypes: next });
+      uploadRisk.forget(file.fileId);
       setFileTypes(next);
       if (analysisFile?.fileId === file.fileId) { setAnalysis(null); setAnalysisFile(null); }
       const stored = await apiRequest("/api/my/contract-files");
       setFiles(stored);
-      if (target != null && reviewForFile(file,target,policies).verified === target) offerSharing(target, [file.fileId]);
-    } catch (failure) {
-      setError(failure.message || "서류 연결 상태를 다시 확인해 주세요.");
+      if (queue.length <= 1 && reviewForFile(file,target,policies).verified === target) offerSharing(target, [file.fileId]);
+    } catch {
+      setError("서류는 저장돼 있어요. ‘내 서류’의 검토 내역에서 체크리스트 연결을 다시 확인해 주세요.");
     } finally { setBusy(false); }
   };
 
@@ -361,35 +380,20 @@ function DocumentsPage({ onNotify, embedded = false, children, agentRequest, doc
       remember({ fileId: file.fileId, analysis: analysisFile?.fileId === file.fileId });
       if (analysisFile?.fileId !== file.fileId) { setAnalysis(null); setAnalysisFile(null); }
     };
-    if (embedded) {
-      const request = ++previewRequest.current;
-      setPreviewLoading(true);
-      setError("");
-      try {
-        const blob = await apiRequest(`/api/my/contract-files/${encodeURIComponent(file.fileId)}`, { responseType: "blob" });
-        if (request !== previewRequest.current) return;
-        if (!["application/pdf", "image/png", "image/jpeg"].includes(blob.type.split(";")[0])) throw new Error("이 파일 형식은 화면에서 미리 볼 수 없습니다.");
-        setPreview({ url: URL.createObjectURL(blob), type: blob.type, file });
-        recordOpenedFile();
-        return true;
-      } catch (failure) {
-        if (request === previewRequest.current) setError(failure.message || "원본 파일을 열지 못했어요.");
-      } finally {
-        if (request === previewRequest.current) setPreviewLoading(false);
-      }
-      return;
-    }
-    const windowRef = window.open("", "_blank");
-    if (!windowRef) { setError("팝업 차단을 해제한 뒤 다시 시도해 주세요."); return; }
+    const request = ++previewRequest.current;
+    setPreviewLoading(true);
+    setError("");
     try {
       const blob = await apiRequest(`/api/my/contract-files/${encodeURIComponent(file.fileId)}`, { responseType: "blob" });
-      const url = URL.createObjectURL(blob);
-      windowRef.location.href = url;
+      if (request !== previewRequest.current) return;
+      if (!["application/pdf", "image/png", "image/jpeg"].includes(blob.type.split(";")[0])) throw new Error("이 파일 형식은 화면에서 미리 볼 수 없습니다.");
+      setPreview({ url: URL.createObjectURL(blob), type: blob.type, file });
       recordOpenedFile();
-      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    } catch {
-      windowRef.close();
-      setError("원본 파일을 열지 못했어요.");
+      return true;
+    } catch (failure) {
+      if (request === previewRequest.current) setError(failure.message || "마스킹 열람본을 열지 못했어요.");
+    } finally {
+      if (request === previewRequest.current) setPreviewLoading(false);
     }
   };
 
@@ -399,6 +403,7 @@ function DocumentsPage({ onNotify, embedded = false, children, agentRequest, doc
     setError("");
     try {
       await apiRequest(`/api/my/contract-files/${encodeURIComponent(file.fileId)}`, { method: "DELETE" });
+      uploadRisk.forget(file.fileId);
       setFiles((current) => current.filter((item) => item.fileId !== file.fileId));
       previewRequest.current += 1;
       setPreviewLoading(false);
@@ -427,8 +432,8 @@ function DocumentsPage({ onNotify, embedded = false, children, agentRequest, doc
       ? { ...item, progress: { ...item.progress, analysisStatus } } : item));
     if (!saved) status("PROCESSING");
     try {
-      const itemId = fileTypes[file.fileId];
-      const result = saved ? await savedSummary(file.fileId, undefined, agentRequest?.excluded_topics ?? []) : await apiRequest(`/api/my/contract-files/${encodeURIComponent(file.fileId)}/analyze?itemId=${encodeURIComponent(itemId)}`, { method: "POST", ...(agentRequest?.text && { body: JSON.stringify({ userRequest: agentRequest.text, excludedTopics: agentRequest.excluded_topics ?? [] }) }) });
+      const itemId = file.progress.itemId;
+      const result = saved ? await savedSummary(file.fileId, undefined, agentRequest?.excluded_topics ?? [], file.risk?.summary) : await apiRequest(`/api/my/contract-files/${encodeURIComponent(file.fileId)}/analyze?itemId=${encodeURIComponent(itemId)}`, { method: "POST", ...(agentRequest?.text && { body: JSON.stringify({ userRequest: agentRequest.text, excludedTopics: agentRequest.excluded_topics ?? [] }) }) });
       let refreshFailed = false;
       if (!saved) {
         status("COMPLETED");
@@ -445,7 +450,7 @@ function DocumentsPage({ onNotify, embedded = false, children, agentRequest, doc
       if (chat) chat.show("summary");
       else if (!embedded) dialogRef.current?.showModal();
     } catch (failure) {
-      if (!saved) status("FAILED");
+      if (!saved) status(file.progress.analysisStatus === "COMPLETED" ? "COMPLETED" : "FAILED");
       if (version === reviewVersion.current) setError(failure.message || "계약서를 분석하지 못했어요.");
     } finally { setBusy(false); }
   };
@@ -466,8 +471,7 @@ function DocumentsPage({ onNotify, embedded = false, children, agentRequest, doc
   const pending = loading || statusLoading;
   const allItems = overview.groups.flatMap(group => group.items.flatMap(item => item.parts ?? [item])
     .map(item => ({ ...item, step: group.step })));
-  const uploadItems = overview.groups[activeStage].items.flatMap(item => item.parts ?? [item]);
-  const uploadPolicy = policies.find(policy => Object.hasOwn(policy.targets, uploadTarget));
+
   const warnings = Array.isArray(analysis?.warnings) ? analysis.warnings : [];
   const previewFromChat = file => {
     chat.close();
@@ -492,6 +496,56 @@ function DocumentsPage({ onNotify, embedded = false, children, agentRequest, doc
     </p>
   </section>;
 
+  const upload = <>
+    <div className="doc-upload-zone" onDragOver={event => event.preventDefault()}
+      onDrop={event => { event.preventDefault(); uploadFiles(Array.from(event.dataTransfer.files)); }}>
+      <div className="doc-drop-label">
+        <FiUploadCloud aria-hidden="true" />
+        <div><h2>서류 업로드</h2><small>여기에 파일을 끌어다 놓으세요</small></div>
+      </div>
+      <button type="button" onClick={() => chooseFile()} disabled={busy || loading}>{busy ? "처리 중…" : "파일 선택"}</button>
+    </div>
+    <p className="doc-security-note">
+      <span>PDF, PNG, JPG · 파일당 최대 10MB</span>
+      <span><FiLock aria-hidden="true" /> 확인한 마스킹 PDF와 추출 정보만 보관해요.</span>
+    </p>
+  </>;
+
+  const fileTools = (file, running) => {
+    const target = fileTypes[file.fileId];
+    const review = reviews[file.fileId];
+    const choices = file.progress.classificationStatus === "COMPLETED"
+      ? checklistChoices(file.progress.documentTypeCode, allItems, policies) : [];
+    const needsLink = target == null || review.verified === "mismatch";
+    const locked = busy || running || uploadRisk.pending(file.fileId);
+    const hasSummary = file.risk?.summary ?? (file.progress.analysisStatus === "COMPLETED");
+    return <>
+      <div className="library-actions">
+        {activeStage === 1 && review.canAnalyze && <>
+          <button type="button" onClick={() => analyze(file)} disabled={locked}>{file.previousDocumentId ? "AI 수정본 비교" : "계약서 요약"}</button>
+          {hasSummary && <button type="button" onClick={() => analyze(file,true)} disabled={locked}>저장한 요약 보기</button>}
+        </>}
+        <button type="button" className="library-delete" disabled={locked} onClick={() => deleteFile(file)} aria-label={`${file.originalName} 삭제`}>삭제</button>
+      </div>
+      <ArchiveTools file={file} files={files} refresh={refresh} onAnalyze={uploadRisk.enqueue} onPreview={openPreview}
+        canReview={file.progress.documentTypeCode !== "LEASE_CONTRACT" || activeStage === 1}>
+        <div className="doc-file-progress">
+          {choices.length > 1 && !Array.isArray(target) && <label>서류 사용 목적
+            <select aria-label={`${file.originalName} 사용 목적`} disabled={locked} value={needsLink ? "" : target}
+              onChange={event => linkFile(file, choices.find(item => String(item.id) === event.target.value)?.id)}>
+              <option value="" disabled>사용 목적 선택</option>
+              {choices.map(item => <option key={item.id} value={item.id}>{item.step} · {item.name}</option>)}
+            </select>
+          </label>}
+          {needsLink && choices.length === 1 && <button type="button" disabled={locked}
+            onClick={() => linkFile(file, choices[0].id)}>{choices[0].name}에 연결</button>}
+          {review.verified === "mismatch" && <p role="alert">서류 분류와 연결한 항목이 달라요.</p>}
+          {!embedded && <span role="status">OCR {review.ocr} · 분류 {review.classification} · 상세 분석 {review.analysis}</span>}
+        </div>
+      </ArchiveTools>
+    </>;
+  };
+
   const stageNavigation = (
     <div className="doc-stage-overview">
       <div className="doc-total" role="status">
@@ -502,7 +556,7 @@ function DocumentsPage({ onNotify, embedded = false, children, agentRequest, doc
       <nav className="doc-steps" aria-label="계약 단계별 서류">
         {overview.groups.map(({ step, completed, items }, index) => (
           <button key={step} type="button" aria-current={activeStage === index ? "step" : undefined}
-            disabled={busy} onClick={() => { reviewVersion.current++; previewRequest.current++; setPreview(null); setPreviewLoading(false); remember({ stage: index, target: "" }); setActiveStage(index); setUploadTarget(""); setAnalysis(null); setAnalysisFile(null); }}>
+            disabled={busy} onClick={() => { reviewVersion.current++; previewRequest.current++; setPreview(null); setPreviewLoading(false); remember({ stage: index, target: "" }); setActiveStage(index); setAnalysis(null); setAnalysisFile(null); }}>
             <i aria-hidden="true">{completed === items.length ? "✓" : index + 1}</i>
             {step}
             <small>{statusFailed ? "—" : pending ? <SkeletonText width="2.5em" /> : `${completed} / ${items.length}`}</small>
@@ -515,7 +569,7 @@ function DocumentsPage({ onNotify, embedded = false, children, agentRequest, doc
     </div>
   );
 
-  return <section className={`doc-page${embedded ? " is-embedded" : ""}`}>
+  return <section className={`doc-page ${embedded ? "is-embedded" : "is-standalone"}`} aria-label="서류 검토">
     {readiness}
     {chat && analysis && analysisFile && files.some(file => file.fileId === analysisFile.fileId) && createPortal(
       <section className="agent-reply contract-report" aria-label="계약서 분석 결과">
@@ -528,64 +582,43 @@ function DocumentsPage({ onNotify, embedded = false, children, agentRequest, doc
         <button type="button" className="agent-action" onClick={downloadResult}>분석 결과 다운로드</button>
       </section>, chat.summary)}
     {agentRequest?.text && <p className="journey-meta">검토 요청 · {agentRequest.text}</p>}
-    {embedded ? stageNavigation : (
-      <PageHeader title="서류 검토" description="준비한 서류를 등록하거나, 파일 없이 직접 체크해 보세요.">
-        {stageNavigation}
-      </PageHeader>
-    )}
+    {stageNavigation}
     {error && <p className="doc-error" role="alert">{error}</p>}
-    <div className={embedded ? "doc-review-workspace" : undefined}>
-    {embedded && <aside className="doc-original-pane" aria-label="마스킹 열람본">
-      <header><h2>마스킹 열람본</h2><span>{preview?.file.originalName || "서류를 선택해 주세요"}</span></header>
-      {previewLoading ? <div className="doc-original-viewer"><Skeleton variant="fill" label="원문을 불러오는 중" /></div> : preview ? <div className="doc-original-viewer">{preview.type.startsWith("image/") ? <img src={preview.url} alt={`${preview.file.originalName} 원문`} /> : <iframe src={preview.url} title={`${preview.file.originalName} 원문`} />}</div> : <div className="doc-original-empty"><h3>서류를 선택해 열람하세요.</h3><p>준비 현황과 분석 결과는 오른쪽 아래 ‘마루와 대화’에서 확인하세요.</p><button type="button" disabled={busy} onClick={() => chooseFile()}>계약서 올리기</button></div>}
-      <p className="doc-security-note">개인정보를 가린 참고용 열람본입니다. 실제 조건은 보유한 원본과 대조하세요.</p>
-    </aside>}
-    <div className={embedded ? "doc-review-results" : undefined}>
-    {!loading && <DocumentRiskPanel key={activeStage} stage={activeStage} files={files} chat={chat}
-      requested={agentRequest?.document} reviewRequest={agentRequest} busy={busy || queue.length > 0}
-      onRegister={chooseFile} onView={openPreview} />}
+    <div className="doc-review-workspace">
+    <div className="doc-review-source">
+      <aside ref={previewPane} className="doc-original-pane" aria-label="마스킹 열람본">
+        <header><h2>마스킹 열람본</h2>{preview && <span>{preview.file.originalName}</span>}</header>
+        {previewLoading ? (
+          <div className="doc-original-viewer"><Skeleton variant="fill" label="원문을 불러오는 중" /></div>
+        ) : preview ? (
+          <div className="doc-original-viewer">
+            {preview.type.startsWith("image/")
+              ? <img src={preview.url} alt={`${preview.file.originalName} 원문`} />
+              : <iframe src={preview.url} title={`${preview.file.originalName} 원문`} />}
+          </div>
+        ) : (
+          <div className="doc-original-empty">
+            <FiFileText aria-hidden="true" />
+            <h3>선택한 서류가 여기에 표시돼요</h3>
+            <p>저장한 파일의 ‘미리보기’를 눌러 열람하세요.
+              {chat && <><br />준비 현황과 분석 결과는 ‘마루와 대화’에서 확인할 수 있어요.</>}
+            </p>
+          </div>
+        )}
+        {preview && <p className="doc-security-note"><FiShield aria-hidden="true" /> 개인정보를 가린 참고용 열람본입니다. 실제 조건은 보유한 원본과 대조하세요.</p>}
+      </aside>
+      <section className="doc-upload-dock">{upload}</section>
+    </div>
+    <div className="doc-review-results">
+    {uploadRisk.panel}
     <div className="doc-main-grid">
-      <section className="doc-card"><h2>서류 업로드</h2><div className="doc-upload-zone" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); uploadFiles(Array.from(event.dataTransfer.files)); }}><span className="doc-upload-icon" aria-hidden="true">＋</span><h3>계약서 또는 서류를 올려주세요</h3><p>파일을 연결하면 준비 목록에 표시돼요.</p>
-        <select className="doc-upload-target" aria-label="업로드할 체크리스트 항목" value={uploadTarget}
-          disabled={busy || loading} onChange={(event) => { remember({ ...documentPoint, target: event.target.value }); setUploadTarget(event.target.value); }}>
-          <option value="">항목 지정 없이 업로드</option>
-          {uploadItems.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-        </select>
-        {uploadPolicy && <p className="doc-policy-hint">확인 항목 · {uploadPolicy.fields.join(", ")}
-          <br />{uploadPolicy.detailedAnalysis ? "분류 확인 후 상세 검토 대상" : "문자 인식 및 항목 대조"}
-          {uploadPolicy.confirmationRequired && " · 사용자 확인 필요"}</p>}
-        <button type="button" onClick={() => chooseFile()} disabled={busy || loading}>{busy ? "처리 중…" : "파일 선택"}</button>
-        <small>PDF, PNG, JPG · 파일당 최대 10MB</small></div>
-        <input ref={inputRef} onCancel={() => { targetIndexRef.current = null; }} type="file" accept={ACCEPT} multiple hidden
-          onChange={event => { uploadFiles(Array.from(event.target.files)); event.target.value = ""; }} />
-        <p className="doc-security-note">파일은 로그인한 사용자만 열 수 있어요. 원본은 임시로만 처리해요. 확인한 마스킹 PDF와 추출 정보만 보관해요.</p>
-        <div className="doc-file-list"><h3>업로드된 파일{!loading && ` (${files.length})`}</h3>
-          {loading ? <Skeleton variant="file" label="목록을 불러오는 중" /> : files.length ? <ul>{files.map(file => {
-            const target = fileTypes[file.fileId];
-            const review = reviews[file.fileId];
-            const shared = Array.isArray(target);
-            return <li key={file.fileId}>
-              <DocumentFileIcon name={file.originalName} />
-              <div><b>{file.originalName}</b><small>{formatSize(file.size)} · 서버 저장 완료</small></div>
-              <button type="button" onClick={() => openPreview(file)} aria-label={`${file.originalName} 미리보기`}>미리보기</button>
-              {activeStage === 1 && review.canAnalyze && <button type="button" onClick={() => analyze(file)} disabled={busy}>{file.previousDocumentId ? "AI 수정본 비교" : "계약서 요약"}</button>}
-              <button type="button" disabled={busy} onClick={() => deleteFile(file)} aria-label={`${file.originalName} 삭제`}>삭제</button>
-              {activeStage === 1 && review.canAnalyze && file.progress.analysisStatus === "COMPLETED" &&
-                <button type="button" onClick={() => analyze(file,true)} disabled={busy}>저장한 요약 보기</button>}
-              <section className="doc-file-progress">
-                <select aria-label={`${file.originalName} 연결할 항목`} value={shared ? "shared" : target ?? ""}
-                  disabled={busy} onChange={event => linkFile(file, event.target.value)}>
-                  <option value="">항목 선택</option>
-                  {target === "tax" && <option value="tax" disabled>납세증명서 종류 선택 필요</option>}
-                  {shared && <option value="shared" disabled>{allItems.filter(item => target.includes(item.id)).map(item => item.name).join(" · ")}</option>}
-                  {allItems.map(item => <option key={item.id} value={item.id}>{item.step} · {item.name}</option>)}
-                </select>
-                {!embedded && <span role="status">OCR {review.ocr} · 분류 {review.classification} · 상세 분석 {review.analysis}</span>}
-              </section>
-              <ArchiveTools file={file} files={files} refresh={refresh} canReview={file.progress.documentTypeCode !== "LEASE_CONTRACT" || activeStage === 1} />
-            </li>;
-          })}</ul> : <p>아직 업로드한 파일이 없어요.</p>}
-        </div>
+      <input ref={inputRef} onCancel={() => { targetIndexRef.current = null; }} type="file" accept={ACCEPT} multiple hidden
+        onChange={event => { uploadFiles(Array.from(event.target.files)); event.target.value = ""; }} />
+      <section className="doc-card">
+        {loading ? <Skeleton variant="file" label="목록을 불러오는 중" /> :
+          <DocumentRiskPanel key={activeStage + (uploadRisk.batch ?? "")} stage={activeStage} files={files} chat={chat}
+            requested={agentRequest?.document} reviewRequest={agentRequest} busy={busy || queue.length > 0 || uploadRisk.running}
+            onRegister={chooseFile} onView={openPreview} onChange={uploadRisk.updateRisk} renderTools={fileTools} />}
       </section>
       <StageChecklist group={overview.groups[activeStage]} busy={busy || pending} loading={pending}
         failed={statusFailed} onRetry={() => setRetry(n => n + 1)} onCheck={changeCheck}
@@ -609,10 +642,11 @@ function DocumentsPage({ onNotify, embedded = false, children, agentRequest, doc
     {embedded && children}
     </div></div>
     {queue.length > 0 && <DocumentReviewModal key={queue[0].key} file={queue[0].file} itemId={queue[0].target}
+      items={allItems} policies={policies}
       onClose={() => setQueue(list => list.slice(1))} onSaved={onSaved} />}
     {sharing && <ShareDialog request={sharing} busy={busy} onApply={confirmSharing}
       onDismiss={() => setSharing(null)} />}
-    {!embedded && <dialog ref={dialogRef} className="doc-dialog" aria-labelledby="doc-dialog-title" onClick={(event) => { if (event.target === dialogRef.current) dialogRef.current.close(); }}><div className="doc-dialog-body"><header><div><h2 id="doc-dialog-title">AI 상세 분석 결과</h2><p>{analysisFile?.originalName} · 분석 완료</p></div><button type="button" onClick={() => dialogRef.current?.close()} aria-label="분석 결과 닫기">닫기</button></header>{analysis && <AnalysisContent analysis={analysis} overview={overview} onPreview={() => openPreview(analysisFile)} />}<footer><button type="button" onClick={() => dialogRef.current?.close()}>체크리스트로 돌아가기</button><button type="button" onClick={downloadResult}>결과 다운로드</button><button type="button" onClick={() => dialogRef.current?.close()}>확인 완료</button></footer></div></dialog>}
+    {!embedded && <dialog ref={dialogRef} className="doc-dialog" aria-labelledby="doc-dialog-title" onClick={(event) => { if (event.target === dialogRef.current) dialogRef.current.close(); }}><div className="doc-dialog-body"><header><div><h2 id="doc-dialog-title">AI 상세 분석 결과</h2><p>{analysisFile?.originalName} · 분석 완료</p></div><button type="button" onClick={() => dialogRef.current?.close()} aria-label="분석 결과 닫기">닫기</button></header>{analysis && <AnalysisContent analysis={analysis} overview={overview} onPreview={() => { dialogRef.current?.close(); openPreview(analysisFile); }} />}<footer><button type="button" onClick={() => dialogRef.current?.close()}>체크리스트로 돌아가기</button><button type="button" onClick={downloadResult}>결과 다운로드</button><button type="button" onClick={() => dialogRef.current?.close()}>확인 완료</button></footer></div></dialog>}
   </section>;
 }
 

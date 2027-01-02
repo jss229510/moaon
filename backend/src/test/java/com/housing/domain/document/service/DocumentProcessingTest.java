@@ -20,8 +20,8 @@ class DocumentProcessingTest {
     private final DocumentReviewEntity file = new DocumentReviewEntity(1L, "lease.pdf", "a", "/a", "application/pdf", 100L);
 
     @Test
-    void everyTargetHasFieldsAndEvidenceAndOnlyFiveAreEligible() {
-        var eligible = Set.of("registry", "building", "priorLeases", "2", "brokerReport");
+    void everyTargetHasFieldsAndEvidenceAndOnlyThreeAreEligible() {
+        var eligible = Set.of("registry", "building", "2");
         for (var item : ChecklistItemType.values()) {
             var rule = ChecklistPolicy.of(item);
             assertFalse(rule.fields().isEmpty());
@@ -70,6 +70,9 @@ class DocumentProcessingTest {
             assertEquals(DocumentType.LEASE_CONTRACT, progress.documentTypeCode());
         }
         targets.putArray("a").add(2).add("fixedDate");
+        assertTrue(service.progress(file, targets).canAnalyzeLease());
+        assertEquals(ReviewStatus.COMPLETED, service.progress(file, targets).analysisStatus());
+        targets.putArray("a").add(2).add("registry");
         assertFalse(service.progress(file, targets).canAnalyzeLease());
         service.recordRecognition(file, ReviewStatus.FAILED, lease);
         assertFalse(service.progress(file, targets.put("a", 2)).canAnalyzeLease());

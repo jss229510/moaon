@@ -25,7 +25,11 @@ class Document(Schema):
                 progress.get("detailedAnalysisAllowed") is True
                 and progress.get("classificationStatus") == "COMPLETED"
                 and progress.get("ocrStatus") == "COMPLETED"
-                and progress.get("documentTypeCode") not in (None, "", "UNKNOWN")
+                and (progress.get("stage"), progress.get("itemId"), progress.get("documentTypeCode")) in {
+                    ("CONTRACT", "2", "LEASE_CONTRACT"),
+                    ("PRE_CONTRACT", "registry", "REAL_ESTATE_REGISTER"),
+                    ("PRE_CONTRACT", "building", "BUILDING_REGISTER"),
+                }
             ),
         )
 
@@ -43,3 +47,21 @@ class DocumentResult(Schema):
     @classmethod
     def redact_identifiers(cls, value):
         return redact_identifiers(value) if isinstance(value, str) else [redact_identifiers(item) for item in value]
+
+
+class RiskFinding(Schema):
+    ruleId: Text
+    topic: Text
+    level: Literal["NORMAL", "CAUTION", "HIGH_RISK", "UNKNOWN"]
+    missing: list[Text]
+    start: int | None = None
+    end: int | None = None
+    page: int | None = None
+    line: int | None = None
+    observed: Text | None = None
+    suggestion: Text | None = None
+
+
+class RiskResult(DocumentResult):
+    findings: Annotated[list[RiskFinding], Field(max_length=20)] = Field(default_factory=list)
+    partial: bool = False

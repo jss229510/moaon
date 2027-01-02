@@ -11,8 +11,9 @@ public interface ChecklistItemRepository extends JpaRepository<ChecklistItemEnti
     interface AnalysisState {
         Long getDocumentReviewId();
         String getAnalysisStatus();
+        String getItemType();
     }
 
-    List<AnalysisState> findAllByDocumentReviewIdInAndItemTypeOrderByDisplayOrderAsc(
-            List<Long> documentReviewIds, String itemType);
+    List<AnalysisState> findAllByDocumentReviewIdInAndItemTypeInOrderByDisplayOrderAsc(
+            List<Long> documentReviewIds, List<String> itemTypes);
 }

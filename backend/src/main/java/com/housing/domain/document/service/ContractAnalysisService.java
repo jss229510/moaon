@@ -137,7 +137,7 @@ public class ContractAnalysisService {
     public static void omitExcludedTopics(JsonNode analysis, List<String> topics) {
         if (topics == null || topics.isEmpty()) return;
         var result = analysis.asObject();
-        var fields = Map.of("보증금", "deposit", "월세", "monthlyRent", "계약기간", "period");
+        var fields = Map.of("보증금", "deposit", "월세", "monthlyRent", "계약기간", "period", "관리비", "maintenanceFee");
         var terms = new java.util.LinkedHashSet<String>();
         var aliases = Map.of("보증금", List.of("보증금", "임차보증금"),
                 "월세", List.of("월세", "월차임", "차임"), "계약기간", List.of("계약기간", "임대차기간", "임대기간"));
@@ -152,11 +152,23 @@ public class ContractAnalysisService {
         var omitted = new java.util.LinkedHashSet<String>();
         for (var field : result.path("excludedFields")) omitted.add(field.asString());
         fields.forEach((label, field) -> {
-            if (terms.contains(label)) {
+            if (terms.contains(label) && result.has(field)) {
                 result.putNull(field);
                 omitted.add(label);
             }
         });
+        if (omitted.contains("월세") || omitted.contains("관리비")) result.remove("monthlyTotal");
+        if (omitted.contains("월세")) result.remove("leaseType");
+        if (result.has("summary") && terms.stream().anyMatch(compactForComparison(result.path("summary").asString(""))::contains))
+            result.remove("summary");
+        for (String key : List.of("findings","checks","observations")) {
+            if (!result.path(key).isArray()) continue;
+            var entries = result.path(key).asArray();
+            for (int i = entries.size()-1; i >= 0; i--) {
+                String text = compactForComparison(entries.get(i).toString());
+                if (terms.stream().anyMatch(text::contains)) entries.remove(i);
+            }
+        }
         var hidden = result.putArray("excludedFields");
         omitted.forEach(hidden::add);
         String revision = compactForComparison(result.path("revisionEvidence").stringValue("") + result.path("revision").stringValue(""));
@@ -168,7 +180,8 @@ public class ContractAnalysisService {
         var warnings = result.path("warnings").asArray();
         for (int index = warnings.size() - 1; index >= 0; index--) {
             var warning = warnings.get(index);
-            String text = compactForComparison(warning.path("message").stringValue("") + warning.path("evidence").stringValue(""));
+            String text = compactForComparison(warning.path("message").stringValue("") + warning.path("evidence").stringValue("")
+                    + warning.path("suggestion").stringValue(""));
             if (terms.stream().anyMatch(text::contains)) warnings.remove(index);
         }
     }

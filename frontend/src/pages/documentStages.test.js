@@ -36,6 +36,9 @@ test("계약서 공유 시 원본은 하나로 유지하고 확정일자는 직�
   const sharing = sharingCandidate(groups, 2, ["a"]);
   const { _fileTypes, _checks } = applySharing({ ...sharing, fileIds: ["a"] }, {}, { a: 2 });
   assert.deepEqual(_fileTypes.a, [2, "fixedDate"]);
+  assert.equal(reviewForFile(file, _fileTypes.a, policies).canAnalyze, true);
+  assert.equal(reviewForFile(file, "fixedDate", policies).canAnalyze, false);
+  assert.equal(reviewForFile(file, [2, "registry"], policies).canAnalyze, false);
   assert.deepEqual(_checks, {});
   const summary = summarizeStages([file], _fileTypes, { a: reviewForFile(file, _fileTypes.a, policies) }, status);
   assert.equal(summary.completed, 1);
@@ -45,6 +48,15 @@ test("계약서 공유 시 원본은 하나로 유지하고 확정일자는 직�
   assert.equal(fixed.mismatch, false);
   assert.equal(fixed.file, file);
   assert.equal(summarizeStages([file], _fileTypes, {}, { items: { 2: "VERIFIED", fixedDate: "MANUAL" } }).completed, 2);
+});
+
+test("국세와 지방세는 업로드와 직접 체크 순서에 관계없이 합계 한 건이다", () => {
+  for (const [nationalTax,localTax] of [["MANUAL","VERIFIED"],["VERIFIED","MANUAL"]]) {
+    const summary = summarizeStages([],{}, {}, { items:{tax:"MANUAL"}, taxParts:{nationalTax,localTax} });
+    assert.equal(summary.completed,1);
+    assert.deepEqual(summary.groups[0].items.find(item => item.id === "tax").parts.map(part => part.status),
+      [nationalTax,localTax]);
+  }
 });
 
 test("이체확인증은 선택한 용도 한 곳에만 연결한다", () => {

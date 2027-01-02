@@ -13,7 +13,7 @@ from app.orchestration.errors import CoordinationError
 from .converter import LeaseConversion, convert_document
 from .property_input import PropertyConversion, NAMES
 from .inference import InferenceError, LeaseInferenceClient
-from .models import Document, DocumentResult
+from .models import Document, RiskResult
 from .service import analyze_converted_document
 
 
@@ -22,7 +22,7 @@ class LeaseJobStatus(BaseModel):
     job_id: UUID
     status: Literal["PROCESSING", "COMPLETED", "FAILED"]
     message: str
-    result: DocumentResult | None = None
+    result: RiskResult | None = None
 
 
 @dataclass(repr=False)

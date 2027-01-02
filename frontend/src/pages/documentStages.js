@@ -96,14 +96,16 @@ export function reviewForFile(file, target, policies) {
     .filter(([, types]) => types.includes(p.documentTypeCode)).map(([id]) => id));
   const matched = targets.filter(id => compatible.includes(String(id)));
   const mismatch = Boolean(classified && targets.length > matched.length);
-  const canAnalyze = Boolean(classified && !mismatch && target === 2 && p.itemId === "2"
+  const primary = Array.isArray(target) && target.length === 2 && target[0] === 2 && target[1] === "fixedDate"
+    ? 2 : target;
+  const canAnalyze = Boolean(classified && !mismatch && primary === 2 && p.itemId === "2"
     && p.stage === "CONTRACT" && p.documentTypeCode === "LEASE_CONTRACT" && p.detailedAnalysisAllowed === true);
   return {
     canAnalyze,
     verified: classified && targets.length ? (mismatch ? "mismatch" : matched[0]) : null,
     ocr: statusNames[p.ocrStatus] ?? "대기",
     classification: mismatch ? "불일치" : statusNames[p.classificationStatus] ?? "대기",
-    analysis: p.detailedAnalysisAllowed && !mismatch && String(target) === p.itemId
+    analysis: p.detailedAnalysisAllowed && !mismatch && String(primary) === p.itemId
       ? statusNames[p.analysisStatus] ?? "대기" : "미실행",
   };
 }

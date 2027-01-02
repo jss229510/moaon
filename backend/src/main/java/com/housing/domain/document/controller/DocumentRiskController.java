@@ -1,6 +1,7 @@
 package com.housing.domain.document.controller;
 
 import com.housing.domain.document.service.DocumentFileService;
+import com.housing.domain.document.service.DocumentRiskStore;
 import com.housing.global.auth.LocalAuthService;
 import java.util.Set;
 import java.util.UUID;
@@ -11,7 +12,7 @@ import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-/** 자체 모델의 비동기 분석. 기존 계약서 요약과 수명 및 저장 경로를 공유하지 않는다. */
+/** 자체 모델의 비동기 분석. 저장 트랜잭션이 끝난 결과만 사용자에게 공개한다. */
 @RestController
 @RequestMapping("/api/my/contract-files/{fileId}")
 @RequiredArgsConstructor
@@ -19,6 +20,8 @@ public class DocumentRiskController {
     private final LocalAuthService auth;
     private final DocumentFileService files;
     private final DocumentRiskClient client;
+    private final DocumentRiskStore store;
+    private final DocumentRiskWorker worker;
     private final ObjectMapper mapper;
 
     private String owner(String authorization, String fileId) {
@@ -73,12 +76,23 @@ public class DocumentRiskController {
     public ResponseEntity<JsonNode> submit(@RequestHeader(value="Authorization", required=false) String authorization,
             @PathVariable String fileId, @PathVariable UUID requestId,
             @jakarta.validation.Valid @RequestBody(required=false) ReviewScope scope) {
-        return client.forward(owner(authorization, fileId), authorization, fileId, requestId, true, scope);
+        String login = owner(authorization,fileId);
+        var reply = client.forward(login,authorization,fileId,requestId,true,scope);
+        if (!reply.getStatusCode().is2xxSuccessful()) return reply;
+        var body = reply.getBody();
+        UUID job;
+        try { job = UUID.fromString(body.path("job_id").asString("")); }
+        catch (IllegalArgumentException invalid) { throw new ResponseStatusException(HttpStatus.BAD_GATEWAY); }
+        if (store.begin(login,fileId,job,"PROCESSING".equals(body.path("status").asString(""))))
+            worker.watch(login,authorization,fileId,job);
+        return ResponseEntity.accepted().cacheControl(CacheControl.noStore())
+                .body(store.ticket(login,fileId,job).put("request_id",requestId.toString()));
     }
 
     @GetMapping("/risk-jobs/{jobId}")
     public ResponseEntity<JsonNode> status(@RequestHeader(value="Authorization", required=false) String authorization,
             @PathVariable String fileId, @PathVariable UUID jobId) {
-        return client.forward(owner(authorization, fileId), authorization, fileId, jobId, false, null);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(store.ticket(owner(authorization,fileId),fileId,jobId));
     }
 }

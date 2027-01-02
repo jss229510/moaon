@@ -96,6 +96,9 @@ def test_scoped_lease_job_uses_only_repair_evidence_and_keeps_request_identity()
         ticket = jobs.submit(**req, request_id=uid, user_request="보증금 말고 수리 조항만 봐줘", excluded_topics=["보증금"])
         done = await finished(jobs, ticket, req)
         assert done.status == "COMPLETED" and "수선 의무" in done.result.warnings[0]
+        item, = done.result.findings
+        assert done.result.partial and item.suggestion
+        assert req["upload"]["fields"]["specialClauses"][item.start:item.end] == "수리비는 임차인이 부담한다."
         payload, = client.analyze.await_args.args[0].model_inputs()
         assert "depositWon" not in payload["lease"]
         assert [e["text"] for e in payload["evidence"]] == ["수리비는 임차인이 부담한다."]
@@ -142,7 +145,9 @@ def test_single_gpu_serializes_users_and_failure_releases_next_job():
                 entered.set()
                 await release.wait()
                 raise InferenceError("private-error")
-            return []
+            from ocr_agent.risk_analyzer import Finding
+            return [Finding(rule_id="CONTRACT_001", subject_ref="E1", level="NORMAL",
+                            evidence_refs=["E1"], reference_ids=["L11"], missing_facts=[])]
 
         client.analyze.side_effect = analyze
         jobs = LeaseJobs(client)

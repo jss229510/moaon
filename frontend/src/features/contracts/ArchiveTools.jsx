@@ -13,7 +13,7 @@ export async function downloadMasked(file) {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
-export function ArchiveTools({ file, files, refresh, canReview = true }) {
+export function ArchiveTools({ file, files, refresh, canReview = true, onAnalyze, onPreview, children }) {
   const [error,setError] = useState("");
   const [busy,setBusy] = useState(false);
   const [note,setNote] = useState(file.revisionRequest ?? "");
@@ -34,12 +34,13 @@ export function ArchiveTools({ file, files, refresh, canReview = true }) {
     await refresh();
   });
   return <section className="mo-history">
-    <div className="mo-history-head">
+    {!onPreview && <div className="mo-history-head">
       <span>{child ? "이전 계약서" : states[file.reviewStatus] ?? "대기"}</span>
       <button type="button" disabled={busy} onClick={() => perform(() => downloadMasked(file))}>마스킹본 다운로드</button>
-    </div>
+    </div>}
     <details>
       <summary>저장한 정보와 검토 내역</summary>
+      {children}
       <dl>{Object.entries(file.fields ?? {}).map(([k,v]) => <React.Fragment key={k}>
         <dt>{fields[k]}</dt><dd>{showValue(k,v)}</dd></React.Fragment>)}</dl>
       {file.verification && <p>재인식 {file.verification.retryCount}회 · 직접 수정 {file.verification.correctedFields.map(k=>fields[k]).join(", ") || "없음"}</p>}
@@ -47,7 +48,9 @@ export function ArchiveTools({ file, files, refresh, canReview = true }) {
       {parent && <>
         <h4>이전 계약서와 비교</h4>
         <p>요청 사항 · {parent.revisionRequest}</p>
-        <button type="button" onClick={() => perform(() => downloadMasked(parent))}>이전 계약서 다운로드</button>
+        {onPreview
+          ? <button type="button" onClick={() => onPreview(parent)}>이전 계약서 미리보기</button>
+          : <button type="button" onClick={() => perform(() => downloadMasked(parent))}>이전 계약서 다운로드</button>}
         {changed.length ? changed.map(k => <p key={k}>{fields[k]} · {showValue(k,parent.fields?.[k])} → {showValue(k,file.fields?.[k])}</p>)
           : <p>확정된 추출값에서 변경이 발견되지 않았어요.</p>}
         <p>두 문서의 추출값 비교예요. 실제 요청이 반영됐는지 문서와 대조해 주세요.</p>
@@ -69,11 +72,15 @@ export function ArchiveTools({ file, files, refresh, canReview = true }) {
     </details>
     {error && <p role="alert">{error}</p>}
     {revision && <DocumentReviewModal file={revision} previousFileId={file.fileId} itemId={2}
-      onClose={()=>setRevision(null)} onSaved={()=>{setRevision(null);perform(refresh);}} />}
+      onClose={()=>setRevision(null)} onSaved={(stored, kind)=>{
+        setRevision(null);
+        onAnalyze(stored, kind);
+        perform(refresh);
+      }} />}
   </section>;
 }
 
-export function ContractArchive({ files, refresh, showDescription = true }) {
+export function ContractArchive({ files, refresh, showDescription = true, onAnalyze }) {
   if (!files.length) return null;
   return <section className="mo-archive">
     <h2>내 마스킹 서류 · {files.length}</h2>
@@ -81,7 +88,7 @@ export function ContractArchive({ files, refresh, showDescription = true }) {
     {files.map(file => <article key={file.fileId}>
       <strong>{file.originalName}</strong>
       <time>{new Date(file.createdAt).toLocaleDateString("ko-KR")}</time>
-      <ArchiveTools file={file} files={files} refresh={refresh} />
+      <ArchiveTools file={file} files={files} refresh={refresh} onAnalyze={onAnalyze} />
     </article>)}
   </section>;
 }

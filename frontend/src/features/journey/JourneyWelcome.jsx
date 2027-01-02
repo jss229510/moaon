@@ -4,7 +4,7 @@ import { FiArrowRight, FiArrowUp, FiChevronRight, FiFileText, FiLayers, FiMapPin
 import maruImage from "../../assets/maru-beaver.png";
 import { getServerSession } from "../../utils/apiClient.js";
 import SavedLeaseReply from "../contracts/SavedLeaseReply";
-import { leaseQuestion } from "../contracts/savedLeaseAnalysis";
+import { documentQuestion, leaseQuestion } from "../contracts/savedLeaseAnalysis";
 import { routeJourney } from "./journeyOfferClient";
 import { taskMemory, newTaskId } from "./taskMemory";
 import PendingConversations from "./PendingConversations";
@@ -327,8 +327,11 @@ export default function JourneyWelcome({ activeAgent, currentTaskId, regions, on
   }
 
   function send(text) {
-    const saved = !demo && leaseQuestion(text, question, contractExclusions ?? []);
+    const saved = !demo && (contract || home
+      ? documentQuestion(text, question, contractExclusions ?? [], contract)
+      : leaseQuestion(text, question, contractExclusions ?? []));
     if (saved) {
+      if (contract && saved.view === "files") setFirstReport("files");
       if (!saved.followUp) selectedLease.current = null;
       setHomeHint("");
       setRecall(null);

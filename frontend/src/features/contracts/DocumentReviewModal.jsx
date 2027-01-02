@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { apiRequest } from "../../utils/apiClient";
-import { fields, filesPath, draftRoute } from "./documentReview";
+import { analysisTargets, checklistChoices, fields, filesPath, draftRoute } from "./documentReview";
 import "./DocumentReview.css";
 
 function usePreview(source) {
@@ -21,13 +21,14 @@ function discard(id) {
   if (id) apiRequest(filesPath + "/drafts/" + id, { method: "DELETE" }).catch(() => {});
 }
 
-export default function DocumentReviewModal({ file, itemId, previousFileId, onClose, onSaved }) {
+export default function DocumentReviewModal({ file, itemId, previousFileId, items = [], policies = [], onClose, onSaved }) {
   const dialog = useRef(null);
   const [draft, setDraft] = useState(null);
   const [data, setData] = useState({});
   const [editing, setEditing] = useState(false);
   const [original, setOriginal] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
+  const [purpose, setPurpose] = useState("");
   const [busy, setBusy] = useState("read");
   const [error, setError] = useState("");
   const [used, setUsed] = useState(0);
@@ -44,7 +45,7 @@ export default function DocumentReviewModal({ file, itemId, previousFileId, onCl
       });
       if (!active.current) { discard(next.id); return; }
       current.current = next.id;
-      setDraft(next); setData(next.fields); setOriginal(false); setEditing(false);
+      setDraft(next); setData(next.fields); setOriginal(false); setEditing(false); setPurpose("");
       setUsed(next.retryCount);
     } catch (e) { setError(e.message || "서류를 판독하지 못했어요."); }
     finally { setBusy(""); }
@@ -63,17 +64,35 @@ export default function DocumentReviewModal({ file, itemId, previousFileId, onCl
     };
   }, []);
 
-  const save = async () => {
-    if (busy || !draft || !confirmed || original) return;
+  const target = draft?.itemId ?? itemId;
+  const code = draft?.classification.documentTypeCode;
+  const unclassified = draft && (!code || code === "UNKNOWN" || draft.classification.needsReview);
+  const choices = unclassified || target != null ? [] : checklistChoices(code, items, policies);
+  const needsPurpose = choices.length > 1;
+  const selected = needsPurpose ? choices.find(item => String(item.id) === purpose) : null;
+  const canSave = !!draft && !busy && confirmed && !original && (!needsPurpose || !!selected);
+  const kind = draft?.classification.needsReview === false && Object.keys(analysisTargets).find(key => {
+    const rule = analysisTargets[key];
+    return draft.classification.documentTypeCode === rule.code && (target == null || String(target) === rule.item);
+  });
+  const saving = useRef(false);
+  const save = async (analyze = false) => {
+    if (saving.current || !canSave) return;
+    saving.current = true;
     setBusy("save"); setError("");
+    let stored;
     try {
-      const stored = await apiRequest(filesPath + "/confirm", {
+      stored = await apiRequest(filesPath + "/confirm", {
         method: "POST",
         body: JSON.stringify({ id: draft.id, retryCount: draft.retryCount, confirmed, fields: data, previousFileId }),
       });
-      current.current = null;
-      onSaved(stored);
-    } catch (e) { setError(e.message || "저장하지 못했어요."); setBusy(""); }
+    } catch (e) {
+      saving.current = false;
+      setError(e.message || "저장하지 못했어요."); setBusy("");
+      return;
+    }
+    current.current = null;
+    if (active.current) onSaved(stored, analyze ? kind : null, selected?.id);
   };
   const update = (key, value) => { setConfirmed(false); setData(prev => ({ ...prev, [key]: value })); };
   const missing = !draft && !busy;
@@ -97,6 +116,14 @@ export default function DocumentReviewModal({ file, itemId, previousFileId, onCl
         {error && <p role="alert">{error}</p>}
         {draft && <>
           <h3>{draft.classification.documentName || "서류 종류 확인 필요"}</h3>
+          {unclassified && <p role="status">체크리스트에 맞는 서류를 확인하지 못했어요. 다시 인식하거나 저장만 할 수 있어요. 자동 체크는 되지 않아요.</p>}
+          {needsPurpose && <label>어디에 사용할 서류인가요?
+            <select aria-label="서류 사용 목적" value={purpose} disabled={!!busy}
+              onChange={event => { setPurpose(event.target.value); setConfirmed(false); }}>
+              <option value="">사용 목적 선택</option>
+              {choices.map(item => <option key={item.id} value={item.id}>{item.step} · {item.name}</option>)}
+            </select>
+          </label>}
           <p>원본과 대조해 오인식만 바로잡아 주세요. 직접 수정한 내용은 추출 정보에 반영되며 열람본은 바뀌지 않아요.</p>
           {Object.entries(fields).filter(([key]) => Object.hasOwn(data,key)).map(([key,label]) =>
             <label key={key}>{label}{key.endsWith("Won") && " (원)"}
@@ -115,11 +142,18 @@ export default function DocumentReviewModal({ file, itemId, previousFileId, onCl
       </section>
     </div>
     <footer>
+      {kind && <div className="mo-analysis-choice">
+        <strong>서류를 저장하고 AI로 분석할까요?</strong>
+        <p>마스킹본을 저장한 뒤 {kind === "lease" ? "확인한 특약" : "판독한 근거"}만 H200 서버의 자체 AI로 분석해요. 원본은 보내지 않아요.</p>
+      </div>}
       <button type="button" disabled={!!busy || used >= 3} onClick={() => read(draft?.id)}>
         {missing ? "다시 시도" : "다시 인식 · " + (3-used) + "회 남음"}</button>
       <button type="button" disabled={!!busy || !draft || !Object.keys(data).length} aria-pressed={editing}
         onClick={() => setEditing(!editing)}>{editing ? "수정 마치기" : "직접 수정"}</button>
-      <button type="button" className="mo-primary" disabled={!!busy || !confirmed || original} onClick={save}>확인 및 저장</button>
+      {kind && <button type="button" disabled={!canSave}
+        onClick={() => save()}>저장만</button>}
+      <button type="button" className="mo-primary" disabled={!canSave}
+        onClick={() => save(Boolean(kind))}>{kind ? "저장 및 분석" : "확인 및 저장"}</button>
     </footer>
   </dialog>;
 }

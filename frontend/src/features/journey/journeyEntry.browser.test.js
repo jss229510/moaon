@@ -147,11 +147,240 @@ test("비교 중인 매물이 없어지면 다른 집을 대신 저장하거나 
 
 const contractEntry = fixture.replace("journeyView:-1", 'journeyView:3,agentRequest:{agent:"contract",document:"lease"}');
 
+test("이사 여정과 헤더 서류 검토에서 체크리스트를 접어도 진행률과 체크 상태가 유지된다",
+  {skip:!existsSync(chrome)},async()=>{
+  await reviewScreen(contractEntry,async({wait,click,evaluate})=>{
+    for (const page of ["is-embedded","is-standalone"]) {
+      if (page==="is-standalone") await click("서류 검토");
+      await wait(`document.querySelector('.doc-page.${page} .doc-check-head[aria-expanded=true]')`);
+      await evaluate("document.querySelectorAll('.doc-steps button')[1].click()");
+      await wait("document.querySelector('.doc-check-head')?.innerText.includes('1 / 5')");
+      await evaluate("document.querySelector('.doc-check-head').click()");
+      await wait("document.querySelector('.doc-check-head[aria-expanded=false]')");
+      assert.ok(await evaluate("document.querySelector('.doc-check-body').hidden && document.querySelector('.doc-progress').offsetHeight>0"));
+      await evaluate("document.querySelectorAll('.doc-steps button')[0].click()");
+      await wait("document.querySelector('.doc-check-head[aria-expanded=true]')");
+      await evaluate("document.querySelectorAll('.doc-steps button')[1].click()");
+      await wait("document.querySelector('.doc-check-body[hidden]')");
+      await evaluate("document.querySelector('.doc-check-head').click()");
+      await wait("document.querySelector('.doc-check-body:not([hidden]) .doc-check-row[data-status=VERIFIED] input')?.checked");
+    }
+  },true);
+});
+
+test("헤더 서류 검토에서도 같은 화면에서 열람·업로드하고 내 서류 아래에 체크리스트를 표시한다",
+  {skip:!existsSync(chrome)},async()=>{
+  await reviewScreen(contractEntry,async({wait,click,evaluate,cdp})=>{
+    await cdp.call("Emulation.setDeviceMetricsOverride",{width:1366,height:768,deviceScaleFactor:1,mobile:false});
+    await wait("document.querySelector('.doc-page.is-embedded')");
+    await click("서류 검토");
+    await wait("document.querySelector('.doc-page.is-standalone .doc-library')");
+    assert.ok(await evaluate(`(()=>{
+      const rect = selector => document.querySelector(selector).getBoundingClientRect();
+      const pane = rect('.doc-original-pane'), upload = rect('.doc-upload-zone'), files = rect('.doc-library');
+      return pane.bottom <= upload.top && pane.right <= files.left && files.bottom <= rect('.doc-stages').top
+        && document.querySelectorAll('.doc-upload-zone').length === 1;
+    })()`));
+    await click("미리보기");
+    await wait("document.querySelector('.doc-original-pane iframe')?.src.startsWith('blob:')");
+    assert.equal(await evaluate("document.querySelector('.doc-original-pane header span').innerText"),"가상계약서.pdf");
+    await cdp.call("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:false});
+    assert.equal(await evaluate("window.innerWidth"),390);
+    assert.ok(await evaluate("document.querySelector('.doc-upload-zone').getBoundingClientRect().bottom <= document.querySelector('.doc-library').getBoundingClientRect().top"));
+  },true);
+});
+
+const uploadEntry = contractEntry.replace("<App/>","<React.StrictMode><App/></React.StrictMode>")
+  .replace('document:"lease"', 'document:"lease",text:"수리만 봐줘",excluded_topics:["보증금"]')
+  .replace("options.body && JSON.parse(options.body)", "typeof options.body==='string' && JSON.parse(options.body)")
+  .replace("createRoot(document", `
+    let counter=0;
+    if(!crypto.randomUUID)crypto.randomUUID=()=>String(++counter);
+    window.upload=(...names)=>{
+      const input=document.querySelector('.doc-main-grid input[type=file][multiple]');
+      const files=new DataTransfer();
+      for(const name of names) files.items.add(new File(["synthetic"],name,{type:"application/pdf"}));
+      input.files=files.files;
+      input.dispatchEvent(new Event("change",{bubbles:true}));
+    };
+    const types={lease:"LEASE_CONTRACT",registry:"REAL_ESTATE_REGISTER",building:"BUILDING_REGISTER",other:"RESIDENT_REGISTRATION",
+      identity:"IDENTITY_DOCUMENT",unknown:"UNKNOWN"};
+    const targets={lease:"2",registry:"registry",building:"building",other:"1"};
+    const stored={};
+    window.testResponse=(path,value)=>{
+      const {body}=window.calls.at(-1);
+      if(path.endsWith("/contract-files/checklist"))return Response.json([...value,
+        {itemId:"1",targets:{"1":["RESIDENT_REGISTRATION"]},fields:[]},
+        {itemId:"0",targets:{"0":["IDENTITY_DOCUMENT"]},fields:[]},
+        {itemId:"landlord",targets:{landlord:["IDENTITY_DOCUMENT"]},fields:[]}]);
+      if(path.endsWith("/contract-files"))return Response.json([...value,...Object.values(stored)]);
+      if(path.includes("/drafts") && !path.includes("/drafts/")){
+        const id=window.names.shift();
+        return Response.json({id,retryCount:0,fields:{},classification:{documentTypeCode:types[id],documentName:id,needsReview:false}});
+      }
+      if(path.endsWith("/confirm")){
+        if(window.rejectSave)return Response.json({message:"저장 거절"},{status:400});
+        const id=body.id, fileId=id+".pdf";
+        stored[fileId]={fileId,originalName:fileId,size:200,verification:{confirmed:true,retryCount:0,correctedFields:[]},
+          progress:{stage:id==="lease"?"CONTRACT":"PRE_CONTRACT",itemId:targets[id]??null,documentTypeCode:types[id],
+          classificationStatus:"COMPLETED",ocrStatus:"COMPLETED",detailedAnalysisAllowed:["lease","registry","building"].includes(id)}};
+        return Response.json(stored[fileId]);
+      }
+      if(path.includes("/risk-jobs/")){
+        const id=path.split("/").at(-3);
+        const ticket={document_id:id,job_id:"job",request_id:path.split("/").at(-1)};
+        if(window.failJob)return Response.json({...ticket,status:"FAILED",message:"분석 실패"});
+        if(window.poll && !path.endsWith("/job"))return Response.json({...ticket,status:"PROCESSING"});
+        return Response.json({...ticket,status:"COMPLETED",result:{summary:"접수 응답",partial:false}});
+      }
+      if(path.includes("/maru/contract-files/") && path.includes("/analysis?")){
+        if(window.failRead)return new Response("",{status:503});
+        const id=path.split("/").at(-2);
+        return Response.json({source:"OCR_AGENT",partial:false,documentTypeCode:stored[id].progress.documentTypeCode,summary:id+" 저장 결과"});
+      }
+    };
+    createRoot(document`);
+
+test("일괄 업로드에서 등본은 자동 연결하고 신분증만 용도를 묻고 미분류 서류는 자동 체크하지 않는다",
+  {skip:!existsSync(chrome)},async()=>{
+  await reviewScreen(uploadEntry,async({wait,evaluate,click})=>{
+    await wait("document.querySelector('.doc-upload-zone button:not(:disabled)')");
+    assert.equal(await evaluate("document.querySelectorAll('.doc-upload-zone select').length"),0);
+    await evaluate("window.names=['other','identity','unknown'];window.upload('other.pdf','identity.pdf','unknown.pdf')");
+    await wait("document.querySelector('.mo-fields h3')?.innerText==='other'");
+    const options = () => evaluate(`Array.from(document.querySelectorAll('.mo-review [aria-label="서류 사용 목적"] option'),o=>o.value)`);
+    assert.deepEqual(await options(),[]);
+    await evaluate("document.querySelector('.mo-confirm input').click()");
+    await click("확인 및 저장");
+    await wait("document.querySelector('.mo-fields h3')?.innerText==='identity'");
+    assert.deepEqual(await options(),["","landlord","0"]);
+    await evaluate("document.querySelector('.mo-confirm input').click()");
+    assert.ok(await evaluate("document.querySelector('.mo-review .mo-primary').disabled"));
+    await evaluate(`(()=>{const s=document.querySelector('.mo-review [aria-label="서류 사용 목적"]');s.value='0';s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+    await evaluate("document.querySelector('.mo-confirm input').click()");
+    await click("확인 및 저장");
+    await wait("document.querySelector('.mo-review')?.innerText.includes('자동 체크는 되지 않아요')");
+    assert.deepEqual(await options(),[]);
+    const saves=await evaluate("window.calls.filter(c=>c.path.endsWith('/state/documents') && c.body).map(c=>c.body._fileTypes)");
+    assert.equal(saves.length,1);
+    assert.equal(saves[0]["identity.pdf"],0);
+    assert.equal(saves[0]["other.pdf"],1);
+    assert.equal(await evaluate("window.calls.some(c=>c.path.includes('/drafts?itemId='))"),false);
+  });
+});
+
+test("확인한 계약서를 한 번만 저장하고 기존 요청 범위로 분석한 뒤 마루에서 저장 결과를 자동 조회한다",
+  {skip:!existsSync(chrome)},async()=>{
+  await reviewScreen(uploadEntry,async({wait,evaluate,click})=>{
+    await wait("document.querySelector('.doc-upload-zone button:not(:disabled)')");
+    await evaluate("window.names=['lease'];window.poll=true;window.upload('lease.pdf')");
+    await wait("document.querySelector('.mo-analysis-choice')");
+    assert.ok(await evaluate("document.querySelector('.mo-review .mo-primary').disabled"));
+    await evaluate("document.querySelector('.mo-confirm input').click();window.rejectSave=true");
+    await click("저장 및 분석");
+    await wait("document.querySelector('.mo-review [role=alert]')?.innerText.includes('저장 거절')");
+    assert.equal(await evaluate("window.calls.filter(c=>c.path.includes('/risk-jobs/')).length"),0);
+    await evaluate("window.rejectSave=false;const b=document.querySelector('.mo-review .mo-primary');b.click();b.click()");
+    await wait("document.querySelector('.agent-dialog[open]')?.innerText.includes('위험 분석 중')");
+    await wait("document.querySelector('.agent-dialog[open] .risk-result')?.innerText.includes('lease.pdf 저장 결과')");
+    const calls=await evaluate("window.calls.filter(c=>/confirm$|risk-jobs|analysis\\?/.test(c.path))");
+    assert.equal(calls.length,5);
+    assert.match(calls[2].path,/lease\.pdf\/risk-jobs/);
+    assert.deepEqual(calls[2].body,{userRequest:"수리만 봐줘",excludedTopics:["보증금"]});
+    assert.match(calls[3].path,/risk-jobs\/job$/);
+    assert.match(decodeURIComponent(calls[4].path),/maru\/contract-files\/lease.pdf\/analysis\?source=risk&exclude=보증금/);
+  },true);
+});
+
+test("여러 서류는 앞선 분석이 끝난 뒤 다음 서류를 접수하고 각 결과를 표시한다", {skip:!existsSync(chrome)},async()=>{
+  await reviewScreen(uploadEntry.replace('document:"lease"', 'document:null'),async({wait,evaluate,click})=>{
+    await wait("document.querySelector('.doc-upload-zone button:not(:disabled)')");
+    await evaluate("window.names=['building','registry'];window.poll=true;window.upload('building.pdf','registry.pdf')");
+    for(const name of ["building","registry"]) {
+      await wait("document.querySelector('.mo-fields h3')?.innerText==='"+name+"'");
+      await evaluate("document.querySelector('.mo-confirm input').click()");
+      await click("저장 및 분석");
+    }
+    await wait("document.querySelector('.agent-dialog[open]')?.innerText.includes('분석 순서')");
+    await evaluate("window.poll=false");
+    await wait("document.querySelectorAll('.agent-dialog[open] .risk-result').length===2");
+    const jobs=await evaluate("window.calls.filter(c=>c.path.includes('/risk-jobs/')).map(c=>c.path.split('/').at(-3))");
+    assert.deepEqual(jobs,["building.pdf","building.pdf","registry.pdf"]);
+    assert.match(await evaluate("document.querySelector('.agent-dialog').innerText"),/building.pdf 저장 결과[\s\S]*registry.pdf 저장 결과/);
+  });
+});
+
+test("저장만 선택하거나 일반 서류를 올리면 분석 없이 저장한다", {skip:!existsSync(chrome)},async()=>{
+  await reviewScreen(uploadEntry.replace('document:"lease"', 'document:null'),async({wait,evaluate,click})=>{
+    await wait("document.querySelector('.doc-upload-zone button:not(:disabled)')");
+    await evaluate("window.names=['building','other'];window.upload('building.pdf','other.pdf')");
+    await wait("document.querySelector('.mo-analysis-choice')");
+    await evaluate("document.querySelector('.mo-confirm input').click()");
+    await click("저장만");
+    await wait("document.querySelector('.mo-fields h3')?.innerText==='other'");
+    assert.ok(await evaluate("!document.querySelector('.mo-analysis-choice')"));
+    await evaluate("document.querySelector('.mo-confirm input').click()");
+    await click("확인 및 저장");
+    await wait("document.querySelector('.agent-dialog[open]')");
+    assert.equal(await evaluate("window.calls.filter(c=>c.path.endsWith('/confirm')).length"),2);
+    assert.ok(!await evaluate("window.calls.some(c=>c.path.includes('/risk-jobs/'))"));
+  });
+});
+
+test("분석 실패 시 저장한 등기부를 재사용하고 결과 조회 재시도는 추론을 반복하지 않는다",
+  {skip:!existsSync(chrome)},async()=>{
+  await reviewScreen(uploadEntry.replace('document:"lease"', 'document:null'),async({wait,evaluate,click})=>{
+    await wait("document.querySelector('.doc-upload-zone button:not(:disabled)')");
+    await evaluate("window.names=['registry'];window.failJob=true;window.upload('registry.pdf')");
+    await wait("document.querySelector('.mo-analysis-choice')");
+    await evaluate("document.querySelector('.mo-confirm input').click()");
+    await click("저장 및 분석");
+    await wait("document.querySelector('.agent-dialog[open]')?.innerText.includes('분석 실패')");
+    await evaluate("window.failJob=false;window.failRead=true");
+    await click("저장한 서류로 다시 시도");
+    await wait("document.querySelector('.agent-dialog[open]')?.innerText.includes('결과를 읽지 못했어요')");
+    await evaluate("window.failRead=false");
+    await click("결과 다시 조회");
+    await wait("document.querySelector('.agent-dialog[open] .risk-result')?.innerText.includes('registry.pdf 저장 결과')");
+    assert.equal(await evaluate("window.calls.filter(c=>c.path.endsWith('/confirm')).length"),1);
+    assert.equal(await evaluate("window.calls.filter(c=>c.path.includes('/risk-jobs/')).length"),2);
+  });
+});
+
 const savedAnswer = "document.querySelector('.agent-dialog[open] .saved-lease')";
 async function askMaru(evaluate, text) {
   await typeValue(evaluate, "마루 대화 입력", text);
   await evaluate("document.querySelector('.agent-dialog form button').click()");
 }
+
+test("서류 질문만 총괄의 조회 경로로 보내고 세목과 분석 근거를 구분한다", {skip:!existsSync(chrome)}, async()=>{
+  const entry = contractEntry.replace("createRoot(document", `window.testResponse=(path,value)=>{
+    if(!path.includes("/my/maru/contract-files"))return;
+    if(path.endsWith("/checklist-status"))return Response.json({items:{tax:"MANUAL"},taxParts:{nationalTax:"VERIFIED",localTax:"MANUAL"}});
+    if(path.endsWith("/contract-files"))return Response.json(["registry","building","2"].map((itemId,i)=>({
+      fileId:i+".pdf",originalName:"서류"+i,risk:{full:true},progress:{...value[0].progress,itemId,
+      stage:i===2?"CONTRACT":"PRE_CONTRACT",documentTypeCode:["REAL_ESTATE_REGISTER","BUILDING_REGISTER","LEASE_CONTRACT"][i],analysisStatus:"COMPLETED"}
+    })));
+    if(path.endsWith("/0.pdf/analysis?source=risk"))return Response.json({summary:"근저당권 설정 확인",checks:["채권최고액 확인"]});
+    if(path.endsWith("/1.pdf/analysis?source=risk"))return Response.json({summary:"위반건축물",findings:[{level:"UNKNOWN",topic:"주거 목적"}]});
+    if(path.endsWith("/2.pdf/analysis?source=risk"))return Response.json({summary:"특약 검토",monthlyTotal:"650,000원",warnings:[{message:"비용 전가",suggestion:"부담 범위를 협의하세요"}]});
+  };createRoot(document`);
+  await reviewScreen(entry, async({wait,click,evaluate})=>{
+    await click("마루와 대화");
+    await askMaru(evaluate,"국세랑 지방세 준비됐어?");
+    await wait(savedAnswer+"?.innerText.includes('2/2 준비')");
+    assert.match(await evaluate(savedAnswer+".innerText"),/국세 납세증명서 · 서류 판독 및 자동 체크 완료[\s\S]*지방세 납세증명서 · 직접 체크/);
+    await askMaru(evaluate,"등기부등본 분석 결과 알려줘");
+    await wait(savedAnswer+"?.innerText.includes('채권최고액 확인')");
+    assert.doesNotMatch(await evaluate(savedAnswer+".innerText"), /보증금|월세/);
+    await askMaru(evaluate,"건축물대장 검토 결과 보여줘");
+    await wait(savedAnswer+"?.innerText.includes('주거 목적 · 판단 보류')");
+    await askMaru(evaluate,"계약서 위험 분석 결과 보여줘");
+    await wait(savedAnswer+"?.innerText.includes('부담 범위를 협의하세요')");
+    assert.match(await evaluate(savedAnswer+".innerText"), /650,000원/);
+    assert.ok(!await evaluate("window.calls.some(c=>/analyze|risk-jobs|journey\\/route/.test(c.path))"));
+  });
+});
 
 test("마루가 선택한 계약서의 최신 저장값만 설명하고 후속 질문이나 닫기에서 이전 결과를 분리한다", {skip:!existsSync(chrome)}, async()=>{
   const entry = contractEntry.replace("<App/>","<React.StrictMode><App/></React.StrictMode>")
@@ -510,7 +739,7 @@ test("첫 요청을 계약서 검토에 전달하고 정책 호출 없이 종료
     assert.equal(await evaluate("window.calls.find(x=>x.path.includes('/analyze?')).body.userRequest"),"보증금 빼고 계약서 특약만 검토해줘");
     assert.deepEqual(await evaluate("window.calls.find(x=>x.path.includes('/analyze?')).body.excludedTopics"),["보증금"]);
     assert.equal(await evaluate("history.state.passNavigation.documentPoint?.analysis"),true);
-    await evaluate("(()=>{const s=document.querySelector('.doc-upload-target');s.value='';s.dispatchEvent(new Event('change',{bubbles:true}));})()");
+    assert.equal(await evaluate("document.querySelector('.doc-upload-target') === null"), true);
     assert.equal(await evaluate("history.state.passNavigation.documentPoint.fileId"),"test.pdf");
     await click("이사여정 마치고 마이페이지로");
     await wait("history.state.passNavigation.step==='mypage'");
@@ -578,6 +807,8 @@ test("늦은 요약 응답과 실패한 미리보기 후에도 마지막으로 �
     define:{"process.env.NODE_ENV":'"test"',"import.meta.env":"{}"},
     loader:{".mp4":"empty",".png":"dataurl",".jpg":"dataurl",".webp":"dataurl",".svg":"dataurl",".css":"empty"}});
   await withBrowser(bundle,async({wait,click,evaluate})=>{
+    await wait("document.querySelectorAll('.library-toggle').length === 2");
+    await evaluate("document.querySelector('.library-toggle').click()");
     await click("계약서 요약");
     await wait("window.releaseAnalysis");
     await evaluate("document.querySelector('[aria-label=\"두번째.pdf 미리보기\"]').click()");

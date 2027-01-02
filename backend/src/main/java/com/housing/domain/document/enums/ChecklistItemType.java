@@ -56,7 +56,7 @@ public enum ChecklistItemType {
     public boolean allowsDetailedAnalysis() {
         if (stage != ContractStage.PRE_CONTRACT && stage != ContractStage.CONTRACT) return false;
         return switch (this) {
-            case PROPERTY_REGISTRY, BUILDING_LEDGER, PRIOR_LEASES, LEASE_AGREEMENT, BROKER_DISCLOSURE -> true;
+            case PROPERTY_REGISTRY, BUILDING_LEDGER, LEASE_AGREEMENT -> true;
             default -> false;
         };
     }

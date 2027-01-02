@@ -33,9 +33,24 @@ final class DocumentRiskClient {
     }
 
     ResponseEntity<JsonNode> forward(String owner, String authorization, String fileId, UUID id, boolean submit, DocumentRiskController.ReviewScope scope) {
+        var path = "/internal/ai/v1/ocr/" + fileId + "/risk-jobs/" + id;
+        var reply = exchange(owner, authorization, path, submit, scope);
+        if (!reply.getStatusCode().is2xxSuccessful()) return reply;
+        var body = reply.getBody();
+        if (body == null || !fileId.equals(body.path("document_id").asString(""))
+                || !id.toString().equals(body.path(submit ? "request_id" : "job_id").asString("")))
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
+        return reply;
+    }
+
+    ResponseEntity<JsonNode> readChat(String owner, String authorization, String suffix) {
+        return exchange(owner, authorization, "/internal/ai/v1/contract-files" + suffix, false, null);
+    }
+
+    private ResponseEntity<JsonNode> exchange(String owner, String authorization, String path,
+                                              boolean submit, DocumentRiskController.ReviewScope scope) {
         if (token.length() < 32 || port < 1 || port > 65535)
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
-        var path = "/internal/ai/v1/ocr/" + fileId + "/risk-jobs/" + id;
         try {
             var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
                     .timeout(Duration.ofSeconds(8))
@@ -49,16 +64,15 @@ final class DocumentRiskClient {
             }
             var response = http.send(request.build(), HttpResponse.BodyHandlers.ofByteArray());
             int status = response.statusCode();
-            if (status != 200 && status != 202) {
+            if (status != 200 && !(submit && status == 202)) {
                 // 내부 서비스 토큰 오류가 브라우저의 로그인 만료로 처리되지 않게 한다.
-                if (status == 404 || status == 409 || status == 422 || status == 503 || status == 504)
+                if (status == 400 || status == 404 || status == 409 || status == 422 || status == 503 || status == 504)
                     return ResponseEntity.status(status).cacheControl(CacheControl.noStore()).build();
                 throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
             }
             if (response.body().length > 65536) throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
             JsonNode body = mapper.readTree(response.body());
-            if (body == null || !fileId.equals(body.path("document_id").asString(""))
-                    || !id.toString().equals(body.path(submit ? "request_id" : "job_id").asString("")))
+            if (body == null || !(body.isObject() || body.isArray()))
                 throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
             return ResponseEntity.status(status).cacheControl(CacheControl.noStore()).body(body);
         } catch (InterruptedException interrupted) {

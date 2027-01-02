@@ -75,6 +75,7 @@ class LeaseConversion:
     as_of: date
     lease: LeaseFields
     groups: tuple[tuple[str, ...], ...]
+    spans: tuple[tuple[tuple[int, int], ...], ...]
     included: frozenset[str] = frozenset()
     excluded: frozenset[str] = frozenset()
 
@@ -89,7 +90,9 @@ class LeaseConversion:
         fields = self.lease.model_dump(exclude_unset=True)
         if "CONTRACT_005" in excluded:
             fields.pop("depositWon", None)
-        return replace(self, lease=LeaseFields(**fields), groups=tuple(g for g in self.groups if relevant(g)),
+        indices = [i for i, group in enumerate(self.groups) if relevant(group)]
+        return replace(self, lease=LeaseFields(**fields), groups=tuple(self.groups[i] for i in indices),
+                       spans=tuple(self.spans[i] for i in indices),
                        included=included, excluded=excluded)
 
     def model_inputs(self) -> list[dict]:
@@ -212,7 +215,18 @@ def convert_document(upload: dict, *, document: "Document", as_of: date) -> Leas
         lease = LeaseFields.model_validate({k: fields[k] for k in LeaseFields.model_fields if k in fields})
     except ValidationError:
         raise LeaseConversionError("INVALID_LEASE_FIELDS") from None
-    return LeaseConversion(as_of, lease, _clauses(fields.get("specialClauses")))
+    raw = fields.get("specialClauses")
+    groups = _clauses(raw)
+    # 원문을 추론 응답에 복사하지 않는다. Spring이 확정본에서 코드 포인트 범위를 인용한다.
+    cursor, spans = 0, []
+    for group in groups:
+        positions = []
+        for sentence in group:
+            start = raw.index(sentence, cursor)
+            cursor = start + len(sentence)
+            positions.append((start, cursor))
+        spans.append(tuple(positions))
+    return LeaseConversion(as_of, lease, groups, tuple(spans))
 
 
 def convert_lease(upload: dict, *, document: "Document", as_of: date) -> LeaseConversion:

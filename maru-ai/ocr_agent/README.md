@@ -126,17 +126,43 @@ result = await analyze_confirmed_document(
 
 1. 기존 방식으로 Spring과 마루를 실행한다. 두 서버의 `MARU_SERVICE_TOKEN`은 같은 32자 이상 값이어야 한다. Spring의 `MARU_COORDINATOR_PORT` 기본값은 8000이고 마루의 `MARU_SPRING_ORIGIN`은 로컬 Spring 주소로 지정한다. 예를 들어 `http://127.0.0.1:8080`을 사용한다. 마루는 단일 워커로 실행한다.
 2. 서류 검토 화면의 계약 전 단계에서 등기부등본 또는 건축물대장을 선택한다. 계약 시 단계에서는 임대차계약서를 선택한다. 해당 항목과 일치하고 OCR을 확인·저장한 파일만 후보에 포함된다. 직접 체크나 파일명만으로는 분석할 수 없다.
-3. 한 건이면 미리 선택되고 여러 건이면 사용자가 직접 고른다. ‘위험 분석 시작’을 누르면 저장된 근거로 분석한다. 기존 OpenAI 계약서 요약 및 비교와는 별개다. 현재 화면을 벗어나면 조회가 중단되며 서버가 접수한 추론은 계속 진행될 수 있다.
+3. 새 서류는 마스킹본과 인식값을 확인한다. 분석 대상이면 ‘저장 및 분석’ 또는 ‘저장만’을 선택한다. ‘저장 및 분석’은 저장 응답에서 파일 ID·분류·확인 상태를 검증한 뒤 자체 모델에 접수한다. 일반 서류는 ‘확인 및 저장’으로 끝난다.
+4. 여러 건은 선택한 서류만 화면에서 차례로 접수한다. 순서를 기다리는 동안 서류 화면을 유지한다. 이미 접수한 작업은 화면을 닫아도 Spring이 결과를 확인해 저장한다. 마루 대화창에서는 완료 후 저장된 결과를 자동으로 읽는다. 조회 실패 시 ‘결과 다시 조회’는 분석을 다시 실행하지 않는다.
+5. 기존 서류는 한 건이면 미리 선택되고 여러 건이면 사용자가 직접 고른다. ‘위험 분석 시작’으로 나중에 분석하거나 저장된 결과를 조회할 수 있다. 재분석은 사용자가 별도로 요청한다.
 
-| 용도 | 화면 → Spring | Spring → 마루 |
-|---|---|---|
-| 접수 | `POST /api/my/contract-files/{fileId}/risk-jobs/{requestId}` | `POST /internal/ai/v1/ocr/{fileId}/risk-jobs/{requestId}` |
-| 상태·결과 | `GET /api/my/contract-files/{fileId}/risk-jobs/{jobId}` | `GET /internal/ai/v1/ocr/{fileId}/risk-jobs/{jobId}` |
+### 서류 담당자와 마루의 조회 규격
 
-- 요청 본문은 없다. 화면은 로그인 인증과 파일 ID, UUID만 보낸다. Spring이 인증한 사용자와 서버 토큰을 마루로 전달한다. 접수 응답의 `request_id`와 `document_id`를 대조하고 이후에는 `job_id`로 조회한다. 보관 기간 내 동일 사용자의 같은 요청 ID를 재사용하면 같은 작업이 반환된다.
-- 마루는 매번 사용자 토큰으로 Spring의 `GET /api/my/contract-files/{fileId}/risk-input`을 조회해 소유자와 현재 권한을 확인한다. 접수에만 `evidence=true`를 붙인다. 상태 조회에는 특약, 금액, 판독 근거가 포함되지 않는다.
-- 응답은 `status`, `message`, `job_id`, `document_id`를 포함한다. 완료 시 `result`에 기존 `DocumentResult`의 `summary`, `warnings`, `checks`가 들어간다. 분석 근거가 없으면 모델 호출 없이 확인 안내가 반환될 수 있다.
-- 총괄 AI 연결 시 진행 중인 작업을 `AgentReply.status=ok`로 처리하면 안 된다. 기존 호출은 8초 이내에 반환해야 하므로 작업 번호를 보관하고 완료 후에만 결과를 전달한다. 이 단계에서는 채팅 자동 실행, 사용자 자유문 요청·제외 주제 반영, 결과 영구 저장을 제공하지 않는다.
+마루 홈과 계약 화면에서 저장된 결과를 물으면 아래 읽기 전용 경로를 사용한다.
+
+```text
+마루 채팅 → Spring /api/my/maru/contract-files
+          → Python 총괄 /internal/ai/v1/contract-files
+          → Spring /api/users/me 본인 확인
+          → Spring /api/my/contract-files → PostgreSQL
+```
+
+- 채팅 경로는 목록, `/checklist-status`, `/{fileId}/analysis`만 GET으로 제공한다. 공용 대화 맥락 조회와 매물·정책 경로에는 추가 호출이 없다. 총괄 설정에 `MARU_STATE_DB`가 필요하며, 이 조회 결과를 대화 이력에 기록하지 않는다.
+- “서류 분류 결과 보여줘”, “국세랑 지방세 준비됐어?”, “등기부등본 분석 결과 알려줘”로 확인한다. 같은 종류로 분석된 파일이 여러 개면 사용자가 선택한 파일만 조회한다. 계약 화면의 준비 현황은 대화창을 열 때 다시 읽는다.
+- 서류 질문 구분과 응답 문장은 화면에서 규칙으로 처리한다. 저장된 결과 조회는 H200이나 OpenAI를 호출하지 않는다. 새 분석은 서류 화면에서 실행한다.
+
+모든 경로는 로그인한 사용자 본인만 조회할 수 있다. 기본 경로는 `/api/my/contract-files`이다.
+
+| 메서드와 하위 경로 | 동작 |
+|---|---|
+| `GET /` (기본 경로) | 서류 목록과 분류 결과, `progress.analysisStatus` 및 자체 분석 작업이 있는 파일의 `risk`를 조회한다. |
+| `GET /checklist-status` | 직접 체크와 OCR 일치 여부를 함께 계산한다. 국세·지방세는 `taxParts.nationalTax`와 `taxParts.localTax`로 각각 안내하고 합계는 `items.tax` 한 건으로 센다. |
+| `POST /{fileId}/risk-jobs/{requestId}` | UUID로 접수한다. 계약서는 선택적으로 `userRequest`와 `excludedTopics`를 보낼 수 있다. |
+| `GET /{fileId}/risk-jobs/{jobId}` | 가장 최근 자체 분석의 진행 상황과 DB에 저장된 결과를 읽는다. |
+| `GET /{fileId}/analysis` | 최신 전체 분석을 읽는다. 자체 분석이 없으면 기존 계약서 요약을 제공한다. |
+| `GET /{fileId}/analysis?source=risk` | 자체 AI의 전체 분석만 읽는다. `source=partial`은 최근 범위 한정 분석, `source=summary`는 기존 OpenAI 계약서 요약·수정본 비교다. 해당 결과가 없으면 404다. |
+
+- 일반 서류는 분류와 준비 여부만 안내한다. `VERIFIED`는 서류 종류가 일치한다는 의미다. `MANUAL`은 직접 체크, `NEEDS_REVIEW`는 추가 확인, `EMPTY`는 미준비다.
+- 임대차계약서(2), 등기부등본(registry), 건축물대장(building)만 상세 분석한다. 계약서와 확정일자 공유 시 계약서가 기본 용도이며 확정일자 완료는 직접 확인한다.
+- 전체 결과는 `checklist_items.analysis_result`에 JSON 객체로 저장한다. `source=OCR_AGENT`인 결과의 공통 필드는 `documentTypeCode`, `documentType`, `partial`, `summary`, `warnings[]`, `checks[]`, `findings[]`이다. 경고에는 `message`, `evidence`와 선택적 `suggestion`이 있다. 수정 요청 예시는 모델이 분류한 주제의 점검 항목을 이용해 만든다. `UNKNOWN`과 근거 부족을 안전으로 해석하지 않는다.
+- 전체 계약서는 `deposit`, `monthlyRent`, `maintenanceFee`, `monthlyTotal`, `period`, `leaseType`을 추가한다. 금액은 원 단위 문자열이다. 월세와 관리비가 모두 확인돼야 합계를 표시하며 `null`과 `0원`을 구분한다. 두 부동산 서류에는 검증된 `observations`와 쪽·줄 근거가 있다.
+- 기존 요약 및 부분 분석은 `document_reviews.recognition_result`에서 각각 `openAiSummary`, `partialRisk`로 구분한다. 그중 최근 결과를 종류별로 보관한다. 전체 분석을 다시 실행하거나 실패해도 마지막 성공 결과는 유지한다. `risk.status`는 최근 시도 상태이며 `risk.full`, `risk.partial`, `risk.summary`는 조회 가능한 결과 유무다. 처리 중일 때만 `risk.jobId`를 제공한다.
+- Spring에서 마루의 `/internal/ai/v1/ocr/{fileId}/risk-jobs/{id}`로 접수·조회한다. 마루는 사용자 인증으로 Spring의 `/{fileId}/risk-input`을 매번 확인하고 접수 시에만 `evidence=true`를 붙인다. 특약 인용은 모델 응답에 원문을 싣지 않고 서버가 확인본의 문자 위치를 대조해 구성한다.
+- 실행 중 Spring이나 마루를 재시작하면 작업이 중단될 수 있다. 기한을 넘긴 진행 상태는 실패로 표시하며 재시도할 수 있다. 이미 저장된 결과는 서버를 재시작해도 유지된다.
 
 ```python
 from ocr_agent.jobs import LeaseJobs
@@ -159,7 +185,7 @@ await jobs.aclose()
 - 접수와 조회 시 사용자 ID나 서류의 권한 정보를 브라우저가 보낸 값으로 채우지 않는다. 모듈 내부에서는 Spring 인증을 수행하지 않는다.
 - `PROCESSING`은 대기 또는 분석 중이다. `COMPLETED`이면 `result`의 요약, 주의 사항, 확인 항목을 사용한다. `FAILED`이면 판정 없이 `message`만 표시한다. 조회는 작업을 다시 시작하지 않는다.
 - 사용자당 한 작업, 전체 실행·대기 합계 네 작업을 허용한다. 진행 중에 같은 사용자가 같은 서류와 동일한 분석 입력으로 다시 요청하면 기존 번호를 반환한다. 단일 GPU에서 순서대로 처리하며 대기를 포함해 최대 300초가 지나면 실패 처리한다.
-- 완료 또는 실패 후 10분간 결과를 메모리에서 조회할 수 있다. 그동안 신규 작업을 포함해 최대 128건을 보관한다. 서버를 다시 시작하면 작업과 결과가 사라진다. 이 방식은 단일 프로세스 발표 환경용이다.
+- 완료 또는 실패 후 10분간 결과를 메모리에서 조회할 수 있다. 그동안 신규 작업을 포함해 최대 128건을 보관한다. 마루를 재시작하면 이 임시 캐시만 사라진다. 이 방식은 단일 프로세스 발표 환경용이다.
 
 ## 테스트
 

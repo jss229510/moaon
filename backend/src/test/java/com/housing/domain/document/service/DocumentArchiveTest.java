@@ -30,6 +30,7 @@ class DocumentArchiveTest {
     @Autowired UserRepository users;
     @Autowired PasswordEncoder encoder;
     @Autowired DocumentFileService files;
+    @Autowired DocumentRiskStore risk;
     @Autowired ChecklistItemRepository checklist;
     @Autowired ObjectMapper mapper;
     @Autowired WebApplicationContext context;
@@ -124,6 +125,79 @@ class DocumentArchiveTest {
         item.review("PROCESSING", result);
         checklist.saveAndFlush(item);
         mvc.perform(get(detail).header("Authorization", token)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void riskAndLegacySummarySurviveRetryAndPartialReview() throws Exception {
+        var mvc = MockMvcBuilders.webAppContextSetup(context).build();
+        String owner = user(), other = user();
+        var type = DocumentDraftService.classify("주택임대차표준계약서\n보증금\n차임");
+        String clause = "수리비는 임차인이 전액 부담한다.";
+        var values = Map.of("specialClauses",clause,"monthlyRentWon","550000","maintenanceFeeWon","100000");
+        var row = files.archive(owner,new Draft("d",0,"2",type,values,MASKED),new Confirmation("d",0,true,values,null));
+        String id = row.getStoredFileName();
+        files.finishAnalysis(owner,id,ReviewStatus.COMPLETED,mapper.createObjectNode().put("summary","기존 요약"));
+        var job = UUID.randomUUID();
+        assertTrue(risk.begin(owner,id,job,true));
+        assertFalse(risk.begin(owner,id,job,true));
+        assertEquals("PROCESSING",risk.ticket(owner,id,job).path("status").asString());
+        var report = mapper.createObjectNode().put("summary","전체 검토").put("partial",false);
+        report.putArray("checks");
+        report.putArray("findings").addObject().put("topic","수리").put("level","HIGH_RISK")
+                .put("ruleId","CONTRACT_001").put("start",0).put("end",clause.length())
+                .put("suggestion","비용 부담자를 구분해 주세요.").putArray("missing");
+        risk.finish(owner,id,job,report);
+        checklist.flush();
+        assertEquals("650,000원",files.analysisResult(owner,id).path("monthlyTotal").asString());
+        assertEquals(clause,risk.ticket(owner,id,job).at("/result/warnings/0/evidence").asString());
+        assertEquals("기존 요약",files.analysisResult(owner,id,"summary").path("summary").asString());
+        files.finishAnalysis(owner,id,ReviewStatus.COMPLETED,mapper.createObjectNode().put("summary","다시 요약"));
+        var partial = UUID.randomUUID();
+        risk.begin(owner,id,partial,true);
+        risk.finish(owner,id,partial,report.put("partial",true).put("summary","수리만"));
+        assertFalse(files.analysisResult(owner,id,"partial").has("monthlyRent"));
+        var retry = UUID.randomUUID();
+        risk.begin(owner,id,retry,true);
+        risk.finish(owner,id,job,report);
+        risk.finish(owner,id,retry,null);
+        assertEquals("FAILED",risk.ticket(owner,id,retry).path("status").asString());
+        assertEquals("전체 검토",files.analysisResult(owner,id).path("summary").asString());
+        assertEquals(1,checklist.findAllByDocumentReviewIdOrderByDisplayOrderAsc(row.getId()).size());
+        String path = "/api/my/contract-files/"+id+"/analysis";
+        String token = "Bearer "+auth.login(owner,"test-only").token();
+        mvc.perform(get(path).param("source","summary").header("Authorization",token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.summary").value("다시 요약"));
+        mvc.perform(get(path).param("source","risk").header("Authorization",token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.summary").value("전체 검토"));
+        mvc.perform(get(path).header("Authorization","Bearer "+auth.login(other,"test-only").token()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void propertyRiskIsPersistedAndReadWithItsOwnEvidence() throws Exception {
+        String owner = user();
+        var mvc = MockMvcBuilders.webAppContextSetup(context).build();
+        String token = "Bearer "+auth.login(owner,"test-only").token();
+        for (String item : List.of("registry","building")) {
+            boolean registry = item.equals("registry");
+            String text = registry ? "근저당권설정" : "위반건축물";
+            var type = DocumentDraftService.classify(registry ? "등기사항전부증명서 갑구 을구" : "건축물대장 주용도 건축면적");
+            var file = files.archive(owner,new Draft("d",0,item,type,Map.of(),MASKED,List.of(new Observation(1,7,text))),
+                    new Confirmation("d",0,true,Map.of(),null));
+            String id = file.getStoredFileName();
+            UUID job = UUID.randomUUID();
+            risk.begin(owner,id,job,true);
+            var report = mapper.createObjectNode().put("summary","검토").put("partial",false);
+            report.putArray("checks").add("원본 확인");
+            report.putArray("findings").addObject().put("topic",text).put("level","CAUTION").put("observed",text)
+                    .put("ruleId",registry?"REGISTRY_001":"BUILDING_001").put("page",1).put("line",7).putArray("missing");
+            risk.finish(owner,id,job,report);
+            checklist.flush();
+            assertEquals(ReviewStatus.COMPLETED,files.uploadProgress(List.of(file),files.targets(owner)).get(file.getId()).analysisStatus());
+            mvc.perform(get("/api/my/contract-files/"+id+"/analysis").header("Authorization",token))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.warnings[0].evidence").value("1쪽 7줄 · "+text))
+                    .andExpect(jsonPath("$.observations[0].text").value(text));
+        }
     }
 
     @Test

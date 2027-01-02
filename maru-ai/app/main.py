@@ -21,6 +21,7 @@ from app.orchestration.direct_listings import direct_listings
 from journey_agent.direct_listings import ListingQuery
 from journey_agent.ranking_routes import create_ranking_router
 from ocr_agent.routes import create_ocr_router
+from ocr_agent.document_chat import document_chat_router
 
 from app.orchestration.agents import AgentRegistry
 from app.orchestration.errors import CoordinationError
@@ -298,6 +299,8 @@ def create_app(orchestrator=None, *, service_token=None, testing=False, property
             except (ValueError, OSError, sqlite3.Error):
                 raise CoordinationError("SERVICE_NOT_CONFIGURED", 503) from None
         return application.state.coordinator
+
+    application.include_router(document_chat_router(principal, coordinator))
 
     @application.post("/internal/ai/v1/journey/memory")
     async def memory(body: MemoryCommand, who: Principal = Depends(principal), service=Depends(coordinator)):

@@ -7,6 +7,7 @@ import "../features/contracts/contract-row.css";
 import { useContracts } from "../hooks/useContracts";
 import { ContractArchive } from "../features/contracts/ArchiveTools";
 import DocumentReviewModal from "../features/contracts/DocumentReviewModal";
+import { useUploadAnalysis } from "../features/contracts/DocumentRiskPanel";
 import { apiRequest } from "../utils/apiClient";
 import { filesPath } from "../features/contracts/documentReview";
 import { links } from "../links";
@@ -18,6 +19,7 @@ const maxFileSize = 10 * 1024 * 1024;
 function ContractsPage({ onNavigate, embedded = false }) {
   const { contracts, isLoading, error, load, addContract, renameContract, removeContract, restoreContract, openContractFile } = useContracts();
   const [archive, setArchive] = useState([]);
+  const uploadRisk = useUploadAnalysis({ setFiles: setArchive });
   const [review, setReview] = useState(null);
   const refresh = async () => setArchive(await apiRequest(filesPath));
   useEffect(() => { refresh().catch(() => showToast("저장한 서류를 불러오지 못했어요.")); }, []);
@@ -88,9 +90,12 @@ function ContractsPage({ onNavigate, embedded = false }) {
       .contracts-page.is-embedded .mo-archive>h2{margin-bottom:14px}
     `}</style>
     <h1>계약서 분석 내역</h1><p className="contracts-subtitle">내 주거 조건, 비교 기록, 계약 준비를 한곳에서 관리하세요.</p>
-    <ContractArchive files={archive} refresh={refresh} showDescription={!embedded} />
+    {uploadRisk.panel}
+    <ContractArchive files={archive} refresh={refresh} showDescription={!embedded} onAnalyze={uploadRisk.enqueue} />
     {review && <DocumentReviewModal file={review} itemId={documentType === "임대차계약서" ? 2 : "rentTransfer"}
-      onClose={() => setReview(null)} onSaved={stored => {
+      onClose={() => setReview(null)} onSaved={(stored, kind) => {
+        uploadRisk.clear();
+        uploadRisk.enqueue(stored, kind);
         setArchive(prev=>[stored,...prev]); setReview(null); showToast("마스킹본을 내 서류에 저장했어요.");
       }} />}
     <section className="contracts-card"><header className="contracts-head">{!embedded && <div><h2>계약서 분석 내역</h2><p>분석한 계약서와 점검 결과를 관리합니다.</p></div>}<button className="contracts-add" type="button" onClick={() => setUploadOpen(true)}><FaPlus aria-hidden="true" /> 계약서 추가</button></header><p className="contracts-disclaimer"><FaExclamationTriangle aria-hidden="true" /> 서비스 내부 모의 검토이며 최종 판단은 기관·전문가 확인이 필요합니다.</p><div className="contracts-controls"><div className="contracts-filter">{filters.map((item) => <button type="button" className={filter === item ? "active" : ""} onClick={() => setFilter(item)} key={item}>{item}</button>)}</div><select className="contracts-sort" value={sort} onChange={(event) => setSort(event.target.value)} aria-label="계약서 정렬"><option value="recent">최근순</option><option value="name">이름순</option></select></div>{isLoading ? <div className="contracts-list"><Skeleton variant="contract" label="계약서 목록을 불러오고 있어요." /></div> : error ? <MyEmptyState className="contracts-empty-state" tone="error" icon={FaExclamationTriangle} title="계약서 목록을 불러오지 못했어요" description={error} actionLabel="다시 시도" onAction={load} /> : <div className="contracts-list">{displayedContracts.length ? displayedContracts.map((contract) => <ContractRow key={contract.id} contract={contract} onAction={() => onNavigate?.(links.contractAnalysis(contract.id))} onRequestRename={setRenameTarget} onRequestDelete={setDeleteTarget} onRequestOpenFile={openFile} />) : <MyEmptyState className="contracts-empty-state" icon={FaFileAlt} title="아직 분석한 계약서가 없어요" description="계약서를 올리면 위험 조항과 확인할 항목을 정리해 드려요." actionLabel="계약서 추가" onAction={() => setUploadOpen(true)} />}</div>}</section>

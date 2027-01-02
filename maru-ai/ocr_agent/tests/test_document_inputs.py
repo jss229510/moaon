@@ -30,6 +30,8 @@ def spring_file(**changes):
     {"stage": "POST_CONTRACT"}, {"stage": "CUSTOM_POLICY"}, {"itemId": None},
     {"ocrStatus": "FAILED"}, {"classificationStatus": "NEEDS_REVIEW"},
     {"documentTypeCode": "UNKNOWN"}, {"detailedAnalysisAllowed": False},
+    {"stage": "PRE_CONTRACT", "itemId": "priorLeases", "documentTypeCode": "PRIOR_LEASE_RECORD"},
+    {"itemId": "brokerReport", "documentTypeCode": "BROKER_DISCLOSURE_FORM"},
 ])
 def test_ocr_only_does_not_forward_property_or_raw_fields(change):
     document = Document.from_spring(spring_file(**change))

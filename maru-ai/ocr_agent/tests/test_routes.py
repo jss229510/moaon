@@ -70,6 +70,12 @@ def test_submit_and_poll(monkeypatch, item, code, rule, word):
             time.sleep(0.01)
         assert reply.json()["status"] == "COMPLETED", reply.text
         assert reply.json()["result"]["warnings"]
+        finding = reply.json()["result"]["findings"][0]
+        assert finding["level"] == "HIGH_RISK" and not reply.json()["result"]["partial"]
+        if finding["ruleId"].startswith("CONTRACT"):
+            assert finding["end"] > finding["start"] >= 0 and finding["suggestion"]
+        else:
+            assert finding["page"] >= 1 and finding["line"] >= 1
         assert test.post(url, headers=HEADERS).json()["job_id"] == submit.json()["job_id"]
         assert predict.call_count == 1
         owner = "different"

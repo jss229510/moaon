@@ -456,8 +456,7 @@ export default function MovingJourneyPage({
 
   const contractReview = <>
     {selected?.question && <details className="journey-compact"><summary>비교할 때 적은 질문</summary><p>{selected.question}</p></details>}
-    {selected ? <section className="journey-tasks"><header><h2>계약 전 확인할 일</h2><span className="journey-tag">{stageTasks[3].filter(task => checked.includes(task)).length}/{stageTasks[3].length}</span></header><div className="journey-checklist">{stageTasks[3].map(task => <label key={task}><input type="checkbox" checked={checked.includes(task)} onChange={() => toggleTask(task)} />{task}</label>)}</div></section> : <p>주거지를 선택하면 계약 전 확인 상태를 기록할 수 있어요.</p>}
-    <PolicyCard policy={protectionByStage[3]} />
+    {selected && <section className="journey-tasks"><header><h2>계약 전 확인할 일</h2><span className="journey-tag">{stageTasks[3].filter(task => checked.includes(task)).length}/{stageTasks[3].length}</span></header><div className="journey-checklist">{stageTasks[3].map(task => <label key={task}><input type="checkbox" checked={checked.includes(task)} onChange={() => toggleTask(task)} />{task}</label>)}</div></section>}
   </>;
 
   if (![0, 1, 2, 3, 4, 5, 6].includes(view)) {

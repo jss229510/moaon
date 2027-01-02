@@ -37,7 +37,9 @@ public class LocalContractFileController {
     public record UploadedFile(String fileId, String originalName, String contentType, long size,
             DocumentProgress progress, Long reviewId, Long previousDocumentId, String reviewStatus,
             OffsetDateTime createdAt, JsonNode fields, JsonNode verification, String revisionRequest,
-            @JsonInclude(JsonInclude.Include.NON_NULL) JsonNode observations) {}
+            @JsonInclude(JsonInclude.Include.NON_NULL) JsonNode observations,
+            @JsonInclude(JsonInclude.Include.NON_NULL) RiskState risk) {}
+    public record RiskState(String status, String jobId, boolean full, boolean partial, boolean summary) {}
     public record StatusChange(String status, String revisionRequest) {}
 
     private UploadedFile describe(DocumentReviewEntity row, DocumentProgress progress) {
@@ -46,9 +48,14 @@ public class LocalContractFileController {
                 && (progress.documentTypeCode() == DocumentType.REAL_ESTATE_REGISTER
                     || progress.documentTypeCode() == DocumentType.BUILDING_REGISTER)
                 ? result.get("observations") : null;
+        var job = result.path("riskJob");
+        String state = DocumentRiskStore.expired(job) ? "FAILED" : job.path("status").asString("PENDING");
+        var risk = progress.detailedAnalysisAllowed() && job.isObject() ? new RiskState(state,
+                "PROCESSING".equals(state) ? job.path("id").asString() : null,
+                result.path("fullRiskStored").asBoolean(false),result.has("partialRisk"),result.has("openAiSummary")) : null;
         return new UploadedFile(row.getStoredFileName(),row.getOriginalFileName(),row.getFileType(),row.getFileSize(),
                 progress,row.getId(),row.getPreviousDocumentId(),row.getReviewStatus(),row.getCreatedAt(),
-                result.path("fields"),result.path("verification"),result.path("revisionRequest").stringValue(null),observations);
+                result.path("fields"),result.path("verification"),result.path("revisionRequest").stringValue(null),observations,risk);
     }
 
     @GetMapping
@@ -103,13 +110,20 @@ public class LocalContractFileController {
         files.updateStatus(currentUserId(authorization),fileId,change.status(),change.revisionRequest());
     }
 
+    public JsonNode result(String authorization, String fileId, java.util.List<String> excluded) {
+        return result(authorization,fileId,excluded,"default");
+    }
+
     @GetMapping("/{fileId}/analysis")
     public JsonNode result(@RequestHeader(value="Authorization",required=false) String authorization,
                            @PathVariable String fileId,
-                           @RequestParam(name="exclude", required=false) java.util.List<String> excluded) {
+                           @RequestParam(name="exclude", required=false) java.util.List<String> excluded,
+                           @RequestParam(defaultValue="default") String source) {
         if (excluded != null && (excluded.size() > 12 || excluded.stream().anyMatch(t -> t.isBlank() || t.length() > 40)))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "제외 항목을 확인하세요.");
-        JsonNode result = files.analysisResult(currentUserId(authorization),fileId);
+        String login = currentUserId(authorization);
+        JsonNode result = "default".equals(source) ? files.analysisResult(login,fileId)
+                : files.analysisResult(login,fileId,source);
         ContractAnalysisService.omitExcludedTopics(result, excluded);
         return result;
     }
