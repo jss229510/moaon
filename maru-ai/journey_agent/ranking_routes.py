@@ -1,6 +1,7 @@
 """인증된 요청을 받아 마루 순위 그래프를 시작하거나 재개하는 HTTP 경로를 제공한다."""
 import asyncio
 import os
+from contextvars import Context
 from dataclasses import dataclass
 from time import monotonic
 from typing import Annotated, Literal
@@ -12,6 +13,7 @@ from langgraph.types import Command
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.orchestration.errors import CoordinationError
+from app.graph.journey import Step
 from app.orchestration.gateway import Principal, SpringGateway
 from journey_agent.ranking_graph import build_ranking_graph
 
@@ -30,6 +32,7 @@ REFERENCE_ONLY_CONTEXTS = {
 
 class StartRanking(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    workflow_id: UUID | None = None
     request: dict
 
 
@@ -44,9 +47,10 @@ class PendingRanking:
     graph: object
     question: dict
     expires_at: float
+    workflow_id: UUID | None
 
 
-def create_ranking_router(principal_dependency, *, gateway_factory=None, graph_factory=build_ranking_graph):
+def create_ranking_router(principal_dependency, *, gateway_factory=None, graph_factory=build_ranking_graph, supervisor=None):
     router = APIRouter(prefix="/internal/ai/v1/journey/ranking")
     pending: dict[UUID, PendingRanking] = {}
 
@@ -79,6 +83,18 @@ def create_ranking_router(principal_dependency, *, gateway_factory=None, graph_f
             raise CoordinationError("SPRING_TIMEOUT", 504, True) from None
         except (ValidationError, ValueError, KeyError, TypeError):
             raise CoordinationError("AGENT_SCHEMA_INVALID", 502) from None
+
+    async def run_ranking(who, workflow_id, graph, key, inputs):
+        async def invoke():
+            result = await execute(graph.ainvoke(inputs, {"configurable": {"thread_id": str(key)}}))
+            return response(key, result)
+
+        if supervisor is None:
+            return await invoke()
+        # 동네 그래프의 도보 질문과 총괄의 매물 선택 중단점은 별도의 체크포인트를 쓴다.
+        return await supervisor.run(who.owner, workflow_id, Step(
+            "ranking", lambda: asyncio.create_task(invoke(), context=Context()),
+        ))
 
     @router.post("")
     async def start(body: StartRanking, who: Principal = Depends(principal_dependency)):
@@ -121,13 +137,11 @@ def create_ranking_router(principal_dependency, *, gateway_factory=None, graph_f
             if item in LABELS and contexts.get(item) not in REFERENCE_ONLY_CONTEXTS
             and item not in (body.request.get("maxWalkMinutes") or {})
         ][:3]
-        result = await execute(graph.ainvoke({"request": body.request, "options": options},
-                                             {"configurable": {"thread_id": str(key)}}))
-        payload = response(key, result)
+        payload = await run_ranking(who, body.workflow_id, graph, key, {"request": body.request, "options": options})
         if payload["status"] == "question":
             if len(pending) >= 128:
                 raise CoordinationError("SERVER_BUSY", 503, True)
-            pending[key] = PendingRanking(who.owner, graph, payload["question"], monotonic() + 600)
+            pending[key] = PendingRanking(who.owner, graph, payload["question"], monotonic() + 600, body.workflow_id)
         return payload
 
     @router.post("/{run_id}/answer")
@@ -140,8 +154,6 @@ def create_ranking_router(principal_dependency, *, gateway_factory=None, graph_f
         if body.answer != "skip" and body.answer not in run.question["choices"]:
             raise CoordinationError("SPRING_CONTEXT_INVALID", 400)
         del pending[run_id]
-        result = await execute(run.graph.ainvoke(Command(resume=body.answer),
-                                                 {"configurable": {"thread_id": str(run_id)}}))
-        return response(run_id, result)
+        return await run_ranking(who, run.workflow_id, run.graph, run_id, Command(resume=body.answer))
 
     return router

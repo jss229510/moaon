@@ -4,6 +4,7 @@
  */
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Skeleton from "../components/Skeleton";
+import { runJourneyEffect } from "../features/journey/journeyOfferClient";
 import { flushSync } from "react-dom";
 import { FiSearch } from "react-icons/fi";
 import maruImage from "../assets/maru-beaver.png";
@@ -946,7 +947,7 @@ async function submitMaruRanking(path, body, token, signal) {
 }
 
 // 통근 조건이 같으면 후속 질문 중에는 1차 후보 요청을 유지합니다.
-function useNeighborhoodCandidates(enabled, city, range, mode, final) {
+function useNeighborhoodCandidates(enabled, city, range, mode, final, workflowId) {
   const { unit, value } = range ?? {};
   const transportMode = transportModes[mode];
   const commute = useMemo(() => {
@@ -980,7 +981,9 @@ function useNeighborhoodCandidates(enabled, city, range, mode, final) {
     const token = streaming ? getMaruAccessToken() : null;
     if (token) {
       graphRequest.current = controller;
-      submitMaruRanking(maruRankingPath, { request }, token, controller.signal).then(payload => {
+      runJourneyEffect(controller.signal, () =>
+        submitMaruRanking(maruRankingPath, { request, workflow_id: workflowId }, token, controller.signal)
+      ).then(payload => {
         if (controller.signal.aborted) return;
         setResult(payload.status === "question"
           ? { request, status: "question", rows: emptyCandidates, pending: payload }
@@ -1034,7 +1037,7 @@ function useNeighborhoodCandidates(enabled, city, range, mode, final) {
       if (!controller.signal.aborted) setResult({ request, status: "error", rows: emptyCandidates });
     });
     return () => controller.abort();
-  }, [request, attempt]);
+  }, [request, attempt, workflowId]);
 
   if (!request) return { status: "idle", rows: emptyCandidates };
   if (result?.request !== request) return { status: "loading", rows: emptyCandidates };
@@ -2713,7 +2716,7 @@ export default function AiRecommendationPage({ flow, onFlowChange, onBack, onSav
       loadKakaoMaps().catch(() => {});
     }
   }, [started, centumOnly, isPreferenceQuestion, done]);
-  const finalResult = useNeighborhoodCandidates(started && centumOnly && done, city, range, mode, requestedFinal);
+  const finalResult = useNeighborhoodCandidates(started && centumOnly && done, city, range, mode, requestedFinal, agentRequest?.workflowId);
   const final = finalResult.walkLimits && requestedFinal
     ? { ...requestedFinal, maxWalkMinutes: finalResult.walkLimits } : requestedFinal;
   const showQuietReference = final?.preferences.includes("AWAY_FROM_MAJOR_ROADS") ?? false;

@@ -1,0 +1,40 @@
+.agent-dialog[data-contract] {
+  width: min(420px, calc(100% - 32px));
+  height: min(640px, calc(100dvh - 40px));
+}
+.contract-thread, .contract-reports { display: flex; flex-direction: column; flex: none; gap: 12px; min-width: 0; }
+.contract-thread > div:empty { display: none; }
+.contract-thread[hidden] { display: none; }
+.saved-lease .agent-action { text-align: left; max-width: 100%; overflow-wrap: anywhere; }
+.saved-lease ul { list-style: disc; margin: 6px 0; padding-left: 18px; }
+.saved-lease li + li, .saved-lease p + p { margin-top: 6px; }
+.saved-lease details { margin: 6px 0; color: var(--color-text-secondary); }
+.saved-lease summary { font-size: 13px; }
+.contract-thread[data-first="risk"] [data-part="risk"],
+.contract-thread[data-first="summary"] [data-part="summary"],
+.contract-thread[data-first="progress"] [data-part="progress"],
+.contract-thread[data-first="files"] [data-part="progress"],
+.contract-thread[data-first="files"] .contract-files-report { order: -1; }
+.contract-report.agent-reply { width: 100%; max-width: 100%; line-height: 1.6; }
+.contract-report h3, .contract-report h4 { margin: 0 0 6px; font-size: 16px; }
+.contract-report h4 { margin-top: 16px; font-size: 14px; }
+.contract-report > h3 { display: flex; justify-content: space-between; gap: 10px; }
+.contract-report > h3 strong { color: var(--color-primary-strong); }
+.contract-report progress { width: 100%; height: 8px; margin: 8px 0; accent-color: var(--color-primary-strong); }
+.contract-report summary { padding: 9px 0; font-weight: 700; cursor: pointer; }
+.contract-report details { border-top: 1px solid var(--color-border); padding: 2px 0; }
+.contract-report small, .contract-report .contract-muted, .contract-report .doc-disclaimer {
+  display: block; margin: 6px 0; color: var(--color-text-muted); font-size: 13px;
+}
+.contract-report .contract-entry { margin-bottom: 9px; }
+.contract-entry > b { display: block; }
+.contract-entry[data-status="VERIFIED"] b { color: #196648; }
+.contract-entry[data-status="MANUAL"] b { color: #305fa2; }
+.contract-report .doc-analysis-fields, .contract-report .doc-warnings li { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.contract-report .doc-analysis-fields > div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; padding: 8px; }
+.contract-report .doc-analysis-fields b, .contract-report .doc-analysis-box h3 { font-size: 14px; }
+.contract-report .doc-analysis-box { margin-block: 10px; padding: 12px; }
+.contract-report .doc-warnings button { grid-area: auto; justify-self: start; }
+.contract-report .doc-warnings li { display: grid; }
+.contract-report.risk-result ul { list-style: disc; margin: 6px 0; padding-left: 20px; }
+.contract-report.risk-result > strong { display: block; margin-block: 10px; }

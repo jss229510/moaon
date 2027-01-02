@@ -66,15 +66,19 @@ public class DocumentRiskController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
     }
 
+    record ReviewScope(@jakarta.validation.constraints.Size(max=500) String userRequest,
+            @jakarta.validation.constraints.Size(max=12) java.util.List<@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max=40) String> excludedTopics) {}
+
     @PostMapping("/risk-jobs/{requestId}")
     public ResponseEntity<JsonNode> submit(@RequestHeader(value="Authorization", required=false) String authorization,
-            @PathVariable String fileId, @PathVariable UUID requestId) {
-        return client.forward(owner(authorization, fileId), authorization, fileId, requestId, true);
+            @PathVariable String fileId, @PathVariable UUID requestId,
+            @jakarta.validation.Valid @RequestBody(required=false) ReviewScope scope) {
+        return client.forward(owner(authorization, fileId), authorization, fileId, requestId, true, scope);
     }
 
     @GetMapping("/risk-jobs/{jobId}")
     public ResponseEntity<JsonNode> status(@RequestHeader(value="Authorization", required=false) String authorization,
             @PathVariable String fileId, @PathVariable UUID jobId) {
-        return client.forward(owner(authorization, fileId), authorization, fileId, jobId, false);
+        return client.forward(owner(authorization, fileId), authorization, fileId, jobId, false, null);
     }
 }

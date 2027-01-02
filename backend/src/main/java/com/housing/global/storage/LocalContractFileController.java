@@ -40,9 +40,8 @@ public class LocalContractFileController {
             @JsonInclude(JsonInclude.Include.NON_NULL) JsonNode observations) {}
     public record StatusChange(String status, String revisionRequest) {}
 
-    private UploadedFile describe(DocumentReviewEntity row, JsonNode targets) {
+    private UploadedFile describe(DocumentReviewEntity row, DocumentProgress progress) {
         var result = files.details(row);
-        var progress = files.progress(row,targets);
         var observations = progress.detailedAnalysisAllowed() && result.at("/verification/confirmed").asBoolean(false)
                 && (progress.documentTypeCode() == DocumentType.REAL_ESTATE_REGISTER
                     || progress.documentTypeCode() == DocumentType.BUILDING_REGISTER)
@@ -56,7 +55,9 @@ public class LocalContractFileController {
     public List<UploadedFile> list(@RequestHeader(value="Authorization",required=false) String authorization) {
         String login = currentUserId(authorization);
         var targets = files.targets(login);
-        return files.listUploads(login).stream().map(row -> describe(row,targets)).toList();
+        var uploads = files.listUploads(login);
+        var progress = files.uploadProgress(uploads, targets);
+        return uploads.stream().map(row -> describe(row,progress.get(row.getId()))).toList();
     }
 
     @GetMapping("/checklist")
@@ -92,7 +93,7 @@ public class LocalContractFileController {
                                 @RequestBody DocumentDraftService.Confirmation request) {
         String login = currentUserId(authorization);
         var row = drafts.confirm(login,request,draft -> files.archive(login,draft,request));
-        return describe(row,files.targets(login));
+        return describe(row,files.progress(row,files.targets(login)));
     }
 
     @PutMapping("/{fileId}/status")

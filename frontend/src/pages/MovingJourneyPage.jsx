@@ -270,7 +270,7 @@ function HomeCard({ entry, picked, onPick, onEdit, onRemove }) {
 }
 
 export default function MovingJourneyPage({
-  view, onViewChange, onBack, plan, onUpdate, onMaru, onSupport, onDocuments, policySavePending, agentRequest, documentPoint, onDocumentPoint, taskId, taskDetail, onTaskDetail,
+  view, onViewChange, onBack, plan, onUpdate, onMaru, onSupport, onDocuments, onSearchWorkRegion, policySavePending, agentRequest, documentPoint, onDocumentPoint, contractChat, taskId, taskDetail, onTaskDetail,
   demo, onExitDemo, onImportListings, recommendingRegion, onRecommendHomes, renderRankedListings, embedded = false, onMyPage,
   // 마이페이지 "이사 일정·현황" 아래쪽에 이사 체크리스트를 그리는 함수
   renderChecklist = null,
@@ -585,8 +585,8 @@ export default function MovingJourneyPage({
           {/* 마이페이지(embedded)의 이사 준비·입주 후 관리는 마이페이지 제목이 같은 이름이라 단계 제목을 숨깁니다. */}
           {embedded && view >= 4 ? null : view === 3 ? <PageHeader title="안전한 계약" description={selected ? `${selected.title}의 계약 전 확인 사항과 서류를 검토하세요.` : "계약 전 확인 사항과 서류를 검토하세요."} /> : <PageHeader title={view === 6 ? "주거지원 맞춤 분석" : view <= 2 ? "맞춤 주거 탐색" : stageNames[view]} description={`${view === 6 ? "선택한 주거지의 정책과 신청 조건" : stageNames[view]} 내용을 확인하세요.`} />}
           <div className="journey-stage-content">
-          {view === 1 && !demo && !embedded && <JourneyOfferSearch agentRequest={agentRequest} onPick={selectAgentHome}
-            batch={taskDetail?.batch} onBatch={batch => onTaskDetail?.({ batch })} />}
+          {view === 1 && !demo && !embedded && <JourneyOfferSearch onSearchRegion={onSearchWorkRegion} onPick={selectAgentHome}
+            batch={taskDetail?.batch} />}
           {view === 1 && (rankedFlow ? renderRankedListings(area.maruSearch) : <>
             {area ? <>
               <section className="journey-found-region" aria-label="마루와 정한 동네">
@@ -662,7 +662,7 @@ export default function MovingJourneyPage({
             }))} taskId={taskId} taskDetail={taskDetail} onTaskDetail={onTaskDetail} agentRequest={agentRequest} key={`${region}:${selected?.id || "none"}:${taskId || ""}`} home={selected} area={area} conditions={conditions} demo={demo} savePending={policySavePending} onChooseHome={() => goTo(2)} onConditions={onMaru} />
           </>}
           {view >= 3 && view <= 5 && <>
-            {view === 3 && (demo ? <DemoContract key={selected?.id ?? "empty"} home={selected} /> : <DocumentsPage key={JSON.stringify(agentRequest ?? null)} embedded documentPoint={documentPoint} onDocumentPoint={onDocumentPoint} agentRequest={agentRequest} onPolicies={onSupport}>{contractReview}</DocumentsPage>)}
+            {view === 3 && (demo ? <DemoContract key={selected?.id ?? "empty"} home={selected} /> : <DocumentsPage key={JSON.stringify(agentRequest ?? null)} embedded contractChat={contractChat} documentPoint={documentPoint} onDocumentPoint={onDocumentPoint} agentRequest={agentRequest} onPolicies={onSupport}>{contractReview}</DocumentsPage>)}
             {selected ? <>
               {view !== 3 && <p className="journey-meta">선택한 집 · {selected.title}</p>}
               {view === 3 && demo && selected.question && <details className="journey-compact"><summary>집 비교에서 적은 질문</summary><p>{selected.question}</p></details>}

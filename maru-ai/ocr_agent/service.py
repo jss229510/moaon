@@ -90,6 +90,12 @@ async def analyze_confirmed_lease(
 async def analyze_converted_lease(converted: LeaseConversion, *, client: LeaseInferenceClient) -> DocumentResult:
     """즉시 호출과 백그라운드 작업에서 동일한 결과 형식을 사용한다."""
     findings = await client.analyze(converted)
+    if converted.included or converted.excluded:
+        findings = [finding for finding in findings if finding.rule_id not in converted.excluded
+                    and (not converted.included or finding.rule_id in converted.included)]
+        if not findings:
+            return DocumentResult(summary="요청한 범위에서 확인할 수 있는 특약 분석 결과가 없어요.",
+                                  checks=["해당 조항과 예외 조건을 원문에서 확인해 주세요."])
     if not findings:
         return DocumentResult(summary="분석할 특약이 없어요.", checks=["계약서의 특약란이 빠지지 않았는지 확인해 주세요."])
 
@@ -104,7 +110,8 @@ async def analyze_converted_lease(converted: LeaseConversion, *, client: LeaseIn
             level = "높은 위험" if finding.level == "HIGH_RISK" else "주의"
             warnings.append(f"{title} · {level}")
     return DocumentResult(
-        summary=f"특약 {len(findings)}개 묶음에서 주의 또는 높은 위험 {len(warnings)}건, 판단 보류 {len(checks)}건을 찾았어요.",
+        summary=("요청한 범위에서 " if converted.included or converted.excluded else "")
+                + f"특약 {len(findings)}개 묶음에서 주의 또는 높은 위험 {len(warnings)}건, 판단 보류 {len(checks)}건을 찾았어요.",
         warnings=warnings, checks=checks,
     )
 

@@ -92,7 +92,7 @@ class Orchestrator:
                 state.pending_conditions = None
         return state
 
-    async def saved_home_policies(self, principal, selected_id, user_request=None, policy_topic=None, excluded_topics=None):
+    async def saved_home_policies(self, principal, selected_id, user_request=None, policy_topic=None, excluded_topics=None, *, topic_required=False):
         # 지도에서 담은 집에는 검색 대화 ID가 없다. 서버에 저장된 본인의 현재 선택과 조건만 사용한다.
         def inputs(context):
             matches = [home for home in context.properties if home.id == selected_id]
@@ -114,7 +114,7 @@ class Orchestrator:
         # 독립 조회의 추적 ID는 하위 에이전트 계약에만 사용하고 대화·선택 상태는 변경하지 않는다.
         call = AgentCall(request_id=uuid4(), conversation_id=uuid4(), condition_version=0,
                          agent=Agent.POLICY, intent=Intent.POLICY, conditions=criteria, property=home,
-                         user_request=user_request, policy_topic=policy_topic, excluded_topics=excluded_topics or [])
+                         user_request=user_request, policy_topic=policy_topic, topic_required=topic_required, excluded_topics=excluded_topics or [])
         reply = await self.agents.execute(call)
         if inputs(await self._context(principal)) != (home, criteria, consent):
             raise CoordinationError("SELECTED_HOME_CHANGED", 409)
@@ -694,7 +694,7 @@ class Orchestrator:
         criteria.region = home.region
         call = AgentCall(request_id=turn.request_id, conversation_id=state.id, condition_version=state.condition_version,
                          agent=Agent.POLICY, intent=Intent.POLICY, conditions=criteria, property=home,
-                         user_request=turn.journey.user_request, policy_topic=turn.journey.policy_topic, excluded_topics=turn.journey.excluded_topics)
+                         user_request=turn.journey.user_request, policy_topic=turn.journey.policy_topic, topic_required=turn.journey.topic_required, excluded_topics=turn.journey.excluded_topics)
         reply = await self.agents.execute(call)
         return self._reply(state, turn, call.intent, reply.status, "선택한 매물 기준 정책 분석 결과입니다.",
                            data={**reply.data, "selected_property": home.model_dump(mode="json")}, missing_fields=reply.missing_fields)

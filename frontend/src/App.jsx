@@ -108,6 +108,13 @@ function getStoredProperty() {
 
 const navigationKey = "passNavigation";
 
+function carryJourneyRequest(previous, agent) {
+  if (!previous || !agent) return null;
+  const request = { ...previous, agent };
+  if (previous.agent === "homes" && agent === "policy") delete request.text;
+  return request;
+}
+
 function completedEntry(entry) {
   const request = entry.agentRequest && { ...entry.agentRequest };
   if (request) delete request.text;
@@ -148,6 +155,7 @@ function App() {
   const [navigation, setNavigation] = useState(createInitialNavigation);
   const navigationRef = useRef(navigation);
   const journeyTransition = useRef(null);
+  const [contractChat, setContractChat] = useState(null);
   const page = useRef(null);
   const { step, journeyView, maruFlow, demoMode } = navigation;
   const selectedProperty = properties.find(property => property.id === navigation.propertyId) ?? properties[0];
@@ -370,7 +378,7 @@ function App() {
       ? readSavedJourney()?.agentRequest
       : current.agentRequest;
     const agent = journeyAgent("moving-journey", view);
-    enterJourneyScreen("moving-journey", { journeyView: view, agentRequest: previous && agent ? { ...previous, agent } : null, demoMode: view !== -1 && Boolean(navigationRef.current.demoMode) });
+    enterJourneyScreen("moving-journey", { journeyView: view, agentRequest: carryJourneyRequest(previous, agent), demoMode: view !== -1 && Boolean(navigationRef.current.demoMode) });
   };
 
   const resumeKey = authUser && `maru:last-journey:${authUser.userId}`;
@@ -427,11 +435,15 @@ function App() {
     const current = navigationRef.current;
     if (current.demoMode || current.taskId !== navigation.taskId || current.step !== navigation.step ||
         current.journeyView !== navigation.journeyView || (passive && current.taskDetail?.completed)) return null;
-    const fresh = !current.taskId || current.taskDetail?.completed;
-    const taskId = fresh ? newTaskId() : current.taskId;
-    const previous = fresh ? {} : current.taskDetail || {};
+    const previous = current.taskDetail?.completed ? {} : current.taskDetail || {};
     const patch = typeof changes === "function" ? changes(previous) : changes;
-    navigate(current.step, { taskId, taskDetail: { ...previous, ...patch } }, true);
+    // A집 저장 확인이 늦게 도착해도 B집의 비교 선택을 완료 처리하지 않는다.
+    // 작업 영수증만 분리하고 검색부터 이어진 workflowId는 그대로 유지한다.
+    const submittedHome = taskHomeGroup?.homeTaskReceipts?.[current.taskId];
+    const changedHome = submittedHome && patch?.pickedId && patch.pickedId !== submittedHome;
+    const fresh = !current.taskId || current.taskDetail?.completed || changedHome;
+    const taskId = fresh ? newTaskId() : current.taskId;
+    navigate(current.step, { taskId, taskDetail: { ...(fresh ? {} : previous), ...patch } }, true);
     if (beforeLeaving) checkpointTask(navigationRef.current, navigationRef.current.taskDetail);
     return taskId;
   }
@@ -496,13 +508,20 @@ function App() {
   };
 
   const openJourneyAgent = (agent, agentRequest = null, taskId = null) => {
+    if (agent === "moving" || agent === "move-in") {
+      openJourney(agent === "moving" ? 4 : 5);
+      return;
+    }
     const task = taskId ? { taskId, taskDetail: null } : {};
     const previous = navigationRef.current.agentRequest;
     if (!agentRequest && agent === "homes" && !navigationRef.current.demoMode) {
       agentRequest = { agent, searchMode: "choose", text: "동네·매물 찾기", region: previous?.region, rent_manwon: previous?.rent_manwon, deposit_manwon: previous?.deposit_manwon };
-    } else if (!agentRequest && activeAgent && previous) agentRequest = { ...previous, agent };
+    } else if (!agentRequest && activeAgent) agentRequest = carryJourneyRequest(previous, agent);
     if (agent === "homes") {
       const current = navigationRef.current;
+      if (agentRequest && !agentRequest.workflowId && !current.demoMode) {
+        agentRequest = { ...agentRequest, workflowId: newTaskId() };
+      }
       if (!agentRequest && current.step === "journey-analysis") return;
       if (!agentRequest && current.step === "moving-journey" && [1, 2].includes(current.journeyView)) return;
       enterJourneyScreen("journey-analysis", { ...task, demoMode: Boolean(current.demoMode), agentRequest, maruFlow: { ...(agentRequest ? {} : current.maruFlow), started: true } });
@@ -782,7 +801,8 @@ function App() {
         <Suspense fallback={<PageSkeleton navigation={navigation} />}>
         {waitingForPlan && (journeyError ? <p role="status">저장한 이사계획을 확인한 후 편집할 수 있어요.</p>
           : step !== "mypage" && <PageSkeleton navigation={navigation} label="이사계획을 불러오고 있어요." />)}
-        {!waitingForPlan && (journeyHome || activeAgent) && <JourneyWelcome activeAgent={activeAgent}
+        {!waitingForPlan && (journeyHome || activeAgent) && <JourneyWelcome activeAgent={activeAgent} onContractChat={setContractChat}
+          contractExclusions={activeAgent === "contract" ? navigation.agentRequest?.excluded_topics : null}
           currentTaskId={navigation.taskId} regions={journeyPlan.regions} demo={demoMode} onResumeTask={resumeTask} onSelectAgent={openJourneyAgent} onOpenChatHome={() => openJourney(-1)} page={page} transitionRef={journeyTransition} />}
         {step === "landing" && (
           <LandingPage properties={properties} onStartAnalysis={resumeJourney} hasJourney={Boolean(isJourneyStateHydrated && journeyPlan.area)}
@@ -797,6 +817,7 @@ function App() {
         />}
         {!waitingForPlan && step === "moving-journey" && !journeyHome && (
           <MovingJourneyPage
+            contractChat={activeAgent === "contract" && !demoMode ? contractChat : null}
             view={[0, 4, 5].includes(journeyView) ? 1 : journeyView}
             onMyPage={() => navigate("mypage", { section: "dashboard" })}
             onViewChange={openJourney}
@@ -816,6 +837,9 @@ function App() {
                 journeyImport={{ regionLabel: region, slots: MAX_JOURNEY_HOMES }}
                 onImportToJourney={homes => importRankedHomes(search, homes)} />;
             }}
+            onSearchWorkRegion={region => openJourneyAgent("homes", {
+              ...navigation.agentRequest, agent: "homes", region, searchMode: "direct", text: region + " 근무 지역 기준 매물 찾기",
+            }, newTaskId())}
             onRecommendHomes={demoMode ? undefined : () => journeyPlan.area && recommendHomes(journeyPlan.area)}
             onExitDemo={() => openJourney(-1)}
             plan={demoMode ? demoPlan : journeyPlan}

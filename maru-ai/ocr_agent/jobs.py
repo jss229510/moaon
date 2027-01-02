@@ -33,6 +33,7 @@ class _Job:
     stage: str
     item_id: str
     pending: LeaseConversion | PropertyConversion | None
+    scope: tuple[frozenset[str], frozenset[str]]
     request_ids: set[UUID] = field(default_factory=set)
     task: asyncio.Task | None = None
     expiry: asyncio.TimerHandle | None = None
@@ -52,17 +53,21 @@ class LeaseJobs:
         self._closed = False
 
     def submit(self, *, owner: str, document: Document, upload: dict, as_of: date,
-               request_id: UUID | None = None) -> LeaseJobStatus:
+               request_id: UUID | None = None, user_request: str | None = None, excluded_topics=()) -> LeaseJobStatus:
         """접수 전에 확정 여부와 개인정보를 검사한다. 모델 응답은 기다리지 않는다."""
         if self._closed:
             raise CoordinationError("AGENT_UNAVAILABLE", 503)
         if not owner or not owner.strip():
             raise CoordinationError("USER_CONTEXT_REQUIRED", 401)
         converted = convert_document(upload, document=document, as_of=as_of)
+        scope = (frozenset(), frozenset())
+        if isinstance(converted, LeaseConversion):
+            converted = converted.scoped(user_request, excluded_topics)
+            scope = (converted.included, converted.excluded)
         if request_id is not None:
             for job in self._jobs.values():
                 if job.owner == owner and request_id in job.request_ids:
-                    if job.document_id != document.id:
+                    if job.document_id != document.id or job.scope != scope:
                         raise CoordinationError("REQUEST_ID_REUSED", 409)
                     return self.get(job.reply.job_id, owner=owner, document=document)
         # 검사부터 등록까지 await 없이 처리해 중복 클릭으로 추론이 겹치지 않게 한다.
@@ -82,7 +87,7 @@ class LeaseJobs:
         loop = asyncio.get_running_loop()
         name = NAMES[converted.document_type] if isinstance(converted, PropertyConversion) else "계약서 특약"
         reply = LeaseJobStatus(job_id=uuid4(), status="PROCESSING", message=f"{name} 분석 중입니다.")
-        job = _Job(owner, document.id, reply, document.checklist_stage, document.item_id, converted)
+        job = _Job(owner, document.id, reply, document.checklist_stage, document.item_id, converted, scope)
         if request_id is not None:
             job.request_ids.add(request_id)
         self._jobs[reply.job_id] = job

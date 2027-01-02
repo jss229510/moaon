@@ -8,6 +8,7 @@ from uuid import UUID
 
 import httpx
 from fastapi import APIRouter, Depends, Path, Response
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.orchestration.errors import CoordinationError
 from app.orchestration.gateway import Principal, origin
@@ -19,6 +20,12 @@ from .models import Document
 
 FileId = Annotated[str, Path(pattern=r"^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\.pdf$")]
 KST = timezone(timedelta(hours=9))
+
+
+class ReviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    userRequest: str | None = Field(default=None, max_length=500)
+    excludedTopics: list[Annotated[str, Field(min_length=1, max_length=40)]] | None = Field(default=None, max_length=12)
 
 
 class RiskReply(LeaseJobStatus):
@@ -81,11 +88,12 @@ def create_ocr_router(principal, *, client=None, transport=None):
 
     @router.post("/{file_id}/risk-jobs/{request_id}", status_code=202)
     async def submit(file_id: FileId, request_id: UUID, response: Response,
-                     who: Principal = Depends(principal)) -> RiskReply:
+                     scope: ReviewRequest | None = None, who: Principal = Depends(principal)) -> RiskReply:
         document, upload = await _owned(who, file_id, evidence=True, transport=transport)
         try:
             reply = jobs.submit(owner=who.owner, document=document, upload=upload, request_id=request_id,
-                                as_of=datetime.now(KST).date())
+                                as_of=datetime.now(KST).date(), user_request=scope.userRequest if scope else None,
+                                excluded_topics=(scope.excludedTopics or []) if scope else ())
         except LeaseConversionError:
             raise CoordinationError("INVALID_REQUEST", 422) from None
         response.headers["Cache-Control"] = "no-store"

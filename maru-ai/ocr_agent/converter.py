@@ -2,7 +2,7 @@
 import json
 import re
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from typing import TYPE_CHECKING, Annotated, Literal
 
@@ -51,11 +51,46 @@ class LeaseFields(BaseModel):
         return self
 
 
+_LEASE_TOPICS = {
+    "CONTRACT_001": ("수리", "수선", "보수공사", "하자", "고장", "교체"),
+    "CONTRACT_002": ("원상복구", "원상회복", "훼손"),
+    "CONTRACT_003": ("관리비", "월세", "사용료"),
+    "CONTRACT_004": ("위약금", "손해배상"),
+    "CONTRACT_005": ("보증금",),
+    "CONTRACT_006": ("연체", "해지"),
+    "CONTRACT_007": ("계약기간", "갱신"),
+    "CONTRACT_008": ("면책", "사용불가"),
+    "CONTRACT_009": ("중개보수", "중개수수료", "복비"),
+    "CONTRACT_010": ("전입신고", "확정일자"),
+}
+
+
+def lease_topics(text: str) -> frozenset[str]:
+    compact = "".join(text.split())
+    return frozenset(rule for rule, terms in _LEASE_TOPICS.items() if any(term in compact for term in terms))
+
+
 @dataclass(frozen=True, repr=False)
 class LeaseConversion:
     as_of: date
     lease: LeaseFields
     groups: tuple[tuple[str, ...], ...]
+    included: frozenset[str] = frozenset()
+    excluded: frozenset[str] = frozenset()
+
+    def scoped(self, request, excluded_topics):
+        excluded = frozenset().union(*(lease_topics(term) for term in excluded_topics))
+        included = lease_topics(request or "") - excluded
+        if not included and not excluded:
+            return self
+        def relevant(group):
+            topics = lease_topics(" ".join(group))
+            return bool(topics & included) if included else not topics or bool(topics - excluded)
+        fields = self.lease.model_dump(exclude_unset=True)
+        if "CONTRACT_005" in excluded:
+            fields.pop("depositWon", None)
+        return replace(self, lease=LeaseFields(**fields), groups=tuple(g for g in self.groups if relevant(g)),
+                       included=included, excluded=excluded)
 
     def model_inputs(self) -> list[dict]:
         # 근거 번호는 학습 데이터와 동일하게 요청별로 E1부터 시작한다.

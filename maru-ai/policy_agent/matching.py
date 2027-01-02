@@ -315,7 +315,18 @@ def excludes_benefit(notice, topics):
     return False
 
 
-def recommend(items: list, home: Property, user: Conditions, *, limit: int = 5, topic: str | None = None, excluded_topics=()) -> list[Policy]:
+def offers_topic(notice: Notice, topic: str) -> bool:
+    keyword = re.sub(r"\s+", "", topic)
+    fields = [re.sub(r"\s+", "", field) for field in (notice.title, notice.benefit or "")]
+    if keyword in {"월세", "월세지원", "임차료", "임차료지원"}:
+        # 임대주택의 월세 조건 언급과 임차료 자체를 지원하는 혜택을 구분한다.
+        return any(re.search(r"(?:월세|임차료|임대료)(?:비용|금|액)?(?:를|을)?(?:일부|한시|특별|직접)?(?:지원|보조|지급)", field)
+                   for field in fields) or bool(explicit_cash_benefit(notice).get("monthly_support_won"))
+    return bool(keyword) and any(keyword in field for field in fields)
+
+
+def recommend(items: list, home: Property, user: Conditions, *, limit: int = 5, topic: str | None = None,
+              topic_required: bool = False, excluded_topics=()) -> list[Policy]:
     if not province(home.region):
         return []
     today = date.today()
@@ -329,14 +340,15 @@ def recommend(items: list, home: Property, user: Conditions, *, limit: int = 5, 
         if result:
             if excludes_benefit(notice, excluded_topics):
                 continue
-            ranked.append(result)
-    ranked.sort(key=lambda pair: (-pair[0], -pair[1].evidence[0].as_of.toordinal(), pair[1].id))
-    if topic:
-        # 자격 판단은 유지하고 요청한 주제가 제목에 있는 공고를 먼저 보여 준다.
-        ranked.sort(key=lambda pair: topic.replace(" ", "") not in pair[1].title.replace(" ", ""))
+            matches = bool(topic) and offers_topic(notice, topic)
+            if topic_required and not matches:
+                continue
+            score, policy = result
+            ranked.append((matches, score, policy))
+    ranked.sort(key=lambda row: (not row[0], -row[1], -row[2].evidence[0].as_of.toordinal(), row[2].id))
     unique = {}
     seen = set()
-    for _, policy in ranked:
+    for _, _, policy in ranked:
         key = (re.sub(r"\s+", "", policy.title), str(policy.evidence[0].url))
         if key not in seen and policy.id not in unique:
             unique[policy.id] = policy

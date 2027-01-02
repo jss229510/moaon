@@ -32,7 +32,7 @@ final class DocumentRiskClient {
         this.token = token;
     }
 
-    ResponseEntity<JsonNode> forward(String owner, String authorization, String fileId, UUID id, boolean submit) {
+    ResponseEntity<JsonNode> forward(String owner, String authorization, String fileId, UUID id, boolean submit, DocumentRiskController.ReviewScope scope) {
         if (token.length() < 32 || port < 1 || port > 65535)
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
         var path = "/internal/ai/v1/ocr/" + fileId + "/risk-jobs/" + id;
@@ -42,7 +42,11 @@ final class DocumentRiskClient {
                     .header("Authorization", "Bearer " + token)
                     .header("X-Authenticated-User", owner)
                     .header("X-User-Authorization", authorization);
-            if (submit) request.POST(HttpRequest.BodyPublishers.noBody());
+            if (submit) {
+                if (scope == null) request.POST(HttpRequest.BodyPublishers.noBody());
+                else request.header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofByteArray(mapper.writeValueAsBytes(scope)));
+            }
             var response = http.send(request.build(), HttpResponse.BodyHandlers.ofByteArray());
             int status = response.statusCode();
             if (status != 200 && status != 202) {

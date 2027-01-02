@@ -82,6 +82,29 @@ def test_submit_returns_before_model_and_repeated_click_reuses_job():
     asyncio.run(exercise())
 
 
+def test_scoped_lease_job_uses_only_repair_evidence_and_keeps_request_identity():
+    async def exercise():
+        from ocr_agent.risk_analyzer import Finding
+        client = AsyncMock()
+        client.analyze.return_value = [Finding(rule_id="CONTRACT_001", subject_ref="E1", level="CAUTION",
+                                               evidence_refs=["E1"], reference_ids=["L11"], missing_facts=[])]
+        jobs = LeaseJobs(client)
+        req = request()
+        req["upload"]["fields"].update(depositWon=1000000,
+                                      specialClauses="1. 보증금은 퇴거일에 반환한다.\n2. 수리비는 임차인이 부담한다.")
+        uid = uuid4()
+        ticket = jobs.submit(**req, request_id=uid, user_request="보증금 말고 수리 조항만 봐줘", excluded_topics=["보증금"])
+        done = await finished(jobs, ticket, req)
+        assert done.status == "COMPLETED" and "수선 의무" in done.result.warnings[0]
+        payload, = client.analyze.await_args.args[0].model_inputs()
+        assert "depositWon" not in payload["lease"]
+        assert [e["text"] for e in payload["evidence"]] == ["수리비는 임차인이 부담한다."]
+        with pytest.raises(CoordinationError, match="REQUEST_ID_REUSED"):
+            jobs.submit(**req, request_id=uid)
+        await jobs.aclose()
+    asyncio.run(exercise())
+
+
 def test_ownership_and_eligibility_checked_before_submit_and_read():
     async def exercise():
         client = AsyncMock()

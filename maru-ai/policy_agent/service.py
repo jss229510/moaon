@@ -70,13 +70,13 @@ def policy_adapter(spring: str, *, transport: httpx.AsyncBaseTransport | None = 
         if source:
             items = [row for row in items if isinstance(row, dict) and row.get("source") == source]
         if mode == "basic":
-            policies = recommend(items, home, call.conditions, topic=call.policy_topic, excluded_topics=call.excluded_topics)
+            policies = recommend(items, home, call.conditions, topic=call.policy_topic, topic_required=call.topic_required, excluded_topics=call.excluded_topics)
         else:
-            policies = await search.run(items, home, call.conditions, started, topic=call.policy_topic, excluded_topics=call.excluded_topics)
+            policies = await search.run(items, home, call.conditions, started, topic=call.policy_topic, topic_required=call.topic_required, excluded_topics=call.excluded_topics)
         if not policies:
             return AgentReply(**context, status="empty")
         result = PolicyResult(policies=policies)
         return AgentReply(**context, status="ok", data=result.model_dump(mode="json"))
 
-    version = "policy-v1" if mode == "basic" else f"policy-v2-{mode}"
+    version = f"policy-v3-{mode}"
     return Adapter(run, version=f"{version}-{source}" if source else version)

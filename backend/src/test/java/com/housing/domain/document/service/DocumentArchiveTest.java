@@ -2,6 +2,7 @@ package com.housing.domain.document.service;
 
 import com.housing.domain.document.service.DocumentDraftService.*;
 import com.housing.domain.document.enums.*;
+import com.housing.domain.document.repository.ChecklistItemRepository;
 import com.housing.domain.user.entity.UserEntity;
 import com.housing.domain.user.repository.UserRepository;
 import com.housing.global.auth.LocalAuthService;
@@ -29,6 +30,7 @@ class DocumentArchiveTest {
     @Autowired UserRepository users;
     @Autowired PasswordEncoder encoder;
     @Autowired DocumentFileService files;
+    @Autowired ChecklistItemRepository checklist;
     @Autowired ObjectMapper mapper;
     @Autowired WebApplicationContext context;
     @Autowired LocalAuthService auth;
@@ -91,6 +93,37 @@ class DocumentArchiveTest {
         mvc.perform(put("/api/my/state/documents").header("Authorization",token)
                 .contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isOk());
         mvc.perform(get(path).header("Authorization",token)).andExpect(status().isConflict());
+    }
+
+    @Test
+    void chatReadsOnlyOwnedCompletedLeaseFromChecklistWithoutRerunningAnalysis() throws Exception {
+        var mvc = MockMvcBuilders.webAppContextSetup(context).build();
+        String owner = user(), other = user();
+        String token = "Bearer " + auth.login(owner, "test-only").token();
+        String stranger = "Bearer " + auth.login(other, "test-only").token();
+        String path = "/api/my/contract-files";
+        var type = DocumentDraftService.classify("주택임대차표준계약서\n보증금\n차임");
+        var file = files.archive(owner, new Draft("draft", 0, "2", type, Map.of(), MASKED),
+                new Confirmation("draft", 0, true, Map.of(), null));
+        var item = checklist.findAllByDocumentReviewIdOrderByDisplayOrderAsc(file.getId()).get(0);
+        var detail = path + "/" + file.getStoredFileName() + "/analysis";
+        var result = """
+                {"deposit":"1,000만 원","monthlyRent":"55만 원","warnings":[{"message":"수리비 확인","evidence":"수리 특약"}]}
+                """;
+        item.review("COMPLETED", result);
+        checklist.saveAndFlush(item);
+        mvc.perform(get(path).header("Authorization", token)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].progress.analysisStatus").value("COMPLETED"))
+                .andExpect(jsonPath("$[0].analysisResult").doesNotExist());
+        mvc.perform(get(detail).header("Authorization", token)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.deposit").value("1,000만 원"))
+                .andExpect(jsonPath("$.warnings[0].message").value("수리비 확인"));
+        mvc.perform(get(path).header("Authorization", stranger)).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get(detail).header("Authorization", stranger)).andExpect(status().isNotFound());
+        mvc.perform(get(detail)).andExpect(status().isUnauthorized());
+        item.review("PROCESSING", result);
+        checklist.saveAndFlush(item);
+        mvc.perform(get(detail).header("Authorization", token)).andExpect(status().isNotFound());
     }
 
     @Test

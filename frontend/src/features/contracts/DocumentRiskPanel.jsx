@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { apiRequest } from "../../utils/apiClient";
 import { filesPath, states } from "./documentReview";
 import "./DocumentRiskPanel.css";
@@ -27,7 +28,7 @@ function failure(status) {
   }
 }
 
-function RiskRun({ file, title, busy }) {
+function RiskRun({ file, title, busy, scope, chat }) {
   const [ticket, setTicket] = useState(null);
   const [error, setError] = useState("");
   const [running, setRunning] = useState(false);
@@ -52,13 +53,14 @@ function RiskRun({ file, title, busy }) {
       const end = Date.now() + 325000;
       while (!signal.aborted) {
         const reply = await apiRequest(base + encodeURIComponent(jobId ?? requestId.current),
-          { method: jobId ? "GET" : "POST", signal });
+          { method: jobId ? "GET" : "POST", signal, ...(!jobId && scope && { body: scope }) });
         if (signal.aborted) return;
         if (reply.document_id !== file.fileId || !reply.job_id ||
             (jobId ? reply.job_id !== jobId : reply.request_id !== requestId.current) ||
             !["PROCESSING", "COMPLETED", "FAILED"].includes(reply.status) ||
             (reply.status === "COMPLETED" && !reply.result?.summary)) throw new Error();
         setTicket(reply);
+        if (reply.status === "COMPLETED") chat?.show("risk");
         if (reply.status !== "PROCESSING") {
           requestId.current = null;
           break;
@@ -85,6 +87,14 @@ function RiskRun({ file, title, busy }) {
   };
 
   const result = ticket?.status === "COMPLETED" ? ticket.result : null;
+  const report = result && <div className={chat ? "agent-reply contract-report risk-result" : "risk-result"}>
+    {chat && <><h3>{title} 위험 분석 완료</h3><p>{file.originalName}</p></>}
+    <strong>{result.summary}</strong>
+    {[[result.warnings, "주의할 내용"], [result.checks, "직접 확인할 내용"]].map(([items, heading]) =>
+      items?.length > 0 && <section key={heading}><h4>{heading}</h4>
+        <ul>{items.map((text,i) => <li key={i}>{text}</li>)}</ul></section>)}
+    <p>표시된 내용은 참고용이에요. 원본과 대조해 주세요. 이 결과는 서류함에 저장되지 않아요.</p>
+  </div>;
   return <>
     <p>{title === "임대차계약서" ? "확인한 계약서 특약을" : "확인한 " + title + " 판독 근거를"} 학원 H200 서버의 자체 모델로 분석해요. 원본 파일은 보내지 않아요.</p>
     {!result && <button type="button" className="risk-run" onClick={run} disabled={busy || running}>
@@ -94,25 +104,25 @@ function RiskRun({ file, title, busy }) {
     <div role="status">
       {running && <p>분석을 진행하고 있어요. 모델 준비를 포함해 최대 5분 정도 걸릴 수 있어요.</p>}
       {!running && !error && ticket?.status === "FAILED" && <p>{ticket.message}</p>}
-      {result && <div className="risk-result">
-        <strong>{result.summary}</strong>
-        {[[result.warnings, "주의할 내용"], [result.checks, "직접 확인할 내용"]].map(([items, heading]) =>
-          items?.length > 0 && <section key={heading}><h4>{heading}</h4>
-            <ul>{items.map((text,i) => <li key={i}>{text}</li>)}</ul></section>)}
-        <p>표시된 내용은 참고용이에요. 원본과 대조해 주세요. 이 결과는 서류함에 저장되지 않아요.</p>
-      </div>}
+      {result && (chat ? <>
+        <button type="button" onClick={() => chat.show("risk")}>마루에서 위험 분석 결과 보기</button>
+        {createPortal(report, chat.risk)}
+      </> : report)}
     </div>
     {error && <p role="alert">{error}</p>}
   </>;
 }
 
-export default function DocumentRiskPanel({ stage, files, busy, requested, onRegister, onView }) {
+export default function DocumentRiskPanel({ stage, files, busy, requested, reviewRequest, onRegister, onView, chat }) {
   const [choice, setChoice] = useState("");
   const [selectedId, setSelectedId] = useState("");
   const options = Object.keys(targets).filter(k => targets[k].stage === stage);
   if (!options.length) return null;
   const kind = options.includes(choice) ? choice : options.includes(requested) ? requested : options[0];
   const target = targets[kind];
+  const scope = kind === "lease" && reviewRequest?.text ? JSON.stringify({
+    userRequest: reviewRequest.text, excludedTopics: reviewRequest.excluded_topics ?? [],
+  }) : null;
   const candidates = files.filter(file => eligible(file, target));
   const selected = candidates.find(file => file.fileId === selectedId)
     ?? (!selectedId && candidates.length === 1 ? candidates[0] : null);
@@ -135,7 +145,7 @@ export default function DocumentRiskPanel({ stage, files, busy, requested, onReg
         </select>
         {selected && <button type="button" disabled={busy} onClick={() => onView(selected)}>열람본 보기</button>}
       </div>
-      {selected && <RiskRun key={selected.fileId} file={selected} title={target.title} busy={busy} />}
+      {selected && <RiskRun key={JSON.stringify([selected.fileId, scope])} scope={scope} file={selected} title={target.title} busy={busy} chat={chat} />}
     </>}
   </section>;
 }

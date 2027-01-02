@@ -28,6 +28,11 @@ class DocumentRiskClientTest {
                     return;
                 }
                 boolean submit = "POST".equals(ex.getRequestMethod());
+                if (submit) {
+                    var scope = mapper.readTree(ex.getRequestBody());
+                    assertEquals("보증금 말고 수리 조항만 봐줘", scope.path("userRequest").asString());
+                    assertEquals("보증금", scope.at("/excludedTopics/0").asString());
+                }
                 var body = mapper.createObjectNode().put("request_id",request.toString())
                         .put("job_id",job.toString()).put("document_id",file)
                         .put("status",submit ? "PROCESSING" : "FAILED");
@@ -39,9 +44,10 @@ class DocumentRiskClientTest {
         try {
             server.start();
             var client = new DocumentRiskClient(mapper,server.getAddress().getPort(),token);
-            assertEquals(202,client.forward("user","Bearer test",file,request,true).getStatusCode().value());
-            assertEquals(200,client.forward("user","Bearer test",file,job,false).getStatusCode().value());
-            assertThrows(ResponseStatusException.class,()->client.forward("user","Bearer test",file,UUID.randomUUID(),false));
+            var scope = new DocumentRiskController.ReviewScope("보증금 말고 수리 조항만 봐줘", java.util.List.of("보증금"));
+            assertEquals(202,client.forward("user","Bearer test",file,request,true,scope).getStatusCode().value());
+            assertEquals(200,client.forward("user","Bearer test",file,job,false,null).getStatusCode().value());
+            assertThrows(ResponseStatusException.class,()->client.forward("user","Bearer test",file,UUID.randomUUID(),false,null));
         } finally { server.stop(0); }
     }
 }

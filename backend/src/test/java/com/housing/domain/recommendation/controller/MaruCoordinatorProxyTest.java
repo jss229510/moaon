@@ -63,6 +63,23 @@ class MaruCoordinatorProxyTest {
     }
 
     @Test
+    void forwardsSameOptionalWorkflowIdFromRoutingToSavedHomeAnalysis() throws Exception {
+        UUID workflow = UUID.randomUUID();
+        for (String endpoint : new String[]{"/journey/route", "/policies/selected-home"}) {
+            String fields = endpoint.endsWith("route") ? "\"message\":\"find homes\"" : "\"selectedId\":\"second\"";
+            mvc.perform(post("/api/my/maru" + endpoint).principal(() -> "user-a")
+                            .header("Authorization", "Bearer user-token").contentType(MediaType.APPLICATION_JSON)
+                            .content("{" + fields + ",\"workflowId\":\"" + workflow + "\"}"))
+                    .andExpect(status().isOk());
+        }
+        var captured = ArgumentCaptor.forClass(HttpRequest.class);
+        verify(client, times(2)).send(captured.capture(), any());
+        for (var request : captured.getAllValues()) {
+            assertTrue(body(request).contains("\"workflow_id\":\"" + workflow + "\""));
+        }
+    }
+
+    @Test
     void rejectsInvalidOrUnauthenticatedWelcomeRouteBeforeForwarding() throws Exception {
         mvc.perform(post("/api/my/maru/journey/route").header("Authorization", "Bearer user-token")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"message\":\"hello\"}"))
