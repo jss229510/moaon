@@ -1,6 +1,7 @@
 """사용자별 미완료 여정과 저장 영수증. 완료 행에는 재개 데이터가 남지 않는다."""
 import json
 import re
+from datetime import UTC, datetime
 from typing import Literal
 from uuid import UUID
 
@@ -69,10 +70,12 @@ async def journey_memory(service, who, command):
         if len(payload.encode()) > 65536:
             raise CoordinationError("TASK_TOO_LARGE", 413)
         with service.store._db() as db:
-            db.execute("""INSERT INTO journey_tasks(owner,id,kind,point) VALUES(?,?,?,?)
-                ON CONFLICT(owner,id) DO UPDATE SET point=excluded.point
-                WHERE journey_tasks.point IS NOT NULL AND journey_tasks.kind=excluded.kind""",
-                       (owner, task, p.kind, payload))
+            # 같은 화면의 자동 재저장은 마지막 활동 시각을 바꾸지 않는다.
+            db.execute("""INSERT INTO journey_tasks(owner,id,kind,point,updated_at) VALUES(?,?,?,?,?)
+                ON CONFLICT(owner,id) DO UPDATE SET point=excluded.point, updated_at=excluded.updated_at
+                WHERE journey_tasks.point IS NOT NULL AND journey_tasks.kind=excluded.kind
+                  AND journey_tasks.point <> excluded.point""",
+                       (owner, task, p.kind, payload, datetime.now(UTC).isoformat(timespec="microseconds")))
             row = db.execute("SELECT kind,point FROM journey_tasks WHERE owner=? AND id=?", (owner, task)).fetchone()
             if row["kind"] != p.kind:
                 raise CoordinationError("INVALID_TASK_POINT", 409)
@@ -81,12 +84,13 @@ async def journey_memory(service, who, command):
     # 인증된 Spring DB 재조회에 실패하면 아래 SQLite 트랜잭션까지 들어가지 않는다.
     homes, policies, receipts = await service.gateway.saved_journey_items(who)
     pending = []
+    groups = {}
     completed_ids = []
     resume_point = None
     with service.store._db() as db:
         db.execute("BEGIN IMMEDIATE")
-        query = "SELECT id,point FROM journey_tasks WHERE owner=? AND point IS NOT NULL"
-        rows = (db.execute(query + " ORDER BY rowid DESC", (owner,)) if all_tasks else
+        query = "SELECT id,point,updated_at FROM journey_tasks WHERE owner=? AND point IS NOT NULL"
+        rows = (db.execute(query + " ORDER BY updated_at DESC, rowid DESC", (owner,)) if all_tasks else
                 db.execute(query + " AND id=?", (owner, task))).fetchall()
         for row in rows:
             id_, p = row["id"], TaskPoint.model_validate_json(row["point"])
@@ -104,6 +108,15 @@ async def journey_memory(service, who, command):
                     if p.policies:
                         titles = list(p.policies.values())
                         item["label"] = titles[0] if len(titles) == 1 else f"{titles[0]} 외 {len(titles) - 1}건"
+                if command.action == "list":
+                    # 최신 미완료 작업만 대표로 보여 주되, 매물과 정책 조합별 재개 지점은 구분한다.
+                    home = p.homeId if p.kind == "policy" else p.pickedId
+                    key = (p.kind, normalize(item["label"]), home, frozenset(p.policies))
+                    if key in groups:
+                        groups[key]["count"] += 1
+                        continue
+                    item.update(updatedAt=row["updated_at"], count=1)
+                    groups[key] = item
                 pending.append(item)
         if command.action == "confirm":
             row = db.execute("SELECT point FROM journey_tasks WHERE owner=? AND id=?", (owner, task)).fetchone()

@@ -151,3 +151,8 @@
 
 .jpa-cost dd { text-align: end; word-break: keep-all; }
 .jpa-cost dd small { display: block; font-size: 13px; color: #68635d; font-weight: 400; }
+
+.jpa-policy-links ul { padding-inline-start: 1.2em; }
+.jpa-policy-links li { margin-block: 0.5em; overflow-wrap: anywhere; }
+.jpa-policy-links a { text-decoration: underline; }
+.jpa-policy-links small { display: block; }
